@@ -57,7 +57,7 @@
 #error "You need libuci installed to build this file!"
 #endif
 
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 
 static void _uci_option_to_blob(struct uci_option *o, struct blob *buf){
 	struct uci_element *e;

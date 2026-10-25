@@ -52,7 +52,7 @@
 **/
 #include <fcntl.h>
 #include <sys/stat.h>
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 
 #include "orange_eq.h"
 #include "util.h"

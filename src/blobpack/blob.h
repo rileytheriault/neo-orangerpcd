@@ -119,6 +119,18 @@ struct blob_field *blob_put_u64(struct blob *buf, uint64_t val);
 #define blob_put_i64	blob_put_u64
 */
 
+struct blob_field * blob_put_i8(struct blob * buf, int8_t val);
+struct blob_field * blob_put_u8(struct blob * buf, uint8_t val);
+
+struct blob_field * blob_put_i16(struct blob * buf, int16_t val);
+struct blob_field * blob_put_u16(struct blob * buf, uint16_t val);
+
+struct blob_field * blob_put_i32(struct blob * buf, int32_t val);
+struct blob_field * blob_put_u32(struct blob * buf, uint32_t val);
+
+struct blob_field * blob_put_i64(struct blob * buf, int64_t val);
+struct blob_field * blob_put_u64(struct blob * buf, uint64_t val);
+
 //! write a boolean into the buffer
 struct blob_field *blob_put_bool(struct blob *buf, bool val); 
 

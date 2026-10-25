@@ -25,7 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 #include <utype/avl-cmp.h>
 #include <pthread.h>
 

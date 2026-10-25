@@ -76,7 +76,9 @@
 #include "json_check.h"
 #include "util.h"
 
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
+
+#include "json_rpc.h"
 
 struct lws_context; 
 struct orange_srv_ws {
@@ -242,7 +244,7 @@ static int orange_srv_ws_client_delete(struct orange_srv_ws_client ** self){
 	*self = NULL;
 }
 
-static int _orange_socket_callback(struct lws *wsi, enum lws_callback_reasons reason, void *_user, void *in, size_t len){
+static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_reasons reason, void * _user, void * in, const size_t len){
 	// TODO: keeping user data in protocol is probably not the right place. Fix it. 
 	const struct lws_protocols *proto = lws_get_protocol(wsi); 
 
@@ -346,10 +348,23 @@ static int _orange_socket_callback(struct lws *wsi, enum lws_callback_reasons re
 			break; 
 		}
 		case LWS_CALLBACK_RECEIVE: {
-			assert(proto); 
-			assert(user); 
-			if(!user) break; 
-			struct orange_srv_ws *self = (struct orange_srv_ws*)proto->user; 
+			if (proto == NULL) {
+				ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): lws protocols is null!\n");
+				return 1;
+			}
+
+			if (user == NULL || *user == NULL) {
+				ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Websocket client is null!\n");
+				return 1;
+			}
+
+			struct orange_srv_ws * self = (struct orange_srv_ws *)(proto->user);
+
+			if (self == NULL) {
+				ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Self is null!\n");
+				return 1;
+			}
+
 			if((*user)->buffer_start + len > sizeof((*user)->buffer)){
 				// messages larger than maximum size are discarded
 				(*user)->buffer_start = 0; 
@@ -363,7 +378,22 @@ static int _orange_socket_callback(struct lws *wsi, enum lws_callback_reasons re
 				memcpy(ptr, in, len); 
 				ptr[len] = 0; 
 
-				blob_reset(&(*user)->msg->buf); 
+				blob_reset(&(*user)->msg->buf);
+
+				if (!JSON_check_string(self->jc, (*user)->buffer)) {
+					LOG("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Received invalid JSON from client!\n");
+
+					pthread_mutex_lock(&self->qlock);
+
+					struct orange_message * error_message = NULL;
+
+					if (orange_message_new(&error_message) != 0) {
+						ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new JSON parsing error response!\n");
+						return 1;
+					}
+
+					orange_blob_add_jsonrpc_error(&error_message->buf, JSONRPC_ERROR_PARSE_ERROR);
+				}
 
 				// if message is small and we have received all of it then skip the scratch buffer and process it directly 
 				if(!JSON_check_string(self->jc, (*user)->buffer) || !blob_put_json(&(*user)->msg->buf, (*user)->buffer)){
@@ -379,6 +409,7 @@ static int _orange_socket_callback(struct lws *wsi, enum lws_callback_reasons re
 				(*user)->msg = NULL;
 
 				if (orange_message_new(&(*user)->msg) != 0) {
+					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new incoming message!\n");
 					return 1;
 				}
 
@@ -592,8 +623,6 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 				pthread_mutex_unlock(&self->qlock);
 				pthread_mutex_unlock(&self->lock);
 
-				orange_message_delete(msg);
-
 				return -1;
 			}
 
@@ -604,8 +633,6 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 
 				pthread_mutex_unlock(&self->qlock);
 				pthread_mutex_unlock(&self->lock);
-
-				orange_message_delete(msg);
 
 				return -1;
 			}
@@ -633,8 +660,6 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 
 			pthread_mutex_unlock(&self->qlock);
 
-			orange_message_delete(msg);
-
 			return -1;
 		}
 
@@ -645,8 +670,6 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 
 			pthread_mutex_unlock(&self->qlock);
 
-			orange_message_delete(msg);
-
 			return -1;
 		}
 
@@ -655,8 +678,6 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 
 		pthread_mutex_unlock(&self->qlock); 
 	}
-
-	orange_message_delete(msg); 
 
 	// the ever lasting "beauty" of libwebsockets...
 	lws_cancel_service(self->ctx); // ( cancel service so we can quickly write the outgoing data to the websocket ) 

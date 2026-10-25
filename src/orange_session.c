@@ -28,7 +28,7 @@
 #include <pthread.h>
 
 #include <utype/utils.h>
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 #include <utype/avl-cmp.h>
 #include <utype/list.h>
 #include <fnmatch.h>

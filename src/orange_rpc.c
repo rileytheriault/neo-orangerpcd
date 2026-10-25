@@ -38,7 +38,7 @@
 * the Software without restriction, including without limitation the rights to
 * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
 * the Software, and to permit persons to whom the Software is furnished to do so,
-* subject to the following conditions:
+* subject to the following conditions
 *
 * The above copyright notice and this text, in full, shall be included in all
 * copies or substantial portions of the Software.
@@ -438,7 +438,7 @@ static int orange_rpc_process_requests(struct orange_rpc * self) {
 #else 
 int orange_rpc_process_requests(struct orange_rpc * self) {
 #endif
-	struct orange_message * message = NULL;
+	struct orange_message * incoming_message = NULL;
 	struct timespec tss, tse;
 
 	if (self == NULL) {
@@ -446,55 +446,69 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 		return -1;
 	}
 
-	const int ret = orange_server_recv(self->server, &message, self->timeout_us);
+	const int ret = orange_server_recv(self->server, &incoming_message, self->timeout_us);
 
 	if (ret < 0) {
 		return ret; 
 	}
 
-	if (message == NULL) {
+	if (incoming_message == NULL) {
 		return -EOF;
 	}
 
-	if (message->buf.buf == NULL) {
+	if (incoming_message->buf.buf == NULL) {
 		ERROR("orange_rpc_process_requests: Incoming message's buffer's blob buffer is null!\n");
 		return -1;
 	}
 
 	if(orange_debug_level >= JUCI_DBG_DEBUG){
-		DEBUG("orange_rpc_process_requests: Got message from %08x: ", message->peer);
-		blob_dump_json(&message->buf);
+		DEBUG("orange_rpc_process_requests: Got message from %08x: ", incoming_message->peer);
+		blob_dump_json(&incoming_message->buf);
 	}
 
-	struct orange_message * result = NULL;
+	struct orange_jsonrpc_response * jsonrpc_response = NULL;
 
-	if (orange_message_new(&result) != 0) {
-		ERROR("orange_rpc_process_requests: Failed to create response message!\n");
+	if (orange_jsonrpc_response_new(&jsonrpc_response) != 0) {
+		ERROR("orange_rpc_process_requests: Failed to create new JSON-RPC response!\n");
 		return -1;
 	}
 
-	const blob_offset_t response_table = blob_open_table(&result->buf);
-	blob_put_string(&result->buf, "jsonrpc");
-	blob_put_string(&result->buf, "2.0");
+	struct orange_message * result = jsonrpc_response->message;
 
-	result->peer = message->peer;
+	if (result == NULL) {
+		ERROR("orange_rpc_process_requests: Failed to create new JSON-RPC response message!\n");
+		return -1;
+	}
 
-	uint32_t rpc_id = 0;
+	if (orange_jsonrpc_response_initialize(jsonrpc_response, incoming_message->peer) != 0) {
+		ERROR("orange_rpc_process_requests: Failed to initialize JSON-RPC response!\n");
+
+		orange_jsonrpc_response_delete(&jsonrpc_response);
+
+		return -1;
+	}
+
+	uint32_t request_id = 0;
 	const char * rpc_method = NULL;
 	struct blob_field * params = NULL;
 
-	if (_rpcmsg_parse_message(&message->buf, &rpc_id, &rpc_method, (const struct blob_field **)(&params), &result->buf) != 0) {
-		blob_close_table(&result->buf, response_table);
+	if (_rpcmsg_parse_message(&incoming_message->buf, &request_id, &rpc_method, (const struct blob_field **)(&params), &result->buf) != 0) {
+		orange_message_delete(&incoming_message);
+
+		jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;
+		orange_jsonrpc_response_complete(jsonrpc_response);
+
+		DEBUG("sending back: ");
+		blob_field_dump_json(blob_field_first_child(blob_head(&result->buf)));
 
 		orange_server_send(self->server, &result);
 
-		orange_message_delete(&message);
+		orange_jsonrpc_response_delete(&jsonrpc_response);
 
 		return 0;
 	}
 
-	blob_put_string(&result->buf, "id");
-	blob_put_int(&result->buf, rpc_id);
+	orange_jsonrpc_response_enumerate(jsonrpc_response, request_id);
 
 	if (strcmp(rpc_method, "call") == 0) {
 		const char * sid = NULL;
@@ -520,7 +534,7 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 
 			if (orange_get_salt(self->ctx, username, salt, sizeof(salt)) == 0) {
 				char peer_id[32];
-				snprintf(peer_id, sizeof(peer_id), "%08x", message->peer);
+				snprintf(peer_id, sizeof(peer_id), "%08x", incoming_message->peer);
 
 				struct orange_challenge * challenge = NULL;
 				if (orange_create_challenge(self->ctx, username, peer_id, &challenge) == 0) {
@@ -550,7 +564,7 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &result->buf) == 0) {
 			char peer_id[32];
-			snprintf(peer_id, sizeof(peer_id), "%08x", message->peer);
+			snprintf(peer_id, sizeof(peer_id), "%08x", incoming_message->peer);
 
 			if (orange_login(self->ctx, username, client_response, client_challenge, peer_id, &result->buf) != 0) {
 				ERROR("orange_rpc_process_requests: Login returned error status code when attempting login!\n");
@@ -566,18 +580,20 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 		}
 	} else {
 		orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
-	}	
+	}
 
-	blob_close_table(&result->buf, response_table);
+	orange_message_delete(&incoming_message);
 
-	if(orange_debug_level >= JUCI_DBG_TRACE){
+	orange_jsonrpc_response_complete(jsonrpc_response);
+
+	if (orange_debug_level >= JUCI_DBG_TRACE){
 		DEBUG("sending back: ");
 		blob_field_dump_json(blob_field_first_child(blob_head(&result->buf)));
 	}
 
 	orange_server_send(self->server, &result);
 
-	orange_message_delete(&message);
+	orange_jsonrpc_response_delete(&jsonrpc_response);
 
 	return 0;
 }

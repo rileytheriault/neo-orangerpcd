@@ -34,7 +34,7 @@
 #define JSONRPC_ERROR_MESSAGE_LOGOUT_FAILURE "Failed to logout!"
 
 #define JSONRPC_ERROR_PARSE_ERROR JSONRPC_ERROR_CODE_PARSE_ERROR, JSONRPC_ERROR_MESSAGE_PARSE_ERROR
-#define JSONRPC_ERROR_INVALID_REQUEST JSONRPC_ERROR_CODE_INVALID_REQUEST, JSONRPC_ERROR_MESSAGE_PARSE_ERROR
+#define JSONRPC_ERROR_INVALID_REQUEST JSONRPC_ERROR_CODE_INVALID_REQUEST, JSONRPC_ERROR_MESSAGE_INVALID_REQUEST
 #define JSONRPC_ERROR_METHOD_NOT_FOUND JSONRPC_ERROR_CODE_METHOD_NOT_FOUND, JSONRPC_ERROR_MESSAGE_METHOD_NOT_FOUND
 #define JSONRPC_ERROR_INVALID_PARAMS JSONRPC_ERROR_CODE_INVALID_PARAMS, JSONRPC_ERROR_MESSAGE_INVALID_PARAMS
 #define JSONRPC_ERROR_INTERNAL_ERROR JSONRPC_ERROR_CODE_INTERNAL_ERROR, JSONRPC_ERROR_MESSAGE_INTERNAL_ERROR
@@ -46,36 +46,30 @@
 #define JSONRPC_ERROR_BACKEND_LUA_LOADING_ERROR JSONRPC_ERROR_CODE_BACKEND_LUA_LOADING_ERROR, JSONRPC_ERROR_MESSAGE_BACKEND_LUA_LOADING_ERROR
 #define JSONRPC_ERROR_LOGOUT_FAILURE JSONRPC_ERROR_CODE_LOGOUT_FAILURE, JSONRPC_ERROR_MESSAGE_LOGOUT_FAILURE
 
-#include <blobpack/blobpack.h>
+#define JSONRPC_RESPONSE_STATUS_UNINITIALIZED 0
+#define JSONRPC_RESPONSE_STATUS_INITIALIZED 1
+#define JSONRPC_RESPONSE_STATUS_ENUMERATED 2
+#define JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED 3
+#define JSONRPC_RESPONSE_STATUS_COMPLETED 4
+#define JSONRPC_RESPONSE_STATUS_DELETED (uint8_t)(-1)
+#define JSONRPC_RESPONSE_STATUS_ERROR (uint8_t)(-2)
 
-#include "internal.h"
+#include "blobpack/blobpack.h"
+#include "orange_message.h"
 
-static int orange_blob_add_jsonrpc_error(struct blob * response_buffer, const int32_t code, const char * format_str, ...) {
-    if (response_buffer == NULL || format_str == NULL) {
-        ERROR("orange_blob_add_jsonrpc_error: Param is null!\n");
-        return -1;
-    }
+struct orange_jsonrpc_response {
+    struct orange_message * message;
+    blob_offset_t response_table;
+    uint8_t status;
+};
 
-    va_list args;
-    va_start(args, format_str);
+int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out);
+int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self);
 
-    char error_msg_buf[256];
-    vsnprintf(error_msg_buf, sizeof(error_msg_buf), format_str, args);
+int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, int32_t peer_id);
+int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, uint32_t request_id);
+int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self);
 
-    va_end(args);
-
-    blob_put_string(response_buffer, "error");
-    const blob_offset_t table = blob_open_table(response_buffer);
-
-    blob_put_string(response_buffer, "str");
-    blob_put_string(response_buffer, error_msg_buf);
-
-    blob_put_string(response_buffer, "code");
-    blob_put_int(response_buffer, code);
-
-    blob_close_table(response_buffer, table);
-
-    return 0;
-}
+int orange_blob_add_jsonrpc_error(struct blob * response_buffer, int16_t code, const char * format_str, ...);
 
 #endif //ORANGERPCD_JSON_RPC_H

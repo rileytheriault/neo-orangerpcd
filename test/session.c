@@ -2,7 +2,7 @@
 #include <stdbool.h>
 #include <math.h>
 #include <memory.h>
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 #include "../src/orange.h"
 
 int main(void){

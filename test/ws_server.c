@@ -2,7 +2,7 @@
 #include <stdbool.h>
 #include <math.h>
 #include <memory.h>
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 #include <stdio.h>
 #include <unistd.h>
 #include <signal.h>

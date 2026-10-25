@@ -60,7 +60,7 @@
 #include <float.h>
 
 #include <utype/utils.h>
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 
 #include "internal.h"
 #include "orange_lua.h"

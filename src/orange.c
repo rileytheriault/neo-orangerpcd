@@ -64,7 +64,7 @@
 
 #include <pthread.h>
 
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 #include <linux/limits.h>
 #if HAVE_UCI_H
 #include <uci.h>
@@ -262,12 +262,12 @@ static bool _orange_load_users(struct orange * self) {
 
 	uci_load(uci, ptr.package, &p);
 
-	if (!p) {
-		INFO("_orange_load_users: Could not find config file /etc/config/%s. Not loading any users!\n", config_name);
+	if (p == NULL) {
+		ERROR("_orange_load_users: Could not find config file /etc/config/%s. Not loading any users!\n", config_name);
 		return false;
 	}
 
-	INFO("_orange_load_users: Loading users from config /etc/config/%s\n", config_name);
+	LOG("_orange_load_users: Loading users from config /etc/config/%s\n", config_name);
 
 	uint32_t user_count = 0;
 
@@ -1007,7 +1007,7 @@ void orange_delete(struct orange ** _self) {
 			self->authentication_state->pending_challenges = NULL;
 		}
 
-		LOG("orange_delete: Cleaning up lockouts for %u users...\n", self->authentication_state->pending_challenge_count);
+		LOG("orange_delete: Cleaning up lockouts for %u users...\n", self->authentication_state->lockout_tracker_count);
 
 		if (_orange_free_lockouts(self) != 0) {
 			ERROR("orange_delete: Failed to free lockouts!\n");
@@ -1701,7 +1701,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		orange_luaobject_delete(&obj);
 	}
 
-	return ret; 
+	return ret;
 }
 
 int orange_list(struct orange * self, const char * sid, const char * path, struct blob * out) {

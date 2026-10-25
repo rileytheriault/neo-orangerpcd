@@ -54,7 +54,7 @@
 
 #include "internal.h"
 
-#include <blobpack/blobpack.h>
+#include "blobpack/blobpack.h"
 #include <utype/avl.h>
 
 struct orange_session; 
