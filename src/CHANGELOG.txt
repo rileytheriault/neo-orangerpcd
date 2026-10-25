@@ -42,6 +42,7 @@
     - Modified TRACE, DEBUG, INFO and ERROR macros in internal.h
 
 9. Added proper null checks and error handling across project
+    * This seems to have significantly improved performance.
     - Modified orange_message.c and orange_message.h to add proper null checks and error handling
     - Modified orange_user.c and orange_user.h to add proper null checks and error handling
     - Modified orange_session.c and orange_session.h to add proper null checks and error handling
@@ -49,4 +50,6 @@
 
 10. Added proper JSON-RPC error message responses which comply with the JSON-RPC 2.0 specification
     - Fixed orange_call in orange.c not unlocking pthread mutex if backend lua script fails to load
+
+11. Fixed excessive CPU utilization issue by moving changes from commit 9cbe87c to latest commit (421af5b)
 
