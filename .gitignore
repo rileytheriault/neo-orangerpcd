@@ -8,3 +8,5 @@ autom4te.cache
 src/orangerpcd
 ./config.*
 aclocal.m4
+build-mips/
+.idea/

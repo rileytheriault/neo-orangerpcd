@@ -31,58 +31,92 @@
 
 #include "orange_user.h"
 
-struct orange_user_cap {
-	struct avl_node avl; 
-	char *name; 
-}; 
+#include "internal.h"
 
-struct orange_user_app {
-	struct avl_node avl; 
-	char *name; 
-}; 
-
-struct orange_user *orange_user_new(const char *username){
-	struct orange_user *self = calloc(1, sizeof(struct orange_user)); 
-	assert(self); 
-	self->username = strdup(username); 
-	self->avl.key = self->username; 
-	avl_init(&self->acls, avl_strcmp, false, NULL); 
-	pthread_mutex_init(&self->lock, NULL); 
-	return self; 
-}
-
-void orange_user_delete(struct orange_user **_self){
-	struct orange_user *self = *_self; 	
-	if(self->pwhash) free(self->pwhash); 
-
-	struct orange_user_acl *acl, *nacl;
-    avl_remove_all_elements(&self->acls, acl, avl, nacl)
-		free(acl); 
-
-	free(self->username); 
-	pthread_mutex_destroy(&self->lock); 
-	free(self); 
-	*_self = NULL; 
-}
-
-void orange_user_set_pw_hash(struct orange_user *self, const char *pwhash){
-	pthread_mutex_lock(&self->lock); 
-	if(self->pwhash && strcmp(self->pwhash, pwhash) == 0) {
-		pthread_mutex_unlock(&self->lock); 
-		return; 
+int orange_user_new(const char * username, struct orange_user ** out) {
+	if (username == NULL || out == NULL) {
+		ERROR("orange_user_new: Param was null!\n");
+		return -1;
 	}
-	if(self->pwhash) free(self->pwhash); 
-	self->pwhash = strdup(pwhash); 
-	pthread_mutex_unlock(&self->lock); 
+
+	struct orange_user * self = calloc(1, sizeof(struct orange_user));
+
+	if (self == NULL) {
+		ERROR("orange_user_new: Failed to allocate new orange_user!\n");
+		return -1;
+	}
+
+	self->username = strdup(username);
+
+	if (self->username == NULL) {
+		ERROR("orange_user_new: self->username is null!\n");
+		return -1;
+	}
+
+	self->avl.key = self->username;
+	avl_init(&self->acls, avl_strcmp, false, NULL);
+
+	pthread_mutex_init(&self->lock, NULL);
+
+	*out = self;
+
+	return 0;
 }
 
-void orange_user_add_acl(struct orange_user *self, const char *acl){
-	pthread_mutex_lock(&self->lock); 
-	char *name = NULL; 
-	struct orange_user_acl *node = calloc_a(sizeof(struct orange_user_acl), &name, strlen(acl)+1); 
-	node->avl.key = strcpy(name, acl); 
-	avl_insert(&self->acls, &node->avl); 
-	pthread_mutex_unlock(&self->lock); 
+int orange_user_delete(struct orange_user ** _self) {
+	if (_self == NULL || *_self == NULL) {
+		ERROR("orange_user_delete: Self is null!\n");
+		return -1;
+	}
+
+	struct orange_user * self = *_self;
+
+	struct orange_user_acl * acl;
+	struct orange_user_acl * nacl;
+    avl_remove_all_elements(&self->acls, acl, avl, nacl) {
+    	if (acl != NULL) {
+    		free(acl);
+    	}
+    }
+
+	if (self->username != NULL) {
+		free(self->username);
+	}
+
+	pthread_mutex_destroy(&self->lock);
+
+	if (self != NULL) {
+		free(self);
+	}
+
+	*_self = NULL;
+
+	return 0;
+}
+
+int orange_user_add_acl(struct orange_user * self, const char * acl) {
+	pthread_mutex_lock(&self->lock);
+
+	char * name = NULL;
+	struct orange_user_acl * node = calloc_a(sizeof(struct orange_user_acl), &name, (strlen(acl) + 1));
+
+	if (node == NULL) {
+		ERROR("orange_user_add_acl: Failed to allocate user acl node!\n");
+		return -1;
+	}
+
+	node->avl.key = strcpy(name, acl);
+
+	if (node->avl.key == NULL) {
+		ERROR("orange_user_add_acl: strcopy of acl returned null!\n");
+		return -1;
+	}
+
+	avl_insert(&self->acls, &node->avl);
+
+	pthread_mutex_unlock(&self->lock);
+
+	return 0;
 }
 
 

@@ -52,7 +52,7 @@
 
 struct orange_session_data {
 	struct avl_node avl;
-	struct blob_field *attr;
+	struct blob_field * attr;
 };
 
 struct orange_session_acl_scope {
@@ -62,75 +62,132 @@ struct orange_session_acl_scope {
 
 struct orange_session_acl {
 	struct avl_node avl;
-	const char *object;
-	const char *function;
-	char *perms; 
+	const char * object;
+	const char * function;
+	char * perms;
 	int sort_len;
 };
 
-static int _generate_sid(struct orange_sid *sid){
+static int _generate_sid(struct orange_sid * sid) {
 	unsigned char buf[16] = { 0 };
-	FILE *f;
-	unsigned int i;
-	int ret;
 
-	f = fopen("/dev/urandom", "r");
-	if (!f)
+	if (sid == NULL) {
+		ERROR("_generate_sid: Session ID param is null!\n");
 		return -1;
+	}
 
-	ret = fread(buf, 1, sizeof(buf), f);
-	fclose(f);
+	FILE * urandom = fopen("/dev/urandom", "r");
+	if (urandom == NULL) {
+		ERROR("_generate_sid: Failed to open /dev/urandom!\n");
+		return -1;
+	}
 
-	if (ret < 0)
+	const int ret = fread(buf, 1, sizeof(buf), urandom);
+	fclose(urandom);
+
+	if (ret < 0) {
+		ERROR("_generate_sid: fread returned a status code of %u\n", ret);
 		return ret;
+	}
 
-	for (i = 0; i < sizeof(buf); i++)
-		sprintf(&sid->hash[i<<1], "%02x", buf[i]);
+	for (uint32_t i = 0; i < sizeof(buf); ++i) {
+		snprintf(&sid->hash[i * 2], 3, "%02x", buf[i]);
+	}
 
 	return 0;
 }
 
-struct orange_session *orange_session_new(struct orange_user *user, unsigned long long timeout_s){
-	struct orange_session *self = calloc(1, sizeof(struct orange_session)); 
-	assert(self); 
-	
-	_generate_sid(&self->sid); 
+int orange_session_new(struct orange_user * user, const uint64_t timeout_s, struct orange_session ** out) {
+	if (user == NULL || out == NULL) {
+		ERROR("orange_session_new: Param is null!\n");
+		return -1;
+	}
+
+	struct orange_session * self = calloc(1, sizeof(struct orange_session));
+
+	if (self == NULL) {
+		ERROR("orange_session_new: Failed to allocate new orange_session!\n");
+		return -1;
+	}
+
+	if (_generate_sid(&self->sid) != 0) {
+		ERROR("orange_session_new: Failed to generate session ID!\n");
+
+		if (self != NULL) {
+			free(self);
+		}
+
+		return -1;
+	}
 
 	self->avl.key = self->sid.hash; 
 
 	avl_init(&self->acl_scopes, avl_strcmp, false, NULL);
 	avl_init(&self->data, avl_strcmp, false, NULL);
 
-	self->user = user; 
-	timespec_from_now_us(&self->ts_expired, timeout_s * 1000000UL); 
-	self->timeout_s = timeout_s; 	
-	pthread_mutex_init(&self->lock, NULL); 
+	self->user = user;
 
-	return self; 
+	timespec_from_now_us(&self->ts_expired, timeout_s * 1000000UL); 
+	self->timeout_s = timeout_s;
+
+	pthread_mutex_init(&self->lock, NULL);
+
+	*out = self;
+
+	return 0;
 }
 
-void orange_session_delete(struct orange_session **_self){
-	assert(*_self); 
-	struct orange_session *self = *_self; 
-	struct orange_session_acl *acl, *nacl;
-    struct orange_session_acl_scope *acl_scope, *nacl_scope;
-    struct orange_session_data *data, *ndata;
+int orange_session_delete(struct orange_session ** _self) {
+	if (_self == NULL || *_self == NULL) {
+		ERROR("orange_session_delete: Self is null!\n");
+		return -1;
+	}
+
+	struct orange_session * self = *_self;
+
+	struct orange_session_acl * acl = NULL;
+	struct orange_session_acl * nacl = NULL;
+
+    struct orange_session_acl_scope * acl_scope = NULL;
+	struct orange_session_acl_scope * nacl_scope = NULL;
+
+    struct orange_session_data * data = NULL;
+	struct orange_session_data * ndata = NULL;
 
     avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, nacl_scope) {
-        avl_remove_all_elements(&acl_scope->acls, acl, avl, nacl)
-            free(acl);
+    	if (acl_scope == NULL) {
+    		ERROR("orange_session_delete: acl scope is null!\n");
+    		continue;
+    	}
+
+        avl_remove_all_elements(&acl_scope->acls, acl, avl, nacl) {
+	        if (acl != NULL) {
+	        	free(acl);
+	        }
+        }
 
         avl_delete(&self->acl_scopes, &acl_scope->avl);
-        free(acl_scope);
+
+    	if (acl_scope != NULL) {
+    		free(acl_scope);
+    	}
     }
 
-    avl_remove_all_elements(&self->data, data, avl, ndata)
-        free(data);
+    avl_remove_all_elements(&self->data, data, avl, ndata) {
+	    if (data != NULL) {
+		    free(data);
+	    }
+    }
 
 	pthread_mutex_destroy(&self->lock); 
 
-	free(self); 
-	*_self = NULL; 
+	if (self != NULL) {
+		free(self);
+	}
+
+	*_self = NULL;
+
+	return 0;
 }
 
 /*
@@ -152,166 +209,331 @@ void orange_session_delete(struct orange_session **_self){
             !fnmatch((_acl)->function, (_func), FNM_NOESCAPE))
 
 
-int orange_session_grant(struct orange_session *self, const char *scope, const char *object, const char *function, const char *perm){
-    struct orange_session_acl *acl;
-    struct orange_session_acl_scope *acl_scope;
-    char *new_scope, *new_obj, *new_func, *new_id, *new_perms;
-    int id_len;
+int orange_session_grant(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
+	if (self == NULL) {
+		ERROR("orange_session_grant: Self is null!\n");
+		return -1;
+	}
 
-    if (!object || !function)
-        return -EINVAL;
+	if (scope == NULL || object_name == NULL || method_name == NULL || permissions == NULL) {
+		ERROR("orange_session_grant: Param is null!\n");
+		return -1;
+	}
+
+	const size_t object_name_length = strlen(object_name);
+	if (object_name_length == 0) {
+		ERROR("orange_session_grant: Object name length is 0!\n");
+		return -1;
+	}
+
+	const size_t method_name_length = strlen(method_name);
+	if (method_name_length == 0) {
+		ERROR("orange_session_grant: Method name length is 0\n");
+		return -1;
+	}
+
+	const size_t permissions_length = strlen(permissions);
+	if (permissions_length == 0) {
+		ERROR("orange_session_grant: Permissions length is 0!\n");
+		return -1;
+	}
+
+	const size_t id_length = strcspn(object_name, "*?[");
+
+    struct orange_session_acl * acl = NULL;
+    struct orange_session_acl_scope * acl_scope = NULL;
+
+	char * new_scope = NULL;
+	char * new_object_name = NULL;
+	char * new_method_name = NULL;
+	char * new_id = NULL;
+	char * new_permissions = NULL;
 
 	pthread_mutex_lock(&self->lock); 
 
     acl_scope = avl_find_element(&self->acl_scopes, scope, acl_scope, avl);
 
-    if (!acl_scope) {
-        acl_scope = calloc_a(sizeof(*acl_scope),
-                             &new_scope, strlen(scope) + 1);
+    if (acl_scope == NULL) {
+        acl_scope = calloc_a(sizeof(*acl_scope), &new_scope, strlen(scope) + 1);
 		
-        if (!acl_scope){ 
-			pthread_mutex_unlock(&self->lock); 
+        if (acl_scope == NULL) {
+        	ERROR("orange_session_grant: acl scope is null!\n");
+
+			pthread_mutex_unlock(&self->lock);
+
             return -1;
 		}
 
         acl_scope->avl.key = strcpy(new_scope, scope);
+
+    	if (acl_scope->avl.key == NULL) {
+    		ERROR("orange_session_grant: Failed to strcpy scope string!\n");
+
+    		pthread_mutex_unlock(&self->lock);
+
+    		return -1;
+    	}
+
         avl_init(&acl_scope->acls, avl_strcmp, true, NULL);
         avl_insert(&self->acl_scopes, &acl_scope->avl);
     }
 
-    id_len = strcspn(object, "*?[");
-    acl = calloc_a(sizeof(*acl),
-        &new_obj, strlen(object) + 1,
-        &new_func, strlen(function) + 1,
-        &new_id, id_len + 1, 
-		&new_perms, strlen(perm) + 1);
+    const size_t id_len = strcspn(object_name, "*?[");
 
-    if (!acl){
-		pthread_mutex_unlock(&self->lock); 
+    acl = calloc_a(sizeof(struct orange_session_acl),
+        &new_object_name, object_name_length + 1,
+        &new_method_name, method_name_length + 1,
+        &new_id, id_len + 1, 
+		&new_permissions, permissions_length + 1);
+
+    if (acl == NULL) {
+    	ERROR("orange_session_grant: Failed to allocate acl!\n");
+
+		pthread_mutex_unlock(&self->lock);
+
         return -1;
 	}
 
-    acl->object = strcpy(new_obj, object);
-    acl->function = strcpy(new_func, function);
-	acl->perms = strcpy(new_perms, perm);  
-    acl->avl.key = strncpy(new_id, object, id_len);
+    acl->object = strcpy(new_object_name, object_name);
+    acl->function = strcpy(new_method_name, method_name);
+	acl->perms = strcpy(new_permissions, permissions);
+    acl->avl.key = strncpy(new_id, object_name, id_len);
+
+	if (acl->object == NULL || acl->function == NULL || acl->perms == NULL || acl->avl.key == NULL ) {
+		ERROR("orange_session_grant: strcpy returned null!\n");
+
+		pthread_mutex_unlock(&self->lock);
+
+		return -1;
+	}
+
     avl_insert(&acl_scope->acls, &acl->avl);
 
-	pthread_mutex_unlock(&self->lock); 
+	pthread_mutex_unlock(&self->lock);
+
     return 0;
 }
 
 //! New revoke marks permissions as '-' without actually deleting any nodes. 
-int orange_session_revoke(struct orange_session *self,
-               const char *scope, const char *object, const char *function, const char *perm){
-	struct orange_session_acl *acl;
-	struct orange_session_acl_scope *acl_scope;
+int orange_session_revoke(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
+	if (self == NULL) {
+		ERROR("orange_session_revoke: Self is null!\n");
+		return -1;
+	}
+
+	if (scope == NULL || object_name == NULL || method_name == NULL || permissions == NULL) {
+		ERROR("orange_session_revoke: Param is null!\n");
+		return -1;
+	}
+
+	const size_t permissions_len = strlen(permissions);
+	if (permissions_len == 0) {
+		ERROR("orange_session_revoke: Permissions length is null!\n");
+		return -1;
+	}
+
+	struct orange_session_acl * acl = NULL;
+	struct orange_session_acl_scope * acl_scope = NULL;
 
 	pthread_mutex_lock(&self->lock); 
 
 	acl_scope = avl_find_element(&self->acl_scopes, scope, acl_scope, avl);
-	if (acl_scope) {
-		size_t len = strlen(perm); 
 
-		uh_foreach_matching_acl(acl, &acl_scope->acls, object, function){
-			for(size_t c = 0; c < len; c++){
-				for(size_t j = 0; j < strlen(acl->perms); j++) {
-					if(perm[c] == acl->perms[j]) { 
-						acl->perms[j] = '-'; 
-					}
-				}
-				
-			}
-		}
-		pthread_mutex_unlock(&self->lock); 
-		return 0; 
+	if (acl_scope == NULL) {
+		ERROR("orange_session_access: Failed to find acl scope '%s'!\n", scope);
+
+		pthread_mutex_unlock(&self->lock);
+
+		return -1;
 	}
 	
-	pthread_mutex_unlock(&self->lock); 
-	return -ENOENT;
+	uh_foreach_matching_acl(acl, &acl_scope->acls, object_name, method_name) {
+		const size_t acl_permissions_length = strlen(acl->perms);
+		if (acl_permissions_length == 0) {
+			ERROR("orange_session_revoke: acl permissions list length for method %s from object %s is 0!\n", method_name, object_name);
+			continue;
+		}
+
+		for (size_t permission_index = 0; permission_index < permissions_len; ++permission_index) {
+			for (size_t acl_permission_index = 0; acl_permission_index < acl_permissions_length; ++acl_permission_index) {
+				if (permissions[permission_index] == acl->perms[acl_permission_index]) {
+					acl->perms[acl_permission_index] = '-';
+				}
+			}
+		}
+	}
+
+	pthread_mutex_unlock(&self->lock);
+	return 0;
 }
 
-bool orange_session_access(struct orange_session *self, const char *scope, const char *obj, const char *fun, const char *perm){
-	struct orange_session_acl *acl;
-	struct orange_session_acl_scope *acl_scope;
+int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result) {
+	if (self == NULL) {
+		ERROR("orange_session_access: Self is null!\n");
+		return -1;
+	}
 
-	pthread_mutex_lock(&self->lock); 
+	if (scope == NULL || object_name == NULL || method_name == NULL || permissions_required == NULL || result == NULL) {
+		ERROR("orange_session_access: Param is null!\n");
+		return -1;
+	}
+
+	const size_t permissions_required_length = strlen(permissions_required);
+	if (permissions_required_length == 0) {
+		ERROR("orange_session_access: Length of required permissions list is 0!\n");
+		return -1;
+	}
+
+	pthread_mutex_lock(&self->lock);
 
 	// update the timeout
-	timespec_from_now_us(&self->ts_expired, self->timeout_s * 1000000UL); 
+	timespec_from_now_us(&self->ts_expired, self->timeout_s * 1000000ull);
+
+	struct orange_session_acl * acl = NULL;
+	struct orange_session_acl_scope * acl_scope = NULL;
 
 	acl_scope = avl_find_element(&self->acl_scopes, scope, acl_scope, avl);
 
-	if (acl_scope) {
-		size_t len = strlen(perm); 
-		char *found = alloca(len); 
-		memset(found, 0, len); 
+	if (acl_scope == NULL) {
+		ERROR("orange_session_access: Failed to find acl scope '%s'!\n", scope);
 
-		uh_foreach_matching_acl(acl, &acl_scope->acls, obj, fun){
-			// check each character in perms and see if it is allowed
-			// if no perms are specified then this will always return true
-			for(size_t c = 0; c < strlen(perm); c++){
-				for(size_t j = 0; j < strlen(acl->perms); j++) {
-					if(perm[c] == acl->perms[j]) { 
-						found[c] = 1; 
-						break; 
-					}
+		pthread_mutex_unlock(&self->lock);
+
+		return -1;
+	}
+
+	uint8_t * matching_permissions = calloc(permissions_required_length, sizeof(uint8_t));
+
+	if (matching_permissions == NULL) {
+		ERROR("orange_session_access: Failed to allocate memory on heap for matching permissions list!\n");
+
+		pthread_mutex_unlock(&self->lock);
+
+		return -1;
+	}
+
+	memset(matching_permissions, 0x00, permissions_required_length);
+
+	uh_foreach_matching_acl(acl, &acl_scope->acls, object_name, method_name) {
+		const size_t acl_permissions_length = strlen(acl->perms);
+
+		if (acl_permissions_length == 0) {
+			ERROR("orange_session_access: acl permissions list length for method %s from object %s is 0!\n", method_name, object_name);
+			continue;
+		}
+
+		for (size_t required_permission_index = 0; required_permission_index < permissions_required_length; ++required_permission_index) {
+			for (size_t acl_permission_index = 0; acl_permission_index < acl_permissions_length; ++acl_permission_index) {
+				if (permissions_required[required_permission_index] == acl->perms[acl_permission_index]) {
+					matching_permissions[required_permission_index] = 0x01;
+					break;
 				}
-				
 			}
 		}
-		for(size_t i = 0; i < len; i++){
-			if(!found[i]) {
-				pthread_mutex_unlock(&self->lock); 
-				return false; 
-			}
-		}
-		pthread_mutex_unlock(&self->lock); 
-		return true; 
 	}
+
+	for (size_t required_permission_index = 0; required_permission_index < permissions_required_length; ++required_permission_index) {
+		if (matching_permissions[required_permission_index] == 0x00) {
+			if (matching_permissions != NULL) {
+				free(matching_permissions);
+			}
+
+			*result = false;
+
+			pthread_mutex_unlock(&self->lock);
+
+			return 0;
+		}
+	}
+
+	if (matching_permissions != NULL) {
+		free(matching_permissions);
+	}
+
+	*result = true;
 	
-	pthread_mutex_unlock(&self->lock); 
-	return false;
+	pthread_mutex_unlock(&self->lock);
+
+	return 0;
 }
 
-bool orange_session_expired(struct orange_session *self){
-	struct timespec ts_now; 
-	timespec_now(&ts_now); 
-	pthread_mutex_lock(&self->lock); 
-	if(timespec_before(&self->ts_expired, &ts_now)){
-		pthread_mutex_unlock(&self->lock); 
-		return true; 
+int orange_session_expired(struct orange_session * self, bool * result) {
+	if (self == NULL) {
+		ERROR("orange_session_expired: Self is null!\n");
+		return -1;
 	}
-	pthread_mutex_unlock(&self->lock); 
-	return false; 
+
+	if (result == NULL) {
+		ERROR("orange_session_expired: Param is null!\n");
+		return -1;
+	}
+
+	struct timespec ts_now; 
+	timespec_now(&ts_now);
+
+	pthread_mutex_lock(&self->lock);
+
+	*result = timespec_before(&self->ts_expired, &ts_now);
+
+	pthread_mutex_unlock(&self->lock);
+
+	return 0;
 }
 
-void orange_session_to_blob(struct orange_session *self, struct blob *buf){
-	struct orange_session_acl *acl;
-    struct orange_session_acl_scope *acl_scope;
+int orange_session_to_blob(struct orange_session * self, struct blob * buf) {
+	if (self == NULL) {
+		ERROR("orange_session_to_blob: Self is null!\n");
+		return -1;
+	}
+
+	if (buf == NULL) {
+		ERROR("orange_session_to_blob: Param is null!\n");
+		return -1;
+	}
+
+	struct orange_session_acl * acl = NULL;
+    struct orange_session_acl_scope * acl_scope = NULL;
 
 	pthread_mutex_lock(&self->lock); 
 
 	blob_reset(buf); 
-	blob_offset_t r = blob_open_table(buf); 
+	const blob_offset_t table = blob_open_table(buf);
+
     avl_for_each_element(&self->acl_scopes, acl_scope, avl) {
+    	if (acl_scope == NULL || acl_scope->avl.key == NULL) {
+    		ERROR("orange_session_to_blob: acl scope is null!\n");
+    		continue;
+    	}
+
 		blob_put_string(buf, acl_scope->avl.key); 
-		blob_offset_t s = blob_open_table(buf); 
+		const blob_offset_t scope_table = blob_open_table(buf);
+
         avl_for_each_element(&acl_scope->acls, acl, avl){
+        	if (acl == NULL || acl->object == NULL || acl->function == NULL || acl->perms == NULL) {
+        		ERROR("orange_session_to_blob: acl in scope %s is null!\n", acl_scope->avl.key);
+        		continue;
+        	}
+
 			blob_put_string(buf, acl->avl.key); 
-			blob_offset_t a = blob_open_table(buf); 
+			const blob_offset_t acl_table = blob_open_table(buf);
+
 			blob_put_string(buf, "object"); 
 			blob_put_string(buf, acl->object); 	
 			blob_put_string(buf, "method"); 
 			blob_put_string(buf, acl->function); 	
 			blob_put_string(buf, "perms"); 
-			blob_put_string(buf, acl->perms); 	
-			blob_close_table(buf, a); 
-		}
-		blob_close_table(buf, s); 
-    }
-	blob_close_table(buf, r); 
+			blob_put_string(buf, acl->perms);
 
-	pthread_mutex_unlock(&self->lock); 
+			blob_close_table(buf, acl_table);
+		}
+
+		blob_close_table(buf, scope_table);
+    }
+
+	blob_close_table(buf, table);
+
+	pthread_mutex_unlock(&self->lock);
+
+	return 0;
 }
 

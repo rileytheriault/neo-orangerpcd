@@ -294,16 +294,26 @@ static int l_session_access(lua_State *L){
 		lua_pushboolean(L, false); 
 		return 1; 
 	}
-	const char *scope = luaL_checkstring(L, 1);  
-	const char *obj = luaL_checkstring(L, 2);  
-	const char *method = luaL_checkstring(L, 3);  
-	const char *perm = luaL_checkstring(L, 4);  
-	TRACE("checking access to %s %s %s %s\n", scope, obj, method, perm); 
-	if(scope && obj && method && perm && orange_session_access(self, scope, obj, method, perm)){
-		lua_pushboolean(L, true); 
-		return 1; 
-	} 
-	lua_pushboolean(L, false); 
+	const char * scope = luaL_checkstring(L, 1);
+	const char * obj = luaL_checkstring(L, 2);
+	const char * method = luaL_checkstring(L, 3);
+	const char * perm = luaL_checkstring(L, 4);
+
+	if (scope == NULL || obj == NULL || method == NULL || perm == NULL) {
+		lua_pushboolean(L, false);
+		return 1;
+	}
+
+	TRACE("checking access to %s %s %s %s\n", scope, obj, method, perm);
+
+	bool has_access = false;
+
+	if (orange_session_access(self, scope, obj, method, perm, &has_access) != 0) {
+		lua_pushboolean(L, false);
+		return 1;
+	}
+
+	lua_pushboolean(L, has_access);
 	return 1; 
 }
 

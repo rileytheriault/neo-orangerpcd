@@ -1,0 +1,52 @@
+1. Modified _try_auth from orange.c and login and challenge methods from orange_rpc_process_requests in orange_rpc.c to make them work with the front-end from SmartOS.
+    - Added md5.c and md5.h. Code based off RFC 1321 specification
+    - Added _get_password_hash, _get_md5crypt_salt and orange_get_salt to orange.c
+    - Added rpcmsg_parse_challenge to orange_rpc.c
+    - Modified _try_auth and orange_login in orange.c to support md5/md5crypt challenge-response sequence from JUCI front-end from SmartOS
+    - Modified orange_rpc_process requests in orange_rpc.c to support client_challenge
+
+2. Implemented proper backend authentication state for challenge-response sequence (was a TODO from original author from 10 years ago)
+    - Added orange_challenge and orange_authentication_state structs to orange.h
+    - Added _generate_challenge_id, _generate_server_challenge, _orange_free_challenge, _orange_new_challenge, _clear_pending_challenges, _reallocate_pending_challenges, orange_create_challenge, _orange_get_challenge and _orange_delete_challenge to orange.c
+    - Modified orange_new, orange_delete and orange_login in orange.c
+
+3. Added per account login lockouts to authentication state
+    - Added orange_lockout struct to orange.h
+    - Added _orange_allocate_lockouts and _orange_get_lockout to orange.c
+    - Modified orange_authentication_state struct in orange.h
+    - Modified _orange_load_users, orange_new, orange_delete and orange_login in orange.c
+
+4. Improved logging
+    - Added _orange_log function and LOG macro to internal.h
+    - Modified TRACE, DEBUG, INFO and ERROR macros in internal.h
+    - Modified logging in orange.c, orange_rpc.c, and orange_ws_server.c
+
+5. Patched vulnerability #6 by tracking tx_queue size and disconnecting the client if it grows to over 50 frames
+    - Added tx_queue_size member to orange_srv_ws_client struct
+    - Modified _websocket_send in orange_ws_server.c to increment tx_queue_size and disconnect client if it grows to over 50 frames. This triggers an LWS_CALLBACK_CLOSED callback in _orange_socket_callback which calls orange_srv_ws_client_delete which frees the client's tx_queue
+    - Modified LWS_CALLBACK_SERVER_WRITEABLE callback case from _orange_socket_callback to decrement tx_queue_size after outgoing frame is freed
+
+6. Fixed broken rpcmsg_parse_* methods to properly handle malformed requests
+    * Previously, orangerpcd would crash if the id field was omited from a JSON-RPC request. This is due to improper handling of malformed requests in rpcmsg_parse_call from orange_rpc.c, which triggers an assert() in blob_field_get_int when policy[0].value is NULL.
+    - Changed names of rpcmsg_parse_* methods to add leading underscores to be consistent with the names of other helper methods from other files
+    - Modified _rpcmsg_parse_* methods to add proper null checking. This fixes the crash then the request ID field is missing in an incoming message
+    - Fixed memory leak in orange_rpc_process_requests on malformed call early return
+
+7. Handled edge case of malformed md5crypt password hashes in /etc/shadow
+    - Added md5crypt hash checks to _get_password_hash and _get_md5crypt_salt in orange.c
+    - Added md5crypt salt checks to _get_md5crypt_salt in orange.c
+
+8. Made logging more verbose
+    * This change added the filename and line number to TRACE, DEBUG, INFO and ERROR logs.
+    - Added _orange_log_verbose and _orange_syslog_verbose to internal.h
+    - Modified TRACE, DEBUG, INFO and ERROR macros in internal.h
+
+9. Added proper null checks and error handling across project
+    - Modified orange_message.c and orange_message.h to add proper null checks and error handling
+    - Modified orange_user.c and orange_user.h to add proper null checks and error handling
+    - Modified orange_session.c and orange_session.h to add proper null checks and error handling
+    - Modified orange.c to add proper null checks and error handling
+
+10. Added proper JSON-RPC error message responses which comply with the JSON-RPC 2.0 specification
+    - Fixed orange_call in orange.c not unlocking pthread mutex if backend lua script fails to load
+

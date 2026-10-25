@@ -60,32 +60,65 @@
 #include "orange_session.h"
 #include "json_check.h"
 
-struct orange_message; 
+struct orange_challenge {
+	uint8_t challenge_id[16];
+	char server_challenge[40];
+	uint64_t timestamp;
+};
+
+struct orange_lockout {
+	char * username;
+	uint32_t failed_attempts;
+	uint64_t lockout_count;
+	uint64_t lockout_until;
+};
+
+struct orange_authentication_state {
+	struct orange_challenge ** pending_challenges;
+	uint32_t pending_challenge_count;
+	uint32_t pending_list_capacity;
+
+	struct orange_lockout * lockouts;
+	uint32_t lockout_tracker_count;
+};
+
+#define SHADOW_FILE "/etc/shadow"
+
+#define ORANGE_PENDING_CHALLENGE_LIST_START_SIZE 16
+#define ORANGE_MAX_PENDING_CHALLENGES 128
+#define ORANGE_CHALLENGE_EXPIRATION_TIME 5
+#define ORANGE_CHALLENGE_PRUNE_THRESHOLD 16
+
+#define ORANGE_LOCKOUT_BASE_TIME 90
+#define ORANGE_LOCKOUT_MAX_ATTEMPTS 5
 
 struct orange {
-	struct avl_tree objects; 
-	struct avl_tree sessions; 
-	struct avl_tree users; 
-	
-	char *plugin_path; 	
-	char *pwfile; 
-	char *acl_path; 
+	struct avl_tree objects;
+	struct avl_tree sessions;
+	struct avl_tree users;
 
-	pthread_mutex_t lock; 
-}; 
+	char *plugin_path;
+	char *acl_path;
 
-struct orange* orange_new(const char *plugin_path, const char *pwfile, const char *acl_dir); 
-void orange_delete(struct orange **_self); 
+	pthread_mutex_t lock;
 
-void orange_add_user(struct orange *self, struct orange_user **user); 
+	struct orange_authentication_state * authentication_state;
+};
 
-int orange_login_plaintext(struct orange *self, const char *username, const char *password, struct orange_sid *sid); 
-int orange_login(struct orange *self, const char *username, const char *challenge, const char *response, struct orange_sid *new_sid); 
-int orange_logout(struct orange *self, const char *sid); 
-bool orange_session_is_valid(struct orange *self, const char *sid); 
+struct orange* orange_new(const char * plugin_path, const char * pwfile, const char * acl_dir);
+void orange_delete(struct orange ** _self);
+
+void orange_add_user(struct orange * self, struct orange_user ** user);
+
+int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size);
+int orange_create_challenge(struct orange * self, const char * username, const char * peer_id, struct orange_challenge ** new_challenge);
+
+int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, const char * peer_id, struct blob * response_buffer);
+int orange_logout(struct orange * self, const char * sid, struct blob * response_buffer);
+bool orange_session_is_valid(struct orange * self, const char * sid);
 //struct orange_session* orange_find_session(struct orange *self, const char *sid); 
-int orange_list(struct orange *self, const char *sid, const char *path, struct blob *out); 
+int orange_list(struct orange * self, const char * sid, const char * path, struct blob * out);
 
-int orange_call(struct orange *self, const char *sid, const char *object, const char *method, const struct blob_field *args, struct blob *out); 
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct blob_field * args, struct blob * response_buffer);
   
 

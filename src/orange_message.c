@@ -52,17 +52,48 @@
 **/
 #include "orange_message.h"
 
-struct orange_message *orange_message_new(){
-	struct orange_message *self = calloc(1, sizeof(struct orange_message)); 
-	assert(self); 
-	blob_init(&self->buf, 0, 0); 
-	INIT_LIST_HEAD(&self->list); 
-	return self; 
+#include "internal.h"
+
+int orange_message_new(struct orange_message ** out) {
+	if (out == NULL) {
+		ERROR("orange_message_new: Param was null!\n");
+		return -1;
+	}
+
+	struct orange_message * self = calloc(1, sizeof(struct orange_message));
+
+	if (self == NULL) {
+		ERROR("orange_message_new: Failed to allocate new orange_message!\n");
+		return -1;
+	}
+
+	blob_init(&self->buf, 0, 0);
+	INIT_LIST_HEAD(&self->list);
+
+	*out = self;
+
+	return 0;
 }
 
-void orange_message_delete(struct orange_message **self){
-	blob_free(&(*self)->buf); 
-	list_del_init(&(*self)->list); 
-	free(*self); 
-	*self = 0; 
+int orange_message_delete(struct orange_message ** self) {
+	if (self == NULL || *self == NULL) {
+		ERROR("orange_message_delete: Cannot free orange_message because self is null!\n");
+		return -1;
+	}
+
+	if ((*self)->buf.buf != NULL) {
+		blob_free(&(*self)->buf);
+	} else {
+		ERROR("orange_message_delete: Could not free blob buffer because it is null!\n");
+	}
+
+	list_del_init(&(*self)->list);
+
+	if (*self != NULL) {
+		free(*self);
+	}
+
+	*self = NULL;
+
+	return 0;
 }
