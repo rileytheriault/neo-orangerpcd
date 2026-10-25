@@ -226,7 +226,7 @@ static int orange_srv_ws_client_delete(struct orange_srv_ws_client ** self){
 
 	if (self == NULL || *self == NULL) {
 		ERROR("orange_srv_ws_client_delete: Cannot free client and client tx_queue because self is NULL!\n");
-
+		return -1;
 	}
 
 	list_for_each_entry_safe(pos, tmp, &(*self)->tx_queue, list){
@@ -242,6 +242,8 @@ static int orange_srv_ws_client_delete(struct orange_srv_ws_client ** self){
 	}
 
 	*self = NULL;
+
+	return 0;
 }
 
 static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_reasons reason, void * _user, void * in, const size_t len){
@@ -380,24 +382,36 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 				blob_reset(&(*user)->msg->buf);
 
-				if (!JSON_check_string(self->jc, (*user)->buffer)) {
+				if (!JSON_check_string(self->jc, (*user)->buffer) || !blob_put_json(&(*user)->msg->buf, (*user)->buffer)) {
 					LOG("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Received invalid JSON from client!\n");
 
-					pthread_mutex_lock(&self->qlock);
+					struct orange_jsonrpc_response * error_response = NULL;
 
-					struct orange_message * error_message = NULL;
-
-					if (orange_message_new(&error_message) != 0) {
-						ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new JSON parsing error response!\n");
-						return 1;
+					if (orange_jsonrpc_response_new(&error_response) != 0) {
+						ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new JSON-RPC response for JSON parse error response!\n");
+						break;
 					}
 
-					orange_blob_add_jsonrpc_error(&error_message->buf, JSONRPC_ERROR_PARSE_ERROR);
-				}
+					if (orange_jsonrpc_response_initialize(error_response, (*user)->id.id) != 0) {
+						ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to initialize new JSON-RPC response for JSON parse error response!\n");
+						break;
+					}
 
-				// if message is small and we have received all of it then skip the scratch buffer and process it directly 
-				if(!JSON_check_string(self->jc, (*user)->buffer) || !blob_put_json(&(*user)->msg->buf, (*user)->buffer)){
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Got bad message: %s\n", (*user)->buffer);
+					error_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;
+
+					orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_PARSE_ERROR);
+
+					if (orange_jsonrpc_response_complete(error_response) != 0) {
+						ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to complete new JSON-RPC response for JSON parse error response!\n");
+						break;
+					}
+
+					orange_server_send(&self->api, &error_response->message);
+
+					if (orange_jsonrpc_response_delete(&error_response) != 0) {
+						ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to delete parse error response!\n");
+					}
+
 					break;
 				}
 
@@ -409,7 +423,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				(*user)->msg = NULL;
 
 				if (orange_message_new(&(*user)->msg) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new incoming message!\n");
+					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new incoming message for websocket client!\n");
 					return 1;
 				}
 

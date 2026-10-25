@@ -53,3 +53,7 @@
 
 11. Fixed excessive CPU utilization issue by moving changes from commit 9cbe87c to latest commit (421af5b)
 
+12. Added JSON-RPC response handler. Fixed issue with libblobpack that made JSON-RPC error codes positive.
+    - Added code from libblobpack to project
+    - Added json_rpc.c and json_rpc.h
+    - Modified orange_rpc.c
