@@ -53,7 +53,14 @@
 
 11. Fixed excessive CPU utilization issue by moving changes from commit 9cbe87c to latest commit (421af5b)
 
-12. Added JSON-RPC response handler. Fixed issue with libblobpack that made JSON-RPC error codes positive.
+12. Added JSON-RPC response handler. Fixed issue with libblobpack that made JSON-RPC error codes positive. (commit 96ed920)
     - Added code from libblobpack to project
     - Added json_rpc.c and json_rpc.h
     - Modified orange_rpc.c
+
+13. Added proper error responses for invalid JSON to comply with JSON-RPC 2.0 specification. (commit c3f3891)
+
+14. Added strict validation of ID request parameter type. (commit 86f6e8f)
+
+
+

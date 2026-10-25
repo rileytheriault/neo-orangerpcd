@@ -20,6 +20,8 @@
 #include "blob.h"
 #include "blob_field.h"
 
+#include "../internal.h"
+
 static const int blob_type_minlen[BLOB_FIELD_LAST] = {
 	[BLOB_FIELD_STRING] = 1,
 	[BLOB_FIELD_INT8] = sizeof(uint8_t),
@@ -205,7 +207,7 @@ static double blob_field_get_f64(const struct blob_field *attr){
 
 long long blob_field_get_int(const struct blob_field *self){
 	assert(self);  
-	int type = blob_field_type(self); 
+	int type = blob_field_get_type(self);
 	switch(type){
 		case BLOB_FIELD_INT8: return blob_field_get_i8(self); 
 		case BLOB_FIELD_INT16: return blob_field_get_i16(self); 
@@ -224,7 +226,7 @@ long long blob_field_get_int(const struct blob_field *self){
 
 double blob_field_get_real(const struct blob_field *self){
 	assert(self); 
-	int type = blob_field_type(self); 
+	int type = blob_field_get_type(self);
 	switch(type){
 		case BLOB_FIELD_INT8: return blob_field_get_i8(self); 
 		case BLOB_FIELD_INT16: return blob_field_get_i16(self); 
@@ -263,11 +265,34 @@ size_t blob_field_get_raw(const struct blob_field *attr, uint8_t *data, size_t d
 */
 
 //! returns the type of the attribute 
-uint8_t blob_field_type(const struct blob_field *attr){
+blob_field_type blob_field_get_type(const struct blob_field *attr){
 	if(!attr) return BLOB_FIELD_INVALID; 
 	int id = (be32toh(attr->id_len) & BLOB_FIELD_ID_MASK) >> BLOB_FIELD_ID_SHIFT;
 	return id;
 }
+
+bool blob_field_type_is_integer(const blob_field_type type) {
+	switch (type) {
+		case BLOB_FIELD_INT8: return true;
+		case BLOB_FIELD_INT16: return true;
+		case BLOB_FIELD_INT32: return true;
+		case BLOB_FIELD_INT64: return true;
+		default: return false;
+	}
+}
+
+static bool _blob_field_integer_type_matches(const blob_field_type type, const blob_field_type policy_type) {
+	if (!blob_field_type_is_integer(type) || !blob_field_type_is_integer(policy_type)) {
+		return false;
+	}
+
+	if (type <= policy_type) {
+		return true;
+	}
+
+	return false;
+}
+
 /*
 void blob_field_set_type(struct blob_field *self, int type){
 	assert(self); 
@@ -323,7 +348,7 @@ static bool _blob_field_validate(const struct blob_field *attr, const char *sign
 		//printf("KEY: %c\n", *k); 
 		switch(*k){
 			case '{': 
-				if(blob_field_type(field) != BLOB_FIELD_TABLE) return false; 
+				if(blob_field_get_type(field) != BLOB_FIELD_TABLE) return false;
 				if(!_blob_field_validate(field, k + 1, &k)) return false; 
 				//printf("continuing at %s\n", k); 
 				break; 
@@ -339,7 +364,7 @@ static bool _blob_field_validate(const struct blob_field *attr, const char *sign
 				break; 
 			case '[': 
 				//printf("parsing array!\n"); 
-				if(blob_field_type(field) != BLOB_FIELD_ARRAY) return false;  
+				if(blob_field_get_type(field) != BLOB_FIELD_ARRAY) return false;
 				if(!_blob_field_validate(field, k + 1, &k)) return false; 
 				break;
 			case ']': 
@@ -349,7 +374,7 @@ static bool _blob_field_validate(const struct blob_field *attr, const char *sign
 				continue; 
 				break; 
 			case 'i': 
-				switch(blob_field_type(field)){
+				switch(blob_field_get_type(field)){
 					case BLOB_FIELD_INT8: 
 					case BLOB_FIELD_INT16: 
 					case BLOB_FIELD_INT32: 
@@ -360,7 +385,7 @@ static bool _blob_field_validate(const struct blob_field *attr, const char *sign
 				}
 				break; 
 			case 'f': 
-				switch(blob_field_type(field)){
+				switch(blob_field_get_type(field)){
 					case BLOB_FIELD_FLOAT32: 
 					case BLOB_FIELD_FLOAT64: 
 						break; 
@@ -369,13 +394,13 @@ static bool _blob_field_validate(const struct blob_field *attr, const char *sign
 				}
 				break; 
 			case 's': 
-				if(blob_field_type(field) != BLOB_FIELD_STRING) return false; 
+				if(blob_field_get_type(field) != BLOB_FIELD_STRING) return false;
 				break; 
 			case 't': 
-				if(blob_field_type(field) != BLOB_FIELD_TABLE) return false; 
+				if(blob_field_get_type(field) != BLOB_FIELD_TABLE) return false;
 				break; 
 			case 'a': 
-				if(blob_field_type(field) != BLOB_FIELD_ARRAY) return false; 
+				if(blob_field_get_type(field) != BLOB_FIELD_ARRAY) return false;
 				break; 
 			case 'v': 
 				break; 
@@ -406,17 +431,146 @@ bool blob_field_parse(const struct blob_field *attr, const char *signature, cons
 	return true; 
 }
 
+int blob_field_parse_table_values(const struct blob_field * table, struct blob_policy * policy, const size_t policy_size) {
+	if (table == NULL || policy == NULL || policy_size == 0) {
+		ERROR("blob_field_parse_table_values: Invalid param!\n");
+		return -1;
+	}
+
+	if (blob_field_get_type(table) != BLOB_FIELD_TABLE) {
+		ERROR("blob_field_parse_table_values: Invalid param! Blob field is not a table!\n");
+		return -1;
+	}
+
+	const struct blob_field * key = NULL;
+	const struct blob_field * value = NULL;
+
+	size_t policy_matches = 0;
+
+	blob_field_for_each_kv(table, key, value) {
+		if (policy_matches >= policy_size) {
+			ERROR("blob_field_parse_table_values: Already matched entire policy!\n");
+			return -1;
+		}
+
+		if (key == NULL || value == NULL) {
+			ERROR("blob_field_parse_table_values: Field is null!\n");
+			return -1;
+		}
+
+		const uint8_t key_type = blob_field_get_type(key);
+		const uint8_t value_type = blob_field_get_type(value);
+
+		if (key_type != BLOB_FIELD_STRING) {
+			ERROR("blob_field_parse_table_values: Table key type is not a string!\n");
+			return -1;
+		}
+
+		if (value_type == BLOB_FIELD_INVALID) {
+			ERROR("blob_field_parse_table_values: Table value is invalid!\n");
+			return -1;
+		}
+
+		const char * key_string = blob_field_get_string(key);
+		if (key_string == NULL || strlen(key_string) == 0) {
+			return -1;
+		}
+
+		for (size_t policy_index = 0; policy_index < policy_size; ++policy_index) {
+			if (policy[policy_index].name == NULL) {
+				ERROR("blob_field_parse_table_values: Policy name is null!\n");
+				return -1;
+			}
+
+			if (policy[policy_index].value != NULL) {
+				continue;
+			}
+
+			if (strcmp(key_string, policy[policy_index].name) == 0) {
+				if (value_type != policy[policy_index].type && policy[policy_index].type != BLOB_FIELD_ANY) {
+					if (!_blob_field_integer_type_matches(value_type, policy[policy_index].type)) {
+						ERROR("blob_field_parse_table_values: Table value type does not match policy!\n");
+						return -1;
+					}
+				}
+
+				policy[policy_index].value = value;
+
+				policy_matches++;
+
+				break;
+			}
+		}
+	}
+
+	if (policy_matches != policy_size) {
+		ERROR("blob_field_parse_table_values: Only matched %zu values to policy with size of %zu!\n", policy_matches, policy_size);
+		return -1;
+	}
+
+	return 0;
+}
+
+int blob_field_parse_array_values(const struct blob_field * array, struct blob_policy * policy, const size_t policy_size) {
+	if (array == NULL || policy == NULL || policy_size == 0) {
+		ERROR("blob_field_parse_array_values: Invalid param!\n");
+		return -1;
+	}
+
+	if (blob_field_get_type(array) != BLOB_FIELD_ARRAY) {
+		ERROR("blob_field_parse_array_values: Invalid param! Blob field is not an array!\n");
+		return -1;
+	}
+
+	const struct blob_field * item = NULL;
+
+	size_t policy_index = 0;
+
+	blob_field_for_each_child(array, item) {
+		if (policy_index >= policy_size) {
+			return -1;
+		}
+
+		if (item == NULL) {
+			return -1;
+		}
+
+		const uint8_t item_type = blob_field_get_type(item);
+		if (item_type == BLOB_FIELD_INVALID) {
+			return -1;
+		}
+
+		if (policy[policy_index].value != NULL) {
+			ERROR("blob_field_parse_array_values: Policy value already set! Must be null!\n");
+			return -1;
+		}
+
+		if (item_type != policy[policy_index].type && policy[policy_index].type != BLOB_FIELD_ANY) {
+			return -1;
+		}
+
+		policy[policy_index].value = item;
+		policy_index++;
+	}
+
+	if (policy_index != policy_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
 bool blob_field_parse_values(const struct blob_field *attr, struct blob_policy *policy, int policy_size){
 	if(!attr) return false; 
 	bool valid = true; 
-	if(blob_field_type(attr) == BLOB_FIELD_TABLE){
+	if(blob_field_get_type(attr) == BLOB_FIELD_TABLE){
 		const struct blob_field *key, *value; 
 		int processed = 0; 
 		blob_field_for_each_kv(attr, key, value){
 			if(processed == policy_size) return false; 
 			for(int c = 0; c < policy_size; c++){
 				if(strcmp(blob_field_get_string(key), policy[c].name) == 0){
-					if(policy[c].type == BLOB_FIELD_ANY || blob_field_type(value) == policy[c].type) {
+					if(policy[c].type == BLOB_FIELD_ANY || blob_field_get_type(value) == policy[c].type) {
 						policy[c].value = value; 
 					} else { policy[c].value = NULL; valid = false; }
 					processed++; 
@@ -424,12 +578,12 @@ bool blob_field_parse_values(const struct blob_field *attr, struct blob_policy *
 				}
 			}
 		}
-	} else if(blob_field_type(attr) == BLOB_FIELD_ARRAY){
+	} else if(blob_field_get_type(attr) == BLOB_FIELD_ARRAY){
 		const struct blob_field *child; 
 		int pidx = 0; 
 		blob_field_for_each_child(attr, child){
 			if(!policy_size) return false; 
-			if(policy[pidx].type == BLOB_FIELD_ANY || blob_field_type(child) == policy[pidx].type) {
+			if(policy[pidx].type == BLOB_FIELD_ANY || blob_field_get_type(child) == policy[pidx].type) {
 				policy[pidx].value = child; 
 			} else { policy[pidx].value = NULL; valid = false; }
 			pidx++; 

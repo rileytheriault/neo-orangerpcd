@@ -228,7 +228,7 @@ static void blob_format_element(struct strbuf *s, const struct blob_field *attr,
 	data_str = buf;
 	memset(buf, 0, sizeof(buf)); 
 
-	switch(blob_field_type(attr)) {
+	switch(blob_field_get_type(attr)) {
 	case BLOB_FIELD_INVALID:
 		sprintf(buf, "null");
 		break;
@@ -274,7 +274,7 @@ static void blob_format_json_list(struct strbuf *s, const struct blob_field *att
 
 	// just validate first that we really have a table and if not then we just output it as an array. 
 	for(pos = blob_field_first_child(attr); pos; pos = blob_field_next_child(attr, pos)){
-		if(!array && blob_field_type(pos) != BLOB_FIELD_STRING){
+		if(!array && blob_field_get_type(pos) != BLOB_FIELD_STRING){
 			array = true; 
 			break; 
 		}
@@ -324,7 +324,7 @@ static char *blob_format_json_with_cb(const struct blob_field *attr, bool list, 
 		s.indent_level = indent;
 	}
 
-	array = blob_field_type(attr) == BLOB_FIELD_ARRAY;
+	array = blob_field_get_type(attr) == BLOB_FIELD_ARRAY;
 	
 	if (list)
 		blob_format_json_list(&s, attr, array);

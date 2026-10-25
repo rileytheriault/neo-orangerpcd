@@ -94,14 +94,14 @@ static int _rpcmsg_parse_message(struct blob * message, uint32_t * request_id, c
 
 	struct blob_policy policy[] = {
 		{ .name = "jsonrpc", .type = BLOB_FIELD_STRING, .value = NULL },
-		{ .name = "id", .type = BLOB_FIELD_ANY, .value = NULL },
+		{ .name = "id", .type = BLOB_FIELD_INT32, .value = NULL },
 		{ .name = "method", .type = BLOB_FIELD_STRING, .value = NULL },
 		{ .name = "params", .type = BLOB_FIELD_ARRAY, .value = NULL }
 	};
 
 	const struct blob_field * blob = blob_field_first_child(blob_head(message));
 
-	if (!blob_field_parse_values(blob, policy, 4)) {
+	if (blob_field_parse_table_values(blob, policy, 4) != 0) {
 		ERROR("_rpcmsg_parse_message: Failed to parse incoming JSON-RPC message!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
@@ -206,7 +206,7 @@ static int _rpcmsg_parse_call(const struct blob_field * params, const char ** si
 		{ .type = BLOB_FIELD_TABLE, .value = NULL } // args
 	};
 
-	if (!blob_field_parse_values(params, policy, 4)) {
+	if (blob_field_parse_array_values(params, policy, 4) != 0) {
 		ERROR("_rpcmsg_parse_call: Failed to parse incoming JSON-RPC call request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -257,7 +257,7 @@ static int _rpcmsg_parse_list(const struct blob_field * params, const char ** si
 		{ .type = BLOB_FIELD_STRING, .value = NULL } // path
 	};
 
-	if (!blob_field_parse_values(params, policy, 2)) {
+	if (blob_field_parse_array_values(params, policy, 2) != 0) {
 		ERROR("_rpcmsg_parse_list: Failed to parse incoming JSON-RPC list request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -305,7 +305,7 @@ static int _rpcmsg_parse_challenge(const struct blob_field * params, const char 
 		{ .type = BLOB_FIELD_STRING, .value = NULL } // username
 	};
 
-	if (!blob_field_parse_values(params, policy, 1)) {
+	if (blob_field_parse_array_values(params, policy, 1) != 0) {
 		ERROR("_rpcmsg_parse_challenge: Failed to parse incoming JSON-RPC challenge request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -354,7 +354,7 @@ static int _rpcmsg_parse_login(const struct blob_field * params, const char ** u
 		{ .type = BLOB_FIELD_STRING, .value = NULL } // client challenge
 	};
 
-	if (!blob_field_parse_values(params, policy, 3)) {
+	if (blob_field_parse_array_values(params, policy, 3) != 0) {
 		ERROR("_rpcmsg_parse_login: Failed to parse incoming JSON-RPC login request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -403,7 +403,7 @@ static int _rpcmsg_parse_logout(const struct blob_field * params, const char ** 
 		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
 	};
 
-	if (!blob_field_parse_values(params, policy, 1)) {
+	if (blob_field_parse_array_values(params, policy, 1) != 0) {
 		ERROR("_rpcmsg_parse_logout: Failed to parse incoming JSON-RPC logout request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);

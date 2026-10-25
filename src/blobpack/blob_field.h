@@ -27,6 +27,8 @@
 #define BLOB_FIELD_ALIGN    4
 #define BLOB_FIELD_HAS_NAME 0x80000000
 
+typedef uint8_t blob_field_type;
+
 // a blob attribute header 
 struct blob_field {
 	uint32_t id_len;
@@ -42,8 +44,8 @@ struct blob_field_policy {
 const void *blob_field_data(const struct blob_field *attr); 
 
 //! returns the type of the attribute 
-uint8_t blob_field_type(const struct blob_field *attr); 
-void blob_field_set_type(struct blob_field *self, int type); 
+blob_field_type blob_field_get_type(const struct blob_field *attr);
+bool blob_field_type_is_integer(blob_field_type type);
 
 //! returns full length of attribute
 unsigned int blob_field_raw_len(const struct blob_field *attr); 
@@ -96,10 +98,14 @@ void blob_field_dump(const struct blob_field *self);
 
 bool blob_field_validate(const struct blob_field *attr, const char *signature); 
 
-bool blob_field_parse(const struct blob_field *attr, const char *signature, const struct blob_field **out, int out_size); 
+bool blob_field_parse(const struct blob_field *attr, const char *signature, const struct blob_field **out, int out_size);
 
-struct blob_policy; 
-bool blob_field_parse_values(const struct blob_field *attr, struct blob_policy *policy, int policy_size); 
+struct blob_policy;
+
+int blob_field_parse_table_values(const struct blob_field * table, struct blob_policy * policy, size_t policy_size);
+int blob_field_parse_array_values(const struct blob_field * array, struct blob_policy * policy, size_t policy_size);
+
+bool blob_field_parse_values(const struct blob_field * field, struct blob_policy * policy, int policy_size);
 
 #define blob_field_for_each_kv(attr, key, value) \
 	for(key = blob_field_first_child(attr), value = blob_field_next_child(attr, key); \

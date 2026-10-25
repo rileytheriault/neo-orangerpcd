@@ -80,7 +80,7 @@ void orange_lua_blob_to_table(lua_State *lua, const struct blob_field *msg, bool
 			lua_pushnumber(lua, index); 
 			index++; 
 		}
-		switch(blob_field_type(child)){
+		switch(blob_field_get_type(child)){
 			case BLOB_FIELD_INT8: 
 			case BLOB_FIELD_INT16: 
 			case BLOB_FIELD_INT32: 

@@ -630,7 +630,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 			struct orange_srv_ws_client *client = container_of(id, struct orange_srv_ws_client, id);
 
 			if (client->tx_queue_size > 50) {
-				ERROR("_websocket_send: TX queue size reached 50 frames! Disconnecting client!\n");
+				ERROR("_websocket_send: TX queue size reached 50 frames! Disconnecting client!!\n");
 
 				client->disconnect = true;
 
@@ -668,7 +668,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 		struct orange_srv_ws_client * client = (struct orange_srv_ws_client *)container_of(id, struct orange_srv_ws_client, id);
 
 		if (client->tx_queue_size > 50) {
-			ERROR("_websocket_send: Failed to create new websocket frame!\n");
+			ERROR("_websocket_send: TX queue size reached 50 frames! Disconnecting client!!\n");
 
 			client->disconnect = true;
 

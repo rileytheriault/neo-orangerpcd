@@ -247,7 +247,7 @@ struct blob_field *blob_put_attr(struct blob *buf, const struct blob_field *attr
 	if(!attr) return NULL; 
 	
 	size_t s =  blob_field_data_len(attr); 
-	struct blob_field *f = blob_new_attr(buf, blob_field_type(attr), s); 
+	struct blob_field *f = blob_new_attr(buf, blob_field_get_type(attr), s);
 	memcpy(f, attr, blob_field_raw_pad_len(attr)); 
 	return f; 
 }
@@ -270,7 +270,7 @@ static void __attribute__((unused)) _blob_field_dump(const struct blob_field *no
 	for(const struct blob_field *attr = blob_field_first_child(node); attr; attr = blob_field_next_child(node, attr)){
 		const unsigned char *data = (const unsigned char*)attr; //blob_field_data(attr); 
 
-		uint32_t id = blob_field_type(attr);
+		uint32_t id = blob_field_get_type(attr);
 		uint32_t len = blob_field_raw_pad_len(attr);
 
 		uint32_t offset = (node)?((uint32_t)((const char*)attr - (const char*)node)):0; 
