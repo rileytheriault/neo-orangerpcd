@@ -36,13 +36,39 @@
 #include <pthread.h>
 #include <semaphore.h>
 
-struct orange; 
+struct orange;
+
+struct orange_rpc_worker_thread {
+	struct list_head list;
+	struct orange_rpc * self;
+	pthread_t thread;
+	uint64_t tid;
+};
+
+struct orange_peer {
+	struct list_head list;
+
+	uint32_t peer_id;
+	struct list_head outgoing_response_list;
+
+	pthread_mutex_t lock;
+};
 
 struct orange_rpc {
-	orange_server_t server; 
+	orange_server_t server;
+
 	struct orange * ctx;
 	unsigned long long timeout_us;
+
 	pthread_mutex_t lock;
+
+	struct list_head peers;
+	pthread_mutex_t peer_list_lock;
+
+	struct list_head worker_thread_list;
+
+	pthread_cond_t peer_tx_signal;
+
 	int shutdown;
 };
 

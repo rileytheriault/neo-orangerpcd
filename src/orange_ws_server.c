@@ -724,20 +724,22 @@ static void *_websocket_server_thread(void *ptr){
 	return 0; 
 }
 
-static int _websocket_send(orange_server_t socket, struct orange_message **msg){
-	struct orange_srv_ws *self = container_of(socket, struct orange_srv_ws, api);
+static int _websocket_send(orange_server_t socket, struct orange_message ** msg){
+	struct orange_srv_ws * self = container_of(socket, struct orange_srv_ws, api);
 
 	if (self->ctx == NULL) {
 		ERROR("_websocket_send: lws context is null!\n");
 		return -1;
 	}
 
-	if((*msg)->peer == 0){
+	if ((*msg)->peer == 0) {
 		// this is a broadcast message
-		struct orange_id *id, *tmp; 
+		struct orange_id *id, *tmp;
+
 		pthread_mutex_lock(&self->lock); 
-		pthread_mutex_lock(&self->qlock); 
-		avl_for_each_element_safe(&self->clients, id, avl, tmp){
+		pthread_mutex_lock(&self->qlock);
+
+		avl_for_each_element_safe(&self->clients, id, avl, tmp) {
 			struct orange_srv_ws_client * client = container_of(id, struct orange_srv_ws_client, id);
 
 			if (client == NULL) {
@@ -771,10 +773,12 @@ static int _websocket_send(orange_server_t socket, struct orange_message **msg){
 			list_add_tail(&frame->list, &client->tx_queue);
 			client->tx_queue_size++;
 		}
+
 		pthread_mutex_unlock(&self->qlock); 
 		pthread_mutex_unlock(&self->lock); 
 	} else {
-		pthread_mutex_lock(&self->qlock); 
+		pthread_mutex_lock(&self->qlock);
+
 		struct orange_id *id = orange_id_find(&self->clients, (*msg)->peer); 
 		if (id == NULL) {
 			pthread_mutex_unlock(&self->qlock);

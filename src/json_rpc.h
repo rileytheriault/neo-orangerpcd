@@ -58,6 +58,7 @@
 #include "orange_message.h"
 
 struct orange_jsonrpc_response {
+    struct list_head list;
     struct orange_message * message;
     blob_offset_t response_table;
     uint8_t status;
