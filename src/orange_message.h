@@ -10,6 +10,9 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
+ *
+ * REWRITTEN BY: Riley J. Theriault (she/her)
+ * EMAIL: rileyjtheriault@gmail.com
  */
 
 #ifndef __UBUSMSG_H

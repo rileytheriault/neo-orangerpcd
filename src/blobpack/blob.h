@@ -14,6 +14,9 @@
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+	MODIFIED BY: Riley J. Theriault (she/her)
+	EMAIL: rileyjtheriault@gmail.com
 */
 #pragma once
 

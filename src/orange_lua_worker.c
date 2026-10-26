@@ -87,7 +87,7 @@ static void * _orange_lua_worker_thread(void * _self) {
 
         pthread_mutex_unlock(&self->queue_lock);
 
-        usleep(50);
+        usleep(10000);
     }
 
     pthread_exit(NULL);
@@ -183,7 +183,11 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
 
     _orange_load_plugins(worker, worker->plugin_path, NULL);
 
-    pthread_create(&worker->thread, NULL, _orange_lua_worker_thread, worker);
+    for (size_t i = 0; i < NUM_ORANGE_LUA_WORKER_THREADS; ++i) {
+        pthread_t pthread;
+
+        pthread_create(&pthread, NULL, _orange_lua_worker_thread, worker);
+    }
 
     *out = worker;
 

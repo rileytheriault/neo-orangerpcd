@@ -1,28 +1,4 @@
 /** :ms-top-comment
-* +-------------------------------------------------------------------------------+
-* |                      ____                  _ _     _                          |
-* |                     / ___|_      _____  __| (_)___| |__                       |
-* |                     \___ \ \ /\ / / _ \/ _` | / __| '_ \                      |
-* |                      ___) \ V  V /  __/ (_| | \__ \ | | |                     |
-* |                     |____/ \_/\_/ \___|\__,_|_|___/_| |_|                     |
-* |                                                                               |
-* |               _____           _              _     _          _               |
-* |              | ____|_ __ ___ | |__   ___  __| | __| | ___  __| |              |
-* |              |  _| | '_ ` _ \| '_ \ / _ \/ _` |/ _` |/ _ \/ _` |              |
-* |              | |___| | | | | | |_) |  __/ (_| | (_| |  __/ (_| |              |
-* |              |_____|_| |_| |_|_.__/ \___|\__,_|\__,_|\___|\__,_|              |
-* |                                                                               |
-* |                       We design hardware and program it                       |
-* |                                                                               |
-* |               If you have software that needs to be developed or              |
-* |                      hardware that needs to be designed,                      |
-* |                               then get in touch!                              |
-* |                                                                               |
-* |                            info@swedishembedded.com                           |
-* +-------------------------------------------------------------------------------+
-*
-*                       This file is part of TheBoss Project
-*
 * FILE ............... src/orange_message.c
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -49,7 +25,12 @@
 * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 **/
+
 #include "orange_message.h"
 
 #include "internal.h"

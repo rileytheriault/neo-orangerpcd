@@ -1,28 +1,4 @@
 /** :ms-top-comment
-* +-------------------------------------------------------------------------------+
-* |                      ____                  _ _     _                          |
-* |                     / ___|_      _____  __| (_)___| |__                       |
-* |                     \___ \ \ /\ / / _ \/ _` | / __| '_ \                      |
-* |                      ___) \ V  V /  __/ (_| | \__ \ | | |                     |
-* |                     |____/ \_/\_/ \___|\__,_|_|___/_| |_|                     |
-* |                                                                               |
-* |               _____           _              _     _          _               |
-* |              | ____|_ __ ___ | |__   ___  __| | __| | ___  __| |              |
-* |              |  _| | '_ ` _ \| '_ \ / _ \/ _` |/ _` |/ _ \/ _` |              |
-* |              | |___| | | | | | |_) |  __/ (_| | (_| |  __/ (_| |              |
-* |              |_____|_| |_| |_|_.__/ \___|\__,_|\__,_|\___|\__,_|              |
-* |                                                                               |
-* |                       We design hardware and program it                       |
-* |                                                                               |
-* |               If you have software that needs to be developed or              |
-* |                      hardware that needs to be designed,                      |
-* |                               then get in touch!                              |
-* |                                                                               |
-* |                            info@swedishembedded.com                           |
-* +-------------------------------------------------------------------------------+
-*
-*                       This file is part of TheBoss Project
-*
 * FILE ............... src/orange_rpc.c
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -49,6 +25,10 @@
 * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 **/
 #include <pthread.h>
 #include <unistd.h>
@@ -589,41 +569,61 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 }
 
 int orange_rpc_process_requests(struct orange_rpc * self) {
+	usleep(1000000000);
+	
+	return 0;
+}
+
+static void * _orange_rpc_worker_thread(void * _self) {
+	if (_self == NULL) {
+		ERROR("orange_rpc_process_requests: Self is null!\n");
+		pthread_exit(NULL);
+		return NULL;
+	}
+
+	struct orange_rpc * self = (struct orange_rpc *)(_self);
 	if (self == NULL) {
 		ERROR("orange_rpc_process_requests: Self is null!\n");
-		return -1;
-	}
-	
-	struct orange_message ** incoming_message_list = calloc(MAX_INCOMING_MESSAGE_BATCH_SIZE, sizeof(struct orange_message *));
-	
-	if (incoming_message_list == NULL) {
-		ERROR("orange_rpc_process_requests: Failed to allocate new incoming message list!\n");
-		return -1;
+		pthread_exit(NULL);
+		return NULL;
 	}
 
-	const int64_t received_messages = orange_server_recv(self->server, incoming_message_list, MAX_INCOMING_MESSAGE_BATCH_SIZE, self->timeout_us);
+	while (!self->shutdown) {
+		struct orange_message ** incoming_message_list = calloc(MAX_INCOMING_MESSAGE_BATCH_SIZE, sizeof(struct orange_message *));
 
-	if (received_messages <= 0) {
-		return -EAGAIN;
-	}
+		if (incoming_message_list == NULL) {
+			ERROR("orange_rpc_process_requests: Failed to allocate new incoming message list!\n");
+			pthread_exit(NULL);
+			return NULL;
+		}
 
-	for (int64_t i = 0; i < received_messages; ++i) {
-		struct orange_message * incoming_message = incoming_message_list[i];
-		if (incoming_message == NULL) {
-			ERROR("orange_rpc_process_request: Incoming message is null!\n");
+		const int64_t received_messages = orange_server_recv(self->server, incoming_message_list, MAX_INCOMING_MESSAGE_BATCH_SIZE, self->timeout_us);
+
+		if (received_messages <= 0) {
 			continue;
 		}
 
-		_orange_rpc_process_request(self, incoming_message);
+		for (int64_t i = 0; i < received_messages; ++i) {
+			struct orange_message * incoming_message = incoming_message_list[i];
+			if (incoming_message == NULL) {
+				ERROR("orange_rpc_process_request: Incoming message is null!\n");
+				continue;
+			}
+
+			pthread_mutex_lock(&self->lock);
+			_orange_rpc_process_request(self, incoming_message);
+			pthread_mutex_unlock(&self->lock);
+		}
+
+		if (incoming_message_list != NULL) {
+			free(incoming_message_list);
+		}
+
+		usleep(10);
 	}
 
-	usleep(10);
-
-	if (incoming_message_list != NULL) {
-		free(incoming_message_list);
-	}
-	
-	return 0;
+	pthread_exit(NULL);
+	return NULL;
 }
 
 void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct orange * ctx, unsigned long long timeout_us, unsigned int num_workers){
@@ -636,6 +636,12 @@ void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct or
 
 	if (orange_init_lua_worker(self->ctx, server) != 0) {
 		ERROR("orange_rpc_init: Failed to initialize lua worker!\n");
+	}
+
+	for (size_t i = 0; i < ORANGE_RPC_THREAD_COUNT; ++i) {
+		pthread_t pthread;
+
+		pthread_create(&pthread, NULL, _orange_rpc_worker_thread, self);
 	}
 
 	LOG("orange_rpc_init: Initialized RPC server state.\n");

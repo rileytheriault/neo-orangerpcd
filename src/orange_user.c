@@ -19,6 +19,9 @@
 
 	You should have received a copy of the GNU General Public License
 	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+	Rewritten by Riley J. Theriault (she/her)
+	Email: rileyjtheriault@gmail.com
 */
 
 

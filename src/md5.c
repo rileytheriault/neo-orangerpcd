@@ -1,5 +1,6 @@
 //
-// Created by riley on 10/17/26.
+// Created by Riley J. Theriault (she/her) on 10/17/26.
+// Email: rileyjtheriault@gmail.com
 //
 
 #include "md5.h"

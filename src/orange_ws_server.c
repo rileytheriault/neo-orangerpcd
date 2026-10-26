@@ -372,7 +372,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 					// fragment the message by standard mtu size. 
 					if(left > 1500){
-						towrite = 1500; 
+						towrite = 1500;
 						flags |= LWS_WRITE_NO_FIN; 
 					} 
 
@@ -711,11 +711,11 @@ static void *_websocket_server_thread(void *ptr){
 			pthread_mutex_unlock(&self->qlock); 
 
 			pthread_mutex_unlock(&self->lock); 
-			lws_service(self->ctx, 1000UL);
+			lws_service(self->ctx, 5000);
 			pthread_mutex_lock(&self->lock); 
 		} else {
 			pthread_mutex_unlock(&self->lock); 
-			usleep(1000); 
+			usleep(500);
 			pthread_mutex_lock(&self->lock); 
 		}
 	}
