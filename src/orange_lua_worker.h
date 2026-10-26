@@ -40,7 +40,7 @@ struct orange_lua_worker {
 };
 
 #define TASK_LIST_CAPACITY 256
-#define NUM_ORANGE_LUA_WORKER_THREADS 20
+#define NUM_ORANGE_LUA_WORKER_THREADS 5
 
 int orange_lua_worker_init(struct orange_lua_worker ** out, orange_server_t websocket_server, const char * plugin_path);
 int orange_lua_worker_delete(struct orange_lua_worker ** self);

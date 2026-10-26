@@ -62,5 +62,8 @@
 
 14. Added strict validation of ID request parameter type. (commit 86f6e8f)
 
+15. Improved websocket server and lua RPC calls. Websocket clients now have their own rx queues. Added lua RPC call worker thread, significantly improving performance. (commit 181dee7)
 
+16. Added multithreading and added name and email to modified/new files. (commit bddf383)
 
+17. Reduced CPU usage when no clients are connected. (commit ae6be1b)

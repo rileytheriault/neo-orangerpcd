@@ -619,7 +619,7 @@ static void * _orange_rpc_worker_thread(void * _self) {
 			free(incoming_message_list);
 		}
 
-		usleep(10);
+		usleep(1000);
 	}
 
 	pthread_exit(NULL);

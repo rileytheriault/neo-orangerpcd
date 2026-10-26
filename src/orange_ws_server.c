@@ -715,7 +715,7 @@ static void *_websocket_server_thread(void *ptr){
 			pthread_mutex_lock(&self->lock); 
 		} else {
 			pthread_mutex_unlock(&self->lock); 
-			usleep(500);
+			usleep(1000);
 			pthread_mutex_lock(&self->lock); 
 		}
 	}
