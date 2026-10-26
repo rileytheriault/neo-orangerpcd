@@ -19,6 +19,8 @@
 
 #include "orange_id.h"
 
+#include "internal.h"
+
 static int random_fd = -1;
 
 static int ubus_cmp_id(const void *k1, const void *k2, void *ptr){
@@ -66,6 +68,11 @@ bool orange_id_alloc(struct avl_tree *tree, struct orange_id *id, uint32_t val){
 }
 
 void orange_id_free(struct avl_tree *tree, struct orange_id *id){
+	if (tree == NULL || id == NULL) {
+		ERROR("orange_id_free: Can't free orange ID because param is null!\n");
+		return;
+	}
+
 	avl_delete(tree, &id->avl);
 }
 

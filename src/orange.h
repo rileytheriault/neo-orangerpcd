@@ -60,6 +60,8 @@
 #include "orange_session.h"
 #include "json_check.h"
 
+#include "orange_lua_worker.h"
+
 struct orange_challenge {
 	uint8_t challenge_id[16];
 	char server_challenge[40];
@@ -103,10 +105,14 @@ struct orange {
 	pthread_mutex_t lock;
 
 	struct orange_authentication_state * authentication_state;
+
+	struct orange_lua_worker * lua_worker;
 };
 
 struct orange* orange_new(const char * plugin_path, const char * pwfile, const char * acl_dir);
 void orange_delete(struct orange ** _self);
+
+int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);
 
 void orange_add_user(struct orange * self, struct orange_user ** user);
 
@@ -119,6 +125,6 @@ bool orange_session_is_valid(struct orange * self, const char * sid);
 //struct orange_session* orange_find_session(struct orange *self, const char *sid); 
 int orange_list(struct orange * self, const char * sid, const char * path, struct blob * out);
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct blob_field * args, struct blob * response_buffer);
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, struct orange_message * call_message, const struct blob_field * args, struct orange_jsonrpc_response * jsonrpc_response);
   
 

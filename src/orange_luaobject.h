@@ -60,6 +60,7 @@
 struct orange_session; 
 
 struct orange_luaobject {
+
 	struct avl_node avl; 
 	char *name; 
 	struct blob signature; 

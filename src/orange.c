@@ -79,65 +79,12 @@
 #include "md5.h"
 
 #include "json_rpc.h"
+#include "orange_lua_worker.h"
 
 #define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
 
-int orange_debug_level = 0; 
-
-static int _orange_load_plugins(struct orange *self, const char *path, const char *base_path){
-    int rv = 0; 
-    if(!base_path) base_path = path; 
-    DIR *dir = opendir(path); 
-    if(!dir){
-        ERROR("_orange_load_plugins: Could not open directory %s\n", path);
-        return -ENOENT; 
-    }
-    struct dirent *ent = 0; 
-    char fname[PATH_MAX];
-    while((ent = readdir(dir))){
-        if(strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue; 
-
-        snprintf(fname, PATH_MAX, "%s/%s", path, ent->d_name);
-        
-        if(ent->d_type == DT_DIR) {
-            rv |= _orange_load_plugins(self, fname, base_path);  
-        } else  if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
-			// TODO: is there a better way to get filename without extension? 
-			char *ext = strrchr(fname, '.');  
-			if(!ext) continue;
-
-			char *name = fname + strlen(base_path); 
-			int len = strlen(name); 
-			char *objname = alloca( len + 1 ); 
-			assert(objname); 
-			strncpy(objname, name, len - strlen(ext)); 
-
-			if(strcmp(ext, ".lua") != 0) continue; 
-			objname[len - strlen(ext)] = 0; 
-
-			struct avl_node *node = avl_find(&self->objects, objname); 
-			if(node) {
-				ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
-				continue; 
-			}
-
-			INFO("_orange_load_plugins: Loading plugin %s of %s at base %s\n", objname, fname, base_path);
-
-			struct orange_luaobject *obj = orange_luaobject_new(objname); 
-			if(orange_luaobject_load(obj, fname) != 0){
-				ERROR("_orange_load_plugins: Could not load plugin %s\n", fname);
-				orange_luaobject_delete(&obj); 
-				continue; 
-			}
-			
-			// add to directory
-			avl_insert(&self->objects, &obj->avl); 
-		}
-    }
-    closedir(dir); 
-    return rv; 
-}
+int orange_debug_level = 0;
 
 // taken from rpcd source code (session.c)
 #ifdef HAVE_UCI_H
@@ -949,9 +896,25 @@ struct orange* orange_new(const char *plugin_path, const char *pwfile, const cha
 
 	pthread_mutex_init(&self->lock, NULL);
 
-	_orange_load_plugins(self, self->plugin_path, NULL);
+	self->lua_worker = NULL;
 
 	return self; 
+}
+
+int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server) {
+	if (self == NULL) {
+		ERROR("orange_init_lua_worker: Self is null!\n");
+		return -1;
+	}
+
+	if (orange_lua_worker_init(&self->lua_worker, websocker_server, self->plugin_path) != 0) {
+		ERROR("orange_init_lua_worker: Failed to initialize lua worker!\n");
+		return -1;
+	}
+
+	LOG("orange_init_lua_worker: Initialized deferred lua task worker thread\n");
+
+	return 0;
 }
 
 void orange_delete(struct orange ** _self) {
@@ -976,6 +939,12 @@ void orange_delete(struct orange ** _self) {
 
     avl_remove_all_elements(&self->users, user, avl, nuser)
 		orange_user_delete(&user);
+
+	LOG("orange_delete: Cleaning up deferred lua call thread...\n");
+
+	if (orange_lua_worker_delete(&self->lua_worker) != 0) {
+		ERROR("orange_delete: Failed to delete lua worker!\n");
+	}
 
 	if (self->plugin_path != NULL) {
 		free(self->plugin_path);
@@ -1562,11 +1531,13 @@ int orange_logout(struct orange * self, const char * sid, struct blob * response
 	return 0; 
 }
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct blob_field * args, struct blob * response_buffer) {
-	if (response_buffer == NULL) {
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, struct orange_message * call_message, const struct blob_field * args, struct orange_jsonrpc_response * jsonrpc_response) {
+	if (jsonrpc_response == NULL || jsonrpc_response->message == NULL) {
 		ERROR("orange_call: Response buffer is null!\n");
 		return -1;
 	}
+
+	struct blob * response_buffer = &jsonrpc_response->message->buf;
 
 	if (self == NULL || sid == NULL || object == NULL || method == NULL || args == NULL) {
 		ERROR("orange_call: Param is null!\n");
@@ -1590,16 +1561,17 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		return 0;
 	}
 
-	struct avl_node * object_avl = avl_find(&self->objects, object);
+	if (strcmp(object, "/juci/ping") == 0) {
+		blob_put_string(response_buffer, "result");
+		const blob_offset_t table = blob_open_table(response_buffer);
 
-	if (object_avl == NULL) {
-		ERROR("orange_call: Object not found: %s\n", object);
+		blob_put_string(response_buffer, "live");
+		blob_put_u8(response_buffer, 1);
+
+		blob_close_table(response_buffer, table);
 
 		pthread_mutex_unlock(&self->lock);
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_METHOD_NOT_FOUND);
-
-		return -1;
+		return 0;
 	}
 
 	bool session_has_rpc_execute = false;
@@ -1634,14 +1606,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 
 		return 0;
 	}
-	
-	size_t fnsize = strlen(self->plugin_path) + strlen(object) + 6; 
-	char *fname = alloca(fnsize); 
-	snprintf(fname, fnsize, "%s/%s.lua", self->plugin_path, object); 
 
-	INFO("orange_call: Loading lua object %s from %s...\n", object, fname);
-
-	struct orange_luaobject *obj; 
 	/* NOTE: 
 		some libraries in openwrt are nutoriously hard to use correctly in lua
 		when you have multiple lua contexts present in your application.  LUA
@@ -1656,52 +1621,18 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		  call is 'special' and should run inside the default lua context that
 		  was created when the plugin for it was loaded. 
 	*/
-	bool do_free = false; 
 
-	// FIXME: enusre that lua scripts do not use unsafe libraries and remove this 's' permission..
+	pthread_mutex_unlock(&self->lock);
 
-	bool session_has_s_permission = false;
-
-	if (orange_session_access(session, "rpc", object, method, "s", &session_has_s_permission) != 0) {
-		ERROR("orange_call: Failed to check if session has 's' permission for method %s from object %s!\n", method, object);
-
-		pthread_mutex_unlock(&self->lock);
+	if (orange_lua_worker_create_task(&self->lua_worker, session, object, method, call_message, args, jsonrpc_response) != 0) {
+		ERROR("orange_call: Failed to create new deferred lua task!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
 		return -1;
 	}
 
-	if (session_has_s_permission) {
-		obj = container_of(object_avl, struct orange_luaobject, avl);
-		DEBUG("orange_call: Running method %s in default lua object %s\n", method, obj->name);
-	} else {
-		obj = orange_luaobject_new(object); 
-		if(orange_luaobject_load(obj, fname) != 0){
-			ERROR("orange_call: Could not load plugin %s\n", fname);
-
-			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_BACKEND_LUA_LOADING_ERROR);
-
-			orange_luaobject_delete(&obj);
-
-			pthread_mutex_unlock(&self->lock);
-
-			return -ENOENT; 
-		}
-		do_free = true; 
-	}
-
-	// From here onwards we do not use anything inside self!
-	// so we enable concurrency and run the actual backend script
-	pthread_mutex_unlock(&self->lock); 
-
-	const int ret = orange_luaobject_call(obj, session, method, args, response_buffer);
-
-	if (do_free) {
-		orange_luaobject_delete(&obj);
-	}
-
-	return ret;
+	return 1;
 }
 
 int orange_list(struct orange * self, const char * sid, const char * path, struct blob * out) {
@@ -1772,7 +1703,7 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 
 	struct orange_luaobject * entry = NULL;
 
-	avl_for_each_element(&self->objects, entry, avl) {
+	avl_for_each_element(&self->lua_worker->objects, entry, avl) {
 		if (entry == NULL) {
 			ERROR("orange_list: Null luaobject in avl tree!\n");
 

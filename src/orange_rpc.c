@@ -432,24 +432,12 @@ static int _rpcmsg_parse_logout(const struct blob_field * params, const char ** 
 	return 0;
 }
 
-
-#ifdef CONFIG_THREADS
-static int orange_rpc_process_requests(struct orange_rpc * self) {
-#else 
-int orange_rpc_process_requests(struct orange_rpc * self) {
-#endif
-	struct orange_message * incoming_message = NULL;
+static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_message * incoming_message) {
 	struct timespec tss, tse;
 
 	if (self == NULL) {
-		ERROR("orange_rpc_process_requests: Self is null!\n");
+		ERROR("_orange_rpc_process_requests: Self is null!\n");
 		return -1;
-	}
-
-	const int ret = orange_server_recv(self->server, &incoming_message, self->timeout_us);
-
-	if (ret < 0) {
-		return ret; 
 	}
 
 	if (incoming_message == NULL) {
@@ -457,31 +445,31 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 	}
 
 	if (incoming_message->buf.buf == NULL) {
-		ERROR("orange_rpc_process_requests: Incoming message's buffer's blob buffer is null!\n");
+		ERROR("_orange_rpc_process_requests: Incoming message's buffer's blob buffer is null!\n");
 		return -1;
 	}
 
 	if(orange_debug_level >= JUCI_DBG_DEBUG){
-		DEBUG("orange_rpc_process_requests: Got message from %08x: ", incoming_message->peer);
+		DEBUG("_orange_rpc_process_requests: Got message from %08x: ", incoming_message->peer);
 		blob_dump_json(&incoming_message->buf);
 	}
 
 	struct orange_jsonrpc_response * jsonrpc_response = NULL;
 
 	if (orange_jsonrpc_response_new(&jsonrpc_response) != 0) {
-		ERROR("orange_rpc_process_requests: Failed to create new JSON-RPC response!\n");
+		ERROR("_orange_rpc_process_requests: Failed to create new JSON-RPC response!\n");
 		return -1;
 	}
 
 	struct orange_message * result = jsonrpc_response->message;
 
 	if (result == NULL) {
-		ERROR("orange_rpc_process_requests: Failed to create new JSON-RPC response message!\n");
+		ERROR("_orange_rpc_process_requests: Failed to create new JSON-RPC response message!\n");
 		return -1;
 	}
 
 	if (orange_jsonrpc_response_initialize(jsonrpc_response, incoming_message->peer) != 0) {
-		ERROR("orange_rpc_process_requests: Failed to initialize JSON-RPC response!\n");
+		ERROR("_orange_rpc_process_requests: Failed to initialize JSON-RPC response!\n");
 
 		orange_jsonrpc_response_delete(&jsonrpc_response);
 
@@ -517,7 +505,9 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 		const struct blob_field * request_arguments_list = NULL;
 
 		if (_rpcmsg_parse_call(params, &sid, &object, &method, &request_arguments_list, &result->buf) == 0) {
-			orange_call(self->ctx, sid, object, method, request_arguments_list, &result->buf);
+			if (orange_call(self->ctx, sid, object, method, incoming_message, request_arguments_list, jsonrpc_response) > 0) {
+				return 0; // Deferred thread frees incoming message and jsonrpc response
+			}
 		}
 	} else if (strcmp(rpc_method, "list") == 0) {
 		const char * sid = NULL;
@@ -549,7 +539,7 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 
 					blob_close_table(&result->buf, challenge_result_table);
 				} else {
-					ERROR("orange_rpc_process_requests: Failed to create challenge for user %s!\n", username);
+					ERROR("_orange_rpc_process_requests: Failed to create challenge for user %s!\n", username);
 
 					orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
 				}
@@ -567,7 +557,7 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 			snprintf(peer_id, sizeof(peer_id), "%08x", incoming_message->peer);
 
 			if (orange_login(self->ctx, username, client_response, client_challenge, peer_id, &result->buf) != 0) {
-				ERROR("orange_rpc_process_requests: Login returned error status code when attempting login!\n");
+				ERROR("_orange_rpc_process_requests: Login returned error status code when attempting login!\n");
 			}
 		}
 	} else if (strcmp(rpc_method, "logout") == 0) {
@@ -575,7 +565,7 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 
 		if (_rpcmsg_parse_logout(params, &sid, &result->buf) == 0) {
 			if (orange_logout(self->ctx, sid, &result->buf) != 0) {
-				ERROR("orange_rpc_process_requests: Logout returned error status code when attempting login!\n");
+				ERROR("_orange_rpc_process_requests: Logout returned error status code when attempting login!\n");
 			}
 		}
 	} else {
@@ -598,124 +588,64 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 	return 0;
 }
 
-static void *_event_queue_task(void *ptr){
-	struct orange_rpc *self = (struct orange_rpc*) ptr; 
-	struct orange_eq eq; 
-
-	prctl(PR_SET_NAME, "local_event_queue"); 
-	if(orange_eq_open(&eq, NULL, true) != 0){
-		perror("Unable to open local message queue"); 
-		fprintf(stderr, "If you see 'Function not implemented' above, then enable CONFIG_POSIX_MQUEUE in your kernel to use local events\n");  
-		return NULL; 
+int orange_rpc_process_requests(struct orange_rpc * self) {
+	if (self == NULL) {
+		ERROR("orange_rpc_process_requests: Self is null!\n");
+		return -1;
+	}
+	
+	struct orange_message ** incoming_message_list = calloc(MAX_INCOMING_MESSAGE_BATCH_SIZE, sizeof(struct orange_message *));
+	
+	if (incoming_message_list == NULL) {
+		ERROR("orange_rpc_process_requests: Failed to allocate new incoming message list!\n");
+		return -1;
 	}
 
-	pthread_mutex_lock(&self->lock); 
-	while(!self->shutdown){
-		pthread_mutex_unlock(&self->lock); 
-		struct blob b; 
-		if(orange_eq_recv(&eq, &b) <= 0) goto cont;
-		const struct blob_field *name = blob_field_first_child(blob_head(&b)); 
-		const struct blob_field *data = blob_field_next_child(blob_head(&b), name); 
-		if(!name || !data ) goto cont;  
-		orange_rpc_broadcast_event(self, blob_field_get_string(name), data); 		
-	cont: 
-		pthread_mutex_lock(&self->lock); 
+	const int64_t received_messages = orange_server_recv(self->server, incoming_message_list, MAX_INCOMING_MESSAGE_BATCH_SIZE, self->timeout_us);
+
+	if (received_messages <= 0) {
+		return -EAGAIN;
 	}
-	pthread_mutex_unlock(&self->lock); 
 
-	orange_eq_close(&eq); 
-
-	DEBUG("rpc queue listener exiting..\n"); 
-	pthread_exit(0); 
-	return NULL; 
-}
-
-#ifdef CONFIG_THREADS
-static void *_request_dispatcher(void *ptr){
-	struct orange_rpc *self = (struct orange_rpc*)ptr; 
-	prctl(PR_SET_NAME, "request_dispatcher"); 
-	pthread_mutex_lock(&self->lock); 
-	while(!self->shutdown){
-		sem_wait(&self->sem_bw); 
-		pthread_mutex_unlock(&self->lock); 
-		orange_rpc_process_requests(self);
-		pthread_mutex_lock(&self->lock); 
-		sem_post(&self->sem_bw); 
-	}
-	DEBUG("rpc request dispatcher exiting..\n"); 
-	pthread_mutex_unlock(&self->lock); 
-	pthread_exit(0); 
-	return NULL; 
-}
-
-// NOTE: there is always a possibility that some errornous script will go into an infinite loop and subsequent calls to it will consume all our worker threads. 
-// this is highly critical so we need to monitor for it
-static void *_request_monitor(void *ptr){
-	struct orange_rpc *self = (struct orange_rpc*)ptr; 
-	prctl(PR_SET_NAME, "request_monitor"); 
-	pthread_mutex_lock(&self->lock); 
-	while(!self->shutdown){
-		struct request_record *req, *tmp; 
-		int hanged = 0; 
-		avl_for_each_element_safe(&self->requests, req, avl, tmp){
-			if(timespec_expired(&req->ts_expired)){
-				syslog(LOG_CRIT, "request %s may have hanged. You can ignore this message if this is expected.", req->name); 
-				DEBUG("Request %s may have hanged!\n", req->name); 
-				hanged++; 
-			}
+	for (int64_t i = 0; i < received_messages; ++i) {
+		struct orange_message * incoming_message = incoming_message_list[i];
+		if (incoming_message == NULL) {
+			ERROR("orange_rpc_process_request: Incoming message is null!\n");
+			continue;
 		}
-		pthread_mutex_unlock(&self->lock); 
-		sleep(5); 
-		pthread_mutex_lock(&self->lock); 
-	}
-	pthread_mutex_unlock(&self->lock); 
-	DEBUG("rpc monitor exiting..\n"); 
-	pthread_exit(0); 
-	return NULL; 
-}
-#endif 
 
-void orange_rpc_init(struct orange_rpc *self, orange_server_t server, struct orange *ctx, unsigned long long timeout_us, unsigned int num_workers){
+		_orange_rpc_process_request(self, incoming_message);
+	}
+
+	usleep(10);
+
+	if (incoming_message_list != NULL) {
+		free(incoming_message_list);
+	}
+	
+	return 0;
+}
+
+void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct orange * ctx, unsigned long long timeout_us, unsigned int num_workers){
 	self->server = server; 
 	self->ctx = ctx; 
 	self->timeout_us = timeout_us; 
-	self->shutdown = 0; 
-	self->num_workers = num_workers; 
-	avl_init(&self->requests, avl_strcmp, true, NULL);
+	self->shutdown = 0;
 
-	if(num_workers == 0) num_workers = 1; 
-	self->threads = malloc(num_workers * sizeof(pthread_t)); 
-	memset(self->threads, 0, num_workers * sizeof(pthread_t)); 
+	pthread_mutex_init(&self->lock, NULL);
 
-	pthread_mutex_init(&self->lock, NULL); 
-	sem_init(&self->sem_bw, false, num_workers); 
-
-	#if CONFIG_THREADS
-	// start threads that will be handling rpc messages
-	for(unsigned int c = 0; c < num_workers; c++){
-		pthread_create(&self->threads[c], NULL, _request_dispatcher, self); 
+	if (orange_init_lua_worker(self->ctx, server) != 0) {
+		ERROR("orange_rpc_init: Failed to initialize lua worker!\n");
 	}
 
-	// start a monitor thread to check periodically if we are running out of workers
-	pthread_create(&self->monitor, NULL, _request_monitor, self); 
-
-	#endif
-
-	// start event queue task
-	pthread_create(&self->eq_task, NULL, _event_queue_task, self);   
+	LOG("orange_rpc_init: Initialized RPC server state.\n");
 }
 
 void orange_rpc_deinit(struct orange_rpc *self){
 	pthread_mutex_lock(&self->lock); 
 	self->shutdown = 1; 
-	pthread_mutex_unlock(&self->lock); 
-	for(unsigned c = 0; c < self->num_workers; c++){
-		pthread_join(self->threads[c], NULL); 
-	}
-	pthread_join(self->eq_task, NULL); 
-	pthread_join(self->monitor, NULL); 
-	pthread_mutex_destroy(&self->lock); 
-	free(self->threads); 
+	pthread_mutex_unlock(&self->lock);
+	pthread_mutex_destroy(&self->lock);
 }
 
 void orange_rpc_broadcast_event(struct orange_rpc *self, const char *name, const struct blob_field *data){

@@ -64,8 +64,8 @@ struct orange_server_api {
 	void 	(*destroy)(orange_server_t ptr); 
 	int 	(*listen)(orange_server_t ptr, const char *path); 
 	int 	(*connect)(orange_server_t ptr, const char *path);
-	int 	(*send)(orange_server_t ptr, struct orange_message **msg); 
-	int 	(*recv)(orange_server_t ptr, struct orange_message **msg, unsigned long long timeout_us); 
+	int 	(*send)(orange_server_t ptr, struct orange_message ** msg);
+	int64_t (*recv)(orange_server_t socket, struct orange_message ** incoming_message_list, size_t max_incoming_messages, uint64_t timeout_us);
 	void*	(*userdata)(orange_server_t ptr, void *data); 
 }; 
 
@@ -76,6 +76,6 @@ struct orange_server_api {
 #define orange_server_listen(sock, path) (*sock)->listen(sock, path)
 #define orange_server_connect(sock, path) (*sock)->connect(sock, path) 
 #define orange_server_send(sock, msg) (*sock)->send(sock, msg)
-#define orange_server_recv(sock, msg, timeout) (*sock)->recv(sock, msg, timeout)
+#define orange_server_recv(sock, incoming_message_list, max_incoming_messsages, timeout) (*sock)->recv(sock, incoming_message_list, max_incoming_messsages, timeout)
 #define orange_server_get_userdata(sock) (*sock)->userdata(sock, NULL)
 #define orange_server_set_userdata(sock, ptr) (*sock)->userdata(sock, ptr)
