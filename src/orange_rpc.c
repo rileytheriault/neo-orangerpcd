@@ -569,6 +569,7 @@ int orange_rpc_process_requests(struct orange_rpc * self) {
 	return 0;
 }
 
+/*
 static void * _orange_rpc_worker_thread(void * _self) {
 	if (_self == NULL) {
 		ERROR("_orange_rpc_worker_thread: Param is null!\n");
@@ -781,14 +782,19 @@ static void * _orange_rpc_worker_thread(void * _self) {
 
 			struct orange_jsonrpc_response * outgoing_response = NULL;
 
-			pthread_mutex_lock(&active_peer->lock);
+			//pthread_mutex_lock(&active_peer->lock);
 
-			DEBUG("here 3\n");
+			DEBUG("here 3 %p\n", active_peer);
+
+			pthread_mutex_lock(&self->lock);
 
 			if (_orange_rpc_process_request(self, incoming_message, &outgoing_response) == DEFERRED_STATUS) {
+				pthread_mutex_unlock(&self->lock);
 				pthread_mutex_unlock(&active_peer->lock);
 				continue;
 			}
+
+			pthread_mutex_unlock(&self->lock);
 
 			DEBUG("here 4\n");
 
@@ -796,12 +802,82 @@ static void * _orange_rpc_worker_thread(void * _self) {
 
 			DEBUG("here 5\n");
 
-			pthread_mutex_unlock(&active_peer->lock);
+			//pthread_mutex_unlock(&active_peer->lock);
 
 			pthread_cond_signal(&self->peer_tx_signal);
 		}
 
 		pthread_mutex_unlock(&self->peer_list_lock);
+
+		if (incoming_message_list != NULL) {
+			free(incoming_message_list);
+		}
+
+		usleep(1000);
+	}
+
+	pthread_exit(NULL);
+	return NULL;
+}*/
+
+static void * _orange_rpc_worker_thread(void * _self) {
+	if (_self == NULL) {
+		ERROR("orange_rpc_process_requests: Self is null!\n");
+		pthread_exit(NULL);
+		return NULL;
+	}
+
+	struct orange_rpc * self = (struct orange_rpc *)(_self);
+	if (self == NULL) {
+		ERROR("orange_rpc_process_requests: Self is null!\n");
+		pthread_exit(NULL);
+		return NULL;
+	}
+
+	while (!self->shutdown) {
+		struct orange_message ** incoming_message_list = calloc(MAX_INCOMING_MESSAGE_BATCH_SIZE, sizeof(struct orange_message *));
+
+		if (incoming_message_list == NULL) {
+			ERROR("orange_rpc_process_requests: Failed to allocate new incoming message list!\n");
+			pthread_exit(NULL);
+			return NULL;
+		}
+
+		const int64_t received_messages = orange_server_recv(self->server, incoming_message_list, MAX_INCOMING_MESSAGE_BATCH_SIZE, self->timeout_us);
+
+		if (received_messages <= 0) {
+			continue;
+		}
+
+		for (int64_t i = 0; i < received_messages; ++i) {
+			struct orange_message * incoming_message = incoming_message_list[i];
+			if (incoming_message == NULL) {
+				ERROR("orange_rpc_process_request: Incoming message is null!\n");
+				continue;
+			}
+
+			struct orange_jsonrpc_response * outgoing_response = NULL;
+
+			pthread_mutex_lock(&self->lock);
+			if (_orange_rpc_process_request(self, incoming_message, &outgoing_response) != DEFERRED_STATUS) {
+				if (outgoing_response == NULL) {
+					ERROR("_orange_rpc_worker_thread: Outgoing response is null!\n");
+					continue;
+				}
+
+				orange_server_send(self->server, &outgoing_response->message);
+
+				if (orange_debug_level >= JUCI_DBG_TRACE){
+					DEBUG("sending back: ");
+					blob_field_dump_json(blob_field_first_child(blob_head(&outgoing_response->message->buf)));
+				}
+
+				if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
+					ERROR("_orange_rpc_worker_thread: Failed to delete sent outgoing message!\n");
+				}
+			}
+			pthread_mutex_unlock(&self->lock);
+		}
 
 		if (incoming_message_list != NULL) {
 			free(incoming_message_list);
@@ -842,25 +918,25 @@ void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct or
 		ERROR("orange_rpc_init: Failed to initialize lua worker!\n");
 	}
 
-	for (size_t i = 0; i < ORANGE_RPC_THREAD_COUNT; ++i) {
-		struct orange_rpc_worker_thread * worker = calloc(1, sizeof(struct orange_rpc_worker_thread));
-		if (worker == NULL) {
-			ERROR("orange_rpc_init: Failed to allocate new worker thread!\n");
-			self->shutdown = 1;
-			return;
-		}
+	pthread_t pthread;
 
-		worker->tid = i;
-		worker->self = self;
+	pthread_create(&pthread, NULL, _orange_rpc_worker_thread, self);
 
-		pthread_t pthread;
-
-		pthread_create(&pthread, NULL, _orange_rpc_worker_thread, worker);
-
-		worker->thread = pthread;
-
-		list_add_tail(&worker->list, &self->worker_thread_list);
-	}
+	//for (size_t i = 0; i < ORANGE_RPC_THREAD_COUNT; ++i) {
+	//	//struct orange_rpc_worker_thread * worker = calloc(1, sizeof(struct orange_rpc_worker_thread));
+	//	//if (worker == NULL) {
+	//	//	ERROR("orange_rpc_init: Failed to allocate new worker thread!\n");
+	//	//	self->shutdown = 1;
+	//	//	return;
+	//	//}
+//
+	//	//worker->tid = i;
+	//	//worker->self = self;
+//
+	//	//worker->thread = pthread;
+//
+	//	//list_add_tail(&worker->list, &self->worker_thread_list);
+	//}
 
 	LOG("orange_rpc_init: Initialized RPC server state.\n");
 }

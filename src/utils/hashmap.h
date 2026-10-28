@@ -1,0 +1,54 @@
+//
+// Created by Riley J. Theriault (she/her) on 10/27/26.
+// Email: rileyjtheriault@gmail.com
+//
+
+#ifndef ORANGERPCD_HASHMAP_H
+#define ORANGERPCD_HASHMAP_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct orange_hashmap {
+    uint8_t * controls;
+    void * slots;
+
+    size_t size;
+    size_t capacity;
+    size_t tombstones;
+
+    size_t key_size;
+    size_t value_size;
+
+    bool     (*equ)(const void * left, const void * right);
+    uint64_t (*hash)(const void * key);
+};
+
+#define ORANGE_HASHMAP_RESIZE_FACTOR 2
+#define ORANGE_HASHMAP_STARTING_SIZE 32
+
+#define ORANGE_HASHMAP_EMPTY 0x80
+#define ORANGE_HASHMAP_NOT_FOUND 0xaa
+#define ORANGE_HASHMAP_DELETED 0xff
+
+#define NULLABLE
+
+uint64_t noncryptographic_hash(const void * ptr, size_t size);
+
+int orange_hashmap_new(struct orange_hashmap ** self, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
+int orange_hashmap_delete(struct orange_hashmap ** self);
+
+int orange_hashmap_find(const struct orange_hashmap * self, const void * key, size_t * out_idx);
+int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value);
+int orange_hashmap_remove(struct orange_hashmap * self, const void * key);
+int orange_hashmap_erase(struct orange_hashmap * self);
+
+#define ORANGE_HASHMAP_GET_INDEX_KEY(hashmap, index, key_type) (key_type *)((uint8_t *)(hashmap->slots) + (index  * (hashmap->key_size + hashmap->value_size)))
+#define ORANGE_HASHMAP_GET_INDEX_VALUE(hashmap, index, value_type) (value_type *)((uint8_t *)(hashmap->slots) + (index * (hashmap->key_size + hashmap->value_size)) + hashmap->key_size)
+
+#define ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(hashmap) \
+    for (size_t i = 0; i < hashmap->capacity; ++i) \
+        if (hashmap->controls[i] < ORANGE_HASHMAP_EMPTY)
+
+#endif //ORANGERPCD_HASHMAP_H

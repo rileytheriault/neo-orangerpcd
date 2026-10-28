@@ -1,5 +1,6 @@
 //
-// Created by riley on 10/25/26.
+// Created by Riley J. Theriault (she/her) on 10/25/26.
+// Email: rileyjtheriault@gmail.com
 //
 
 #include "orange_lua_worker.h"
@@ -10,8 +11,7 @@
 
 #include "json_rpc.h"
 #include "orange_server.h"
-#include "util.h"
-#include "utype/avl-cmp.h"
+#include "utils/string.h"
 
 static void * _orange_lua_worker_thread(void * _self) {
     struct orange_lua_worker * self = (struct orange_lua_worker *)(_self);
@@ -35,18 +35,26 @@ static void * _orange_lua_worker_thread(void * _self) {
 
             TRACE("_orange_lua_worker_thread: Processing task for %s method from %s object. Pending tasks: %zu\n", task->method_name, task->object_name, self->pending_tasks);
 
-            struct avl_node * plugin_avl = avl_find(&self->objects, task->object_name);
+            size_t out_idx = 0;
 
-            if (plugin_avl != NULL) {
-                struct orange_luaobject * plugin = container_of(plugin_avl, struct orange_luaobject, avl);
+            struct orange_string * object_name = NULL;
+            if (orange_string_new(&object_name, task->object_name) != 0) {
+                ERROR("_orange_lua_worker_thread: Failed to create new temp string for object name!\n");
+                continue;
+            }
+
+            if (orange_hashmap_find(self->plugins, object_name, &out_idx) == 0) {
+                struct orange_luaobject * plugin = ORANGE_HASHMAP_GET_INDEX_VALUE(self->plugins, out_idx, struct orange_luaobject);
 
                 if (plugin != NULL) {
                     orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &task->jsonrpc_response->message->buf);
-                } else {
-                    orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
                 }
             } else {
                 orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
+            }
+
+            if (orange_string_delete(&object_name) != 0) {
+                ERROR("_orange_lua_worker_thread: Failed to delete object name string!\n");
             }
 
             //pthread_mutex_lock(&self->lock);
@@ -76,6 +84,10 @@ static void * _orange_lua_worker_thread(void * _self) {
 
             if (task->method_name != NULL) {
                 free(task->method_name);
+            }
+
+            if (task->object_name != NULL) {
+                free(task->object_name);
             }
 
             if (task != NULL) {
@@ -125,27 +137,56 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
             if(strcmp(ext, ".lua") != 0) continue;
             objname[len - strlen(ext)] = 0;
 
-            struct avl_node *node = avl_find(&self->objects, objname);
-            if(node) {
+            struct orange_string * object_name = NULL;
+            if (orange_string_new(&object_name, objname) != 0) {
+                ERROR("_orange_load_plugins: Failed to create new string for object name!\n");
+                continue;
+            }
+
+            size_t idx = 0;
+
+            if (orange_hashmap_find(self->plugins, object_name, &idx) != 1) {
                 ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
                 continue;
             }
 
-            INFO("_orange_load_plugins: Loading plugin %s of %s at base %s\n", objname, fname, base_path);
+            struct orange_luaobject * obj = orange_luaobject_new(object_name->ptr);
 
-            struct orange_luaobject *obj = orange_luaobject_new(objname);
-            if(orange_luaobject_load(obj, fname) != 0){
+            if (orange_luaobject_load(obj, fname) != 0) {
                 ERROR("_orange_load_plugins: Could not load plugin %s\n", fname);
                 orange_luaobject_delete(&obj);
+                orange_string_delete(&object_name);
                 continue;
             }
 
-            // add to directory
-            avl_insert(&self->objects, &obj->avl);
+            if (orange_hashmap_emplace(self->plugins, object_name, (void *)(obj)) != 0) {
+                ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
+                orange_luaobject_delete(&obj);
+                orange_string_delete(&object_name);
+                continue;
+            }
+
+            if (orange_string_free_wrapper(&object_name) != 0) {
+                ERROR("_orange_load_plugins: Failed to free temporary object name string wrapper!\n");
+            }
+
+            INFO("_orange_load_plugins: Successfully loaded plugin %s of %s at base %s\n", objname, fname, base_path);
         }
     }
     closedir(dir);
     return rv;
+}
+
+static bool _orange_compare_plugin_name(const void * left, const void * right) {
+    const struct orange_string * left_str = (const struct orange_string *)(left);
+    const struct orange_string * right_str = (const struct orange_string *)(right);
+
+    return strcmp(left_str->ptr, right_str->ptr) == 0;
+}
+
+static uint64_t _orange_hash_plugin_name(const void * key) {
+    const struct orange_string * key_str = (struct orange_string *)(key);
+    return noncryptographic_hash(key_str->ptr, key_str->len);
 }
 
 int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_t websocket_server, const char * plugin_path) {
@@ -179,7 +220,19 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
         return -1;
     }
 
-    avl_init(&worker->objects, avl_strcmp, false, NULL);
+    if (orange_hashmap_new(&worker->plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject), _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
+        ERROR("orange_lua_worker_init: Failed to create new hashmap for plugins!\n");
+
+        if (worker->plugin_path != NULL) {
+            free(worker->plugin_path);
+        }
+
+        if (worker != NULL) {
+            free(worker);
+        }
+
+        return -1;
+    }
 
     _orange_load_plugins(worker, worker->plugin_path, NULL);
 
@@ -208,9 +261,19 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
 
     pthread_mutex_destroy(&worker->queue_lock);
 
-    struct orange_luaobject *obj, *nobj;
-    avl_remove_all_elements(&worker->objects, obj, avl, nobj) {
-        orange_luaobject_delete(&obj);
+    // TODO
+
+    //ORANGE_HASHMAP_FOR_EACH(worker->plugins) {
+    //    struct orange_string * key = ORANGE_HASHMAP_GET_INDEX_KEY(worker->plugins, i, struct orange_string);
+    //    struct orange_luaobject * value = ORANGE_HASHMAP_GET_INDEX_VALUE(worker->plugins, i, struct orange_luaobject);
+//
+    //    orange_string_delete(&key);
+    //    orange_luaobject_delete(&value);
+    //}
+
+    if (orange_hashmap_delete(&worker->plugins) != 0) {
+        ERROR("orange_lua_worker_delete: Failed to delete plugin hashmap!\n");
+        return -1;
     }
 
     list_del_init(&worker->pending_task_queue);
@@ -252,6 +315,14 @@ int orange_lua_worker_create_task(struct orange_lua_worker ** self, struct orang
 
     if (task->object_name == NULL || task->method_name == NULL) {
         ERROR("orange_lua_worker_create_task: Failed to strdup method or object name!\n");
+
+        if (task->object_name != NULL) {
+            free(task->object_name);
+        }
+
+        if (task->method_name != NULL) {
+            free(task->method_name);
+        }
 
         if (task != NULL) {
             free(task);

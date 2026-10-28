@@ -42,35 +42,37 @@
 #include "json_check.h"
 
 #include "orange_lua_worker.h"
+#include "utils/string.h"
 
 struct orange_challenge {
-	uint8_t challenge_id[16];
 	char server_challenge[40];
 	uint64_t timestamp;
 };
 
 struct orange_lockout {
-	char * username;
+	struct orange_string * username;
 	uint32_t failed_attempts;
 	uint64_t lockout_count;
 	uint64_t lockout_until;
 };
 
 struct orange_authentication_state {
-	struct orange_challenge ** pending_challenges;
-	uint32_t pending_challenge_count;
-	uint32_t pending_list_capacity;
+	//struct orange_challenge ** pending_challenges;
+	//uint32_t pending_challenge_count;
+	//uint32_t pending_list_capacity;
 
-	struct orange_lockout * lockouts;
-	uint32_t lockout_tracker_count;
+	struct orange_hashmap * challenges;
+
+	//struct orange_lockout * lockouts;
+	//uint32_t lockout_tracker_count;
+
+	struct orange_hashmap * lockouts;
 };
 
 #define SHADOW_FILE "/etc/shadow"
 
-#define ORANGE_PENDING_CHALLENGE_LIST_START_SIZE 16
 #define ORANGE_MAX_PENDING_CHALLENGES 128
 #define ORANGE_CHALLENGE_EXPIRATION_TIME 5
-#define ORANGE_CHALLENGE_PRUNE_THRESHOLD 16
 
 #define ORANGE_LOCKOUT_BASE_TIME 90
 #define ORANGE_LOCKOUT_MAX_ATTEMPTS 5

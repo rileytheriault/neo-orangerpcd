@@ -1,5 +1,6 @@
 //
-// Created by riley on 10/25/26.
+// Created by Riley J. Theriault (she/her) on 10/25/26.
+// Email: rileyjtheriault@gmail.com
 //
 
 #ifndef ORANGERPCD_ORANGE_LUA_WORKER_H
@@ -11,6 +12,7 @@
 #include "orange_luaobject.h"
 #include "orange_server.h"
 #include "orange_session.h"
+#include "utils/hashmap.h"
 
 struct orange_lua_task {
     struct list_head list;
@@ -24,6 +26,8 @@ struct orange_lua_task {
 
 struct orange_lua_worker {
     struct avl_tree objects;
+
+    struct orange_hashmap * plugins;
 
     pthread_t thread;
     pthread_mutex_t queue_lock;
@@ -40,7 +44,7 @@ struct orange_lua_worker {
 };
 
 #define TASK_LIST_CAPACITY 256
-#define NUM_ORANGE_LUA_WORKER_THREADS 16
+#define NUM_ORANGE_LUA_WORKER_THREADS 1
 
 int orange_lua_worker_init(struct orange_lua_worker ** out, orange_server_t websocket_server, const char * plugin_path);
 int orange_lua_worker_delete(struct orange_lua_worker ** self);

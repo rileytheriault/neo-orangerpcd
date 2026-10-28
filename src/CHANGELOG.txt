@@ -69,3 +69,6 @@
 17. Reduced CPU usage when no clients are connected. (commit ae6be1b)
 
 18. Attempted to add batched responses, but this breaks the front-end. The front-end will need to be fixed for this performance improvement to be possible. Use previous stable commit (git checkout ae6be1b).
+
+19. Added hashmap for O(1) lua plugin, lockout, and pending challenge lookups. This commit is stable and fully compatable with the front-end from SmartOS. (commit 8a6f2e0)
+
