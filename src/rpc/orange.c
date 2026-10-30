@@ -45,24 +45,24 @@
 
 #include <pthread.h>
 
-#include "blobpack/blobpack.h"
+#include "../blobpack/blobpack.h"
 #include <linux/limits.h>
 #if HAVE_UCI_H
 #include <uci.h>
 #endif
 
 #include "orange.h"
-#include "orange_luaobject.h"
-#include "orange_lua.h"
+#include "../lua/orange_luaobject.h"
+#include "../lua/orange_lua.h"
 #include "orange_user.h"
 #include "orange_eq.h"
 
-#include "md5.h"
+#include "../utils/md5.h"
 
-#include "utils/string.h"
+#include "../utils/string.h"
 
 #include "json_rpc.h"
-#include "orange_lua_worker.h"
+#include "../lua/orange_lua_worker.h"
 
 #define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)

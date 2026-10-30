@@ -19,7 +19,7 @@
 
 #include "orange_id.h"
 
-#include "internal.h"
+#include "../utils/internal.h"
 
 static int random_fd = -1;
 

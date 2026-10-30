@@ -23,7 +23,7 @@
 *
 *                       This file is part of TheBoss Project
 *
-* FILE ............... src/orange_uci.h
+* FILE ............... src/orange_ws_server.h
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
 * DATE ............... 2019-05-26
@@ -52,4 +52,8 @@
 **/
 #pragma once
 
-int orange_uci_load_config(const char *config, struct blob *buf); 
+#include "../blobpack/blobpack.h"
+#include "../rpc/orange_server.h"
+
+orange_server_t orange_ws_server_new(const char *www_root); 
+

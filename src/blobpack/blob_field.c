@@ -23,7 +23,7 @@
 #include "blob.h"
 #include "blob_field.h"
 
-#include "../internal.h"
+#include "../utils/internal.h"
 
 static const int blob_type_minlen[BLOB_FIELD_LAST] = {
 	[BLOB_FIELD_STRING] = 1,

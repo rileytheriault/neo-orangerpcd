@@ -31,7 +31,7 @@
 #include <pthread.h>
 
 #include <utype/utils.h>
-#include "blobpack/blobpack.h"
+#include "../blobpack/blobpack.h"
 #include <utype/avl-cmp.h>
 #include <utype/list.h>
 #include <fnmatch.h>
@@ -48,8 +48,8 @@
 #endif
 
 
-#include "internal.h"
-#include "util.h"
+#include "../utils/internal.h"
+#include "../utils/util.h"
 
 #include "orange_session.h"
 

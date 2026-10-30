@@ -23,7 +23,7 @@
 *
 *                       This file is part of TheBoss Project
 *
-* FILE ............... src/orange_lua.h
+* FILE ............... src/orange_luaobject.h
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
 * DATE ............... 2019-05-26
@@ -52,15 +52,26 @@
 **/
 #pragma once
 
+#include "../utils/internal.h"
+
+#include "../blobpack/blobpack.h"
+#include <utype/avl.h>
+
 struct orange_session; 
 
-void orange_lua_publish_json_api(lua_State *L); 
-void orange_lua_publish_file_api(lua_State *L); 
+struct orange_luaobject {
 
-int orange_lua_table_to_blob(lua_State *L, struct blob *b, bool table); 
-void orange_lua_blob_to_table(lua_State *lua, const struct blob_field *msg, bool table); 
+	struct avl_node avl; 
+	char *name; 
+	struct blob signature; 
+	lua_State *lua; 
+	pthread_mutex_t lock; 
+}; 
 
-void orange_lua_publish_session_api(lua_State *L); 
-void orange_lua_set_session(lua_State *L, struct orange_session *self); 
+struct orange_luaobject* orange_luaobject_new(const char *name); 
+void orange_luaobject_delete(struct orange_luaobject **self); 
+int orange_luaobject_load(struct orange_luaobject *self, const char *file); 
+int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *ses, const char *method, const struct blob_field *in, struct blob *out); 
 
-void orange_lua_publish_core_api(lua_State *L); 
+// frees the lua state but leaves signature etc. 
+void orange_luaobject_free_state(struct orange_luaobject *self); 

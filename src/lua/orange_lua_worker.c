@@ -9,9 +9,9 @@
 #include <unistd.h>
 #include <utype/list.h>
 
-#include "json_rpc.h"
-#include "orange_server.h"
-#include "utils/string.h"
+#include "../rpc/json_rpc.h"
+#include "../rpc/orange_server.h"
+#include "../utils/string.h"
 
 static void * _orange_lua_worker_thread(void * _self) {
     struct orange_lua_worker * self = (struct orange_lua_worker *)(_self);

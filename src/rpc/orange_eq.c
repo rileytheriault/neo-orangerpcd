@@ -23,7 +23,7 @@
 *
 *                       This file is part of TheBoss Project
 *
-* FILE ............... src/orange_luaobject.h
+* FILE ............... src/orange_eq.c
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
 * DATE ............... 2019-05-26
@@ -50,28 +50,51 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
+#include <fcntl.h>
+#include <sys/stat.h>
+#include "../blobpack/blobpack.h"
 
-#include "internal.h"
+#include "orange_eq.h"
+#include "../utils/util.h"
 
-#include "blobpack/blobpack.h"
-#include <utype/avl.h>
+int orange_eq_open(struct orange_eq *self, const char *queue_name, bool server){
+	memset(self, 0, sizeof(struct orange_eq)); 
+	if(!queue_name) queue_name = "/orangerpcd-events"; 
+	if(server){
+		mode_t mode = S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH;
+		self->mq = mq_open(queue_name, O_RDONLY | O_CREAT, mode, NULL); 
+	} else {
+		self->mq = mq_open(queue_name, O_WRONLY); 
+	}
+	if(self->mq == -1) return -1; 
+	mq_getattr(self->mq, &self->attr); 
+	self->buf = malloc(self->attr.mq_msgsize); 
+	if(!self->buf) return -ENOMEM; 
+	return 0; 
+}
 
-struct orange_session; 
+int orange_eq_close(struct orange_eq *self){
+	if(self->mq != -1){
+		mq_close(self->mq);
+		self->mq = -1; 
+	}
+	if(self->buf) free(self->buf); 
+	memset(&self->attr, 0, sizeof(self->attr)); 
+	return 0; 
+}
 
-struct orange_luaobject {
+int orange_eq_send(struct orange_eq *self, struct blob *in){
+	if(!self->buf || self->mq == -1) return -EINVAL; 
+	return mq_send(self->mq, (void*)blob_head(in), blob_size(in), 0); 
+}
 
-	struct avl_node avl; 
-	char *name; 
-	struct blob signature; 
-	lua_State *lua; 
-	pthread_mutex_t lock; 
-}; 
+int orange_eq_recv(struct orange_eq *self, struct blob *out){
+	if(!self->buf || self->mq == -1) return -EINVAL; 
+	struct timespec ts; 
+	timespec_from_now_us(&ts, 5000000UL); 
+	int rsize = mq_timedreceive(self->mq, self->buf, self->attr.mq_msgsize, NULL, &ts);  
+	if(rsize <= 0) return -EAGAIN; 
+	blob_init(out, self->buf, rsize); 
+	return 1; 
+}
 
-struct orange_luaobject* orange_luaobject_new(const char *name); 
-void orange_luaobject_delete(struct orange_luaobject **self); 
-int orange_luaobject_load(struct orange_luaobject *self, const char *file); 
-int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *ses, const char *method, const struct blob_field *in, struct blob *out); 
-
-// frees the lua state but leaves signature etc. 
-void orange_luaobject_free_state(struct orange_luaobject *self); 

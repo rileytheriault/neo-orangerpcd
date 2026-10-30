@@ -24,11 +24,11 @@
 
 #include <utype/avl-cmp.h>
 
-#include "orange.h"
-#include "orange_luaobject.h"
-#include "orange_ws_server.h"
-#include "orange_rpc.h"
-#include "orange_eq.h"
+#include "rpc/orange.h"
+#include "lua/orange_luaobject.h"
+#include "websocket/orange_ws_server.h"
+#include "rpc/orange_rpc.h"
+#include "rpc/orange_eq.h"
 
 static void usage(void){
 	printf("Usage: \n"); 

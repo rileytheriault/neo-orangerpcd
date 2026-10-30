@@ -10,9 +10,9 @@
 
 #include <pthread.h>
 #include "orange_luaobject.h"
-#include "orange_server.h"
-#include "orange_session.h"
-#include "utils/hashmap.h"
+#include "../rpc/orange_server.h"
+#include "../rpc/orange_session.h"
+#include "../utils/hashmap.h"
 
 struct orange_lua_task {
     struct list_head list;

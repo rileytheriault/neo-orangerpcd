@@ -53,9 +53,14 @@
 #include <dirent.h>
 #include <pthread.h>
 
-#include "internal.h"
+#include "../utils/internal.h"
 #include "orange_luaobject.h"
 #include "orange_lua.h"
+
+#include "api/core.h"
+#include "api/file.h"
+#include "api/json.h"
+#include "api/session.h"
 
 #define JUCI_LUA_LIB_PATH "/usr/lib/orange/lib/"
 
@@ -65,7 +70,8 @@ static lua_State * _luaobject_create_lua_state(void){
 	orange_lua_publish_json_api(L); 
 	orange_lua_publish_file_api(L); 
 	orange_lua_publish_session_api(L); 
-	orange_lua_publish_core_api(L); 
+	orange_lua_publish_core_api(L);
+
 	return L; 
 }
 

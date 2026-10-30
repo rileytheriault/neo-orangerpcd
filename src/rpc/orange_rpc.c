@@ -38,8 +38,8 @@
 #include "orange.h"
 #include "orange_rpc.h"
 #include "orange_eq.h"
-#include "internal.h"
-#include "util.h"
+#include "../utils/internal.h"
+#include "../utils/util.h"
 
 #include "json_rpc.h"
 

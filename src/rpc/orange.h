@@ -33,16 +33,16 @@
 **/
 #pragma once
 
-#include "blobpack/blobpack.h"
+#include "../blobpack/blobpack.h"
 #include <utype/avl.h>
 #include <utype/avl-cmp.h>
 #include <pthread.h>
 
 #include "orange_session.h"
-#include "json_check.h"
+#include "../utils/json_check.h"
 
-#include "orange_lua_worker.h"
-#include "utils/string.h"
+#include "../lua/orange_lua_worker.h"
+#include "../utils/string.h"
 
 struct orange_challenge {
 	char server_challenge[40];

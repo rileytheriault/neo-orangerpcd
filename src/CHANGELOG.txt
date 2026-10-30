@@ -71,4 +71,9 @@
 18. Attempted to add batched responses, but this breaks the front-end. The front-end will need to be fixed for this performance improvement to be possible. Use previous stable commit (git checkout ae6be1b).
 
 19. Added hashmap for O(1) lua plugin, lockout, and pending challenge lookups. This commit is stable and fully compatable with the front-end from SmartOS. (commit 8a6f2e0)
+    * Previously, orange_call would fetch the orange_luaobject from the avl tree, then discard the result and load and unload the object for every call.
+
+20. Fixed memory leak in _orange_get_lockout, Moved code that fetches the user's lockout tracker above code that searches for the user in the avl tree in orange_login. (commit 2ea6efc)
+
+21. Organized project. Split lua interface code into seperate files. (commit bd35ba4)
 

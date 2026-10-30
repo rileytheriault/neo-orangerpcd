@@ -9,8 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../md5.h"
-#include "../internal.h"
+#include "md5.h"
+#include "internal.h"
 
 #include "string.h"
 
@@ -124,7 +124,7 @@ static int _emplace_internal(struct orange_hashmap * self, const void * key, con
     const uint8_t target_h2 = _get_h2(hash);
 
     const size_t mask = self->capacity - 1;
-    size_t idx = hash & mask;
+    size_t idx = (size_t)(hash & (uint64_t)(mask));
 
     while (self->controls[idx] < ORANGE_HASHMAP_EMPTY) {
         idx = (idx + 1) & mask;

@@ -50,15 +50,15 @@
 #include <fcntl.h>
 #include <poll.h>
 
-#include "orange.h"
-#include "orange_id.h"
-#include "internal.h"
-#include "json_check.h"
-#include "util.h"
+#include "../rpc/orange.h"
+#include "../rpc/orange_id.h"
+#include "../utils/internal.h"
+#include "../utils/json_check.h"
+#include "../utils/util.h"
 
-#include "blobpack/blobpack.h"
+#include "../blobpack/blobpack.h"
 
-#include "json_rpc.h"
+#include "../rpc/json_rpc.h"
 
 struct lws_context; 
 struct orange_srv_ws {

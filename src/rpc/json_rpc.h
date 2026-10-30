@@ -54,7 +54,7 @@
 #define JSONRPC_RESPONSE_STATUS_DELETED (uint8_t)(-1)
 #define JSONRPC_RESPONSE_STATUS_ERROR (uint8_t)(-2)
 
-#include "blobpack/blobpack.h"
+#include "../blobpack/blobpack.h"
 #include "orange_message.h"
 
 struct orange_jsonrpc_response {

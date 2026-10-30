@@ -28,13 +28,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "blobpack/blobpack.h"
+#include "../blobpack/blobpack.h"
 #include <utype/avl-cmp.h>
 #include <pthread.h>
 
 #include "orange_user.h"
 
-#include "internal.h"
+#include "../utils/internal.h"
 
 int orange_user_new(const char * username, struct orange_user ** out) {
 	if (username == NULL || out == NULL) {
