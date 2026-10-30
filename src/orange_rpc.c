@@ -538,7 +538,7 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 			char peer_id[32];
 			snprintf(peer_id, sizeof(peer_id), "%08x", incoming_message->peer);
 
-			if (orange_login(self->ctx, username, client_response, client_challenge, peer_id, &result->buf) != 0) {
+			if (orange_login(self->ctx, username, client_response, client_challenge, peer_id, &result->buf) < 0) {
 				ERROR("_orange_rpc_process_requests: Login returned error status code when attempting login!\n");
 			}
 		}

@@ -294,6 +294,16 @@ static int _orange_get_lockout(const struct orange_authentication_state * authen
 
 	if (orange_hashmap_find(authentication_state->lockouts, username_string, &lockout_idx) != 0) {
 		ERROR("_orange_get_lockout: Failed to find lockout tracker for user in lockout tracker map!\n");
+
+		if (orange_string_delete(&username_string) != 0) {
+			ERROR("_orange_get_lockout: Failed to delete username temp string!\n");
+		}
+
+		return -1;
+	}
+
+	if (orange_string_delete(&username_string) != 0) {
+		ERROR("_orange_get_lockout: Failed to delete username temp string!\n");
 		return -1;
 	}
 
@@ -1101,40 +1111,14 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	pthread_mutex_lock(&self->lock);
 
-	_prune_sessions(self);
+	struct orange_lockout * lockout = NULL;
 
-	struct avl_node * node = avl_find(&self->users, username);
-
-	if (node == NULL) {
-		DEBUG("orange_login: User %s not found!\n", username);
+	if (_orange_get_lockout(self->authentication_state, username, &lockout) != 0) {
+		LOG("orange_login: Login attempted for non-existant user!!\n");
 
 		pthread_mutex_unlock(&self->lock);
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_USER_NOT_FOUND);
-
-		return 0;
-	}
-
-	struct orange_user * user = container_of(node, struct orange_user, avl);
-
-	if (user == NULL) {
-		ERROR("orange_login: User is null!\n");
-
-		pthread_mutex_unlock(&self->lock);
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		return -1;
-	}
-
-	struct orange_lockout * lockout = NULL;
-
-	if (_orange_get_lockout(self->authentication_state, username, &lockout) != 0) {
-		ERROR("orange_login: Failed to get lockout tracker for user %s!\n", username);
-
-		pthread_mutex_unlock(&self->lock);
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
 		return -1;
 	}
@@ -1148,6 +1132,32 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		pthread_mutex_unlock(&self->lock);
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_LOGIN_LOCKED_OUT, lockout_seconds);
+
+		return -1;
+	}
+
+	_prune_sessions(self);
+
+	struct avl_node * node = avl_find(&self->users, username);
+
+	if (node == NULL) {
+		ERROR("orange_login: User %s not found!\n", username);
+
+		pthread_mutex_unlock(&self->lock);
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		return -1;
+	}
+
+	struct orange_user * user = container_of(node, struct orange_user, avl);
+
+	if (user == NULL) {
+		ERROR("orange_login: User is null!\n");
+
+		pthread_mutex_unlock(&self->lock);
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
 		return -1;
 	}
@@ -1438,51 +1448,6 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 
 	pthread_mutex_lock(&self->lock);
 
-
-	// ** THIS BREAKS FRONT END AND NEEDS TO BE FIXED! TODO **
-
-	/*
-	struct orange_session * session = _find_session(self, sid);
-
-	if (session == NULL && false) {
-		DEBUG("orange_list: Invalid session for request. Providing limited methods.\n");
-
-		blob_put_string(out, "result");
-		const blob_offset_t table = blob_open_table(out);
-
-		struct orange_luaobject * entry = NULL;
-		struct orange_luaobject * tmp = NULL;
-
-		avl_for_each_element_safe(&self->objects, entry, avl, tmp) {
-			if (entry == NULL) {
-				ERROR("orange_list: Null jsonrpc object in avl tree!\n");
-
-				orange_blob_add_jsonrpc_error(out, JSONRPC_ERROR_INTERNAL_ERROR);
-
-				return -1;
-			}
-
-			const char * uci_config_object_name = "/uci";
-			const size_t uci_config_object_name_length = strlen(uci_config_object_name);
-
-			const size_t object_name_length = strlen(entry->name);
-			const size_t shortest_name_length = object_name_length < uci_config_object_name_length ? object_name_length : uci_config_object_name_length;
-
-			TRACE("orange_list: uci_config_object_name_length: %zu & object_name_length: %zu & shortest_name_length: %zu\n", uci_config_object_name_length, object_name_length, shortest_name_length);
-
-			if (strncmp(entry->name, uci_config_object_name, shortest_name_length) == 0) {
-				blob_put_string(out, (const char *)(entry->avl.key));
-				blob_put_attr(out, blob_field_first_child(blob_head(&entry->signature)));
-			}
-		}
-
-		blob_close_table(out, table);
-
-		pthread_mutex_unlock(&self->lock);
-
-		return -1;
-	}*/
-
 	struct orange_hashmap * plugin_map = self->lua_worker->plugins;
 	if (plugin_map == NULL) {
 		ERROR("orange_list: Lua plugin map is null!\n");
@@ -1497,8 +1462,13 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 	blob_put_string(out, "result");
 	const blob_offset_t table = blob_open_table(out);
 
-	for (size_t i = 0; i < plugin_map->capacity; ++i) {
-		if (plugin_map->controls[i] < ORANGE_HASHMAP_EMPTY) {
+	// ** THIS BREAKS FRONT END AND NEEDS TO BE FIXED! TODO **
+/*
+	struct orange_session * session = _find_session(self, sid);
+	if (session == NULL) {
+		DEBUG("orange_list: Invalid session for request. Providing limited methods.\n");
+
+		ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(plugin_map) {
 			struct orange_luaobject * entry = ORANGE_HASHMAP_GET_INDEX_VALUE(plugin_map, i, struct orange_luaobject);
 
 			if (entry == NULL) {
@@ -1509,9 +1479,41 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 				return -1;
 			}
 
-			blob_put_string(out, (const char *)(entry->avl.key));
-			blob_put_attr(out, blob_field_first_child(blob_head(&entry->signature)));
+			for (size_t j = 0; j < 4; ++j) {
+				const char * required_plugins[] = {
+					"/uci",
+					"/system",
+					"/network.interface",
+					"/juci/ui"
+				};
+
+				if (strcmp(entry->name, required_plugins[j]) == 0) {
+					blob_put_string(out, (const char *)(entry->avl.key));
+					blob_put_attr(out, blob_field_first_child(blob_head(&entry->signature)));
+				}
+			}
 		}
+
+		blob_close_table(out, table);
+
+		pthread_mutex_unlock(&self->lock);
+
+		return 0;
+	}*/
+
+	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(plugin_map) {
+		struct orange_luaobject * entry = ORANGE_HASHMAP_GET_INDEX_VALUE(plugin_map, i, struct orange_luaobject);
+
+		if (entry == NULL) {
+			ERROR("orange_list: Null luaobject in map! Index: %zu. Control: %u\n", i, plugin_map->controls[i]);
+
+			orange_blob_add_jsonrpc_error(out, JSONRPC_ERROR_INTERNAL_ERROR);
+
+			return -1;
+		}
+
+		blob_put_string(out, (const char *)(entry->avl.key));
+		blob_put_attr(out, blob_field_first_child(blob_head(&entry->signature)));
 	}
 
 	blob_close_table(out, table);

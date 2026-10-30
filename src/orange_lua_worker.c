@@ -143,13 +143,6 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
                 continue;
             }
 
-            size_t idx = 0;
-
-            if (orange_hashmap_find(self->plugins, object_name, &idx) != 1) {
-                ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
-                continue;
-            }
-
             struct orange_luaobject * obj = orange_luaobject_new(object_name->ptr);
 
             if (orange_luaobject_load(obj, fname) != 0) {
