@@ -7,12 +7,10 @@
 
 #include <lauxlib.h>
 
-#include <libubus.h>
 #include <libubox/blobmsg_json.h>
+#include <libubus.h>
 
 #include "../../utils/internal.h"
-
-static struct ubus_context * context = NULL;
 
 struct ubus_result_data {
     char * json_str;
@@ -33,39 +31,42 @@ static void _ubus_lua_cb(struct ubus_request * request, int type, struct blob_at
 }
 
 static int l_ubus_call(lua_State * L) {
-    const char * object_id_tmp = luaL_checkstring(L, 1);
-    const char * method_name_tmp = luaL_checkstring(L, 2);
+    const char * object_id = luaL_checkstring(L, 1);
+    const char * method_name = luaL_checkstring(L, 2);
     const char * json_args = lua_tostring(L, 3);
 
-    if (object_id_tmp == NULL) {
+    if (object_id == NULL) {
         ERROR("l_ubus_call: Object id is nulL!\n");
         lua_pushnil(L);
         return 1;
     }
 
-    if (method_name_tmp == NULL) {
+    if (method_name == NULL) {
         ERROR("l_ubus_call: Method name is nulL!\n");
         lua_pushnil(L);
         return 1;
     }
 
-    char object_id[128];
-    char method_name[128];
-
-    snprintf(object_id, sizeof(object_id), "%s", object_id_tmp);
-    snprintf(method_name, sizeof(method_name), "%s", method_name_tmp);
-
     DEBUG("here 1\n");
+
+    struct ubus_context * context = ubus_connect(NULL);
+    if (context == NULL) {
+        ERROR("l_ubus_call: Context is null!\n");
+        lua_pushnil(L);
+        return 1;
+    }
 
     DEBUG("object_id: %s, context: %p\n", object_id, context);
 
     uint32_t id = 0;
     int ret = ubus_lookup_id(context, object_id, &id);
 
-    DEBUG("here 3\n");
+    DEBUG("here 2\n");
 
     if (ret != 0) {
         ERROR("l_ubus_call: Failed to lookup '%s': %s\n", object_id, ubus_strerror(ret));
+
+        ubus_free(context);
 
         lua_pushnil(L);
 
@@ -75,7 +76,7 @@ static int l_ubus_call(lua_State * L) {
     struct blob_buf b = { 0 };
     struct blob_attr * msg_data = NULL;
 
-    DEBUG("here 4\n");
+    DEBUG("here 3\n");
 
     if (json_args != NULL && strlen(json_args) > 0) {
         memset(&b, 0x00, sizeof(struct blob_buf));
@@ -94,13 +95,15 @@ static int l_ubus_call(lua_State * L) {
         msg_data = b.head;
     }
 
-    DEBUG("here 5\n");
+    DEBUG("here 4\n");
 
     struct ubus_result_data result = { .json_str = NULL };
 
     ret = ubus_invoke(context, id, method_name, msg_data, _ubus_lua_cb, &result, UBUS_TIMEOUT);
 
-    DEBUG("here 6\n");
+    DEBUG("here 5\n");
+
+    ubus_free(context);
 
     if (json_args != NULL && strlen(json_args) > 0) {
         blob_buf_free(&b);
@@ -116,7 +119,7 @@ static int l_ubus_call(lua_State * L) {
         return 1;
     }
 
-    DEBUG("here 7\n");
+    DEBUG("here 6\n");
 
     if (result.json_str != NULL) {
         lua_pushstring(L, result.json_str);
@@ -125,7 +128,7 @@ static int l_ubus_call(lua_State * L) {
         lua_pushstring(L, "{}");
     }
 
-    DEBUG("here 8\n");
+    DEBUG("here 7\n");
 
     return 1;
 }
@@ -139,12 +142,4 @@ void orange_lua_publish_ubus_api(lua_State * L) {
 }
 
 void orange_lua_init_ubus_api() {
-    //uloop_init();
-
-    context = ubus_connect(NULL);
-    if (context == NULL) {
-        ERROR("l_ubus_call: UBUS context is null!\n");
-    }
-
-    //ubus_add_uloop(context);
 }

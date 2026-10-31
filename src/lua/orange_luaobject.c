@@ -72,7 +72,7 @@ static lua_State * _luaobject_create_lua_state(void){
 	orange_lua_publish_file_api(L); 
 	orange_lua_publish_session_api(L); 
 	orange_lua_publish_core_api(L);
-	orange_lua_publish_ubus_api(L);
+	//orange_lua_publish_ubus_api(L);
 
 	return L; 
 }

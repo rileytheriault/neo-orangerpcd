@@ -59,28 +59,97 @@ static int l_file_write_fragment(lua_State *L){
 }
 
 static int l_file_read(lua_State * L) {
-    const char * path = luaL_checkstring(L, 1);
+    const char * directory = luaL_checkstring(L, 1);
+    const char * filename = luaL_checkstring(L, 2);
+
+    if (directory == NULL || filename == NULL || strlen(directory) == 0 || strlen(filename) == 0) {
+        ERROR("l_file_read: Param is null or empty!\n");
+        lua_pushnil(L);
+        return 1;
+    }
+
+    if (strstr(filename, "/") != NULL || strstr(filename, "..") != NULL) {
+        ERROR("l_file_read: Filename cannot contain '/' or '..'! Directory: %s. Filename: %s\n", directory, filename);
+        lua_pushnil(L);
+        return 1;
+    }
+
+    if (strcmp(filename, ".") == 0) {
+        ERROR("l_file_read: Can't read current directory! Not a file!\n");
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const size_t dir_size = strlen(directory);
+    const size_t filename_size = strlen(filename);
+    const size_t path_size = dir_size + filename_size + 2;
+    const size_t path_buf_size = path_size + 16;
+
+    char * path = calloc(1, path_buf_size);
+    if (path == NULL) {
+        ERROR("l_file_read: Failed to allocate buffer for filename!\n");
+        lua_pushnil(L);
+        return 1;
+    }
+
+    int snprintf_ret = -1;
+
+    if (directory[dir_size + 1] == '/') {
+        snprintf_ret = snprintf(path, path_size, "%s%s", directory, filename);
+    } else {
+        snprintf_ret = snprintf(path, path_size, "%s/%s", directory, filename);
+    }
+
+    if (snprintf_ret < 0 || snprintf_ret > path_size) {
+        ERROR("l_file_read: Failed to format path!\n");
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
+        lua_pushnil(L);
+        return 1;
+    }
 
     FILE * file = fopen(path, "r");
     if (file == NULL) {
         ERROR("l_file_read: Failed to open file: %s\n", path);
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
         lua_pushnil(L);
         return 1;
     }
-
 
     if (fseek(file, 0l, SEEK_END) != 0) {
         ERROR("l_file_read: Failed to seek file: %s\n", path);
+
         fclose(file);
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
         lua_pushnil(L);
         return 1;
     }
-
 
     const long ftell_size = ftell(file);
     if (ftell_size < 0) {
         ERROR("l_file_read: Failed to get file size: %s\n", path);
+
         fclose(file);
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
         lua_pushnil(L);
         return 1;
     }
@@ -88,7 +157,14 @@ static int l_file_read(lua_State * L) {
 
     if (fseek(file, 0L, SEEK_SET) != 0) {
         ERROR("l_file_read: Failed to rewind file: %s\n", path);
+
         fclose(file);
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
         lua_pushnil(L);
         return 1;
     }
@@ -96,7 +172,14 @@ static int l_file_read(lua_State * L) {
     char * buffer = calloc(1, size + 1);
     if (buffer == NULL) {
         ERROR("l_file_read: Failed to allocate buffer to open file: %s\n", path);
+
         fclose(file);
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
         lua_pushnil(L);
         return 1;
     }
@@ -105,7 +188,17 @@ static int l_file_read(lua_State * L) {
     if (read_bytes != size) {
         ERROR("l_file_read: Failed to read complete file: %s\n", path);
         fclose(file);
-        free(buffer);
+
+        if (buffer != NULL) {
+            md5_explicit_bzero(buffer, size);
+            free(buffer);
+        }
+
+        if (path != NULL) {
+            md5_explicit_bzero(path, path_buf_size);
+            free(path);
+        }
+
         lua_pushnil(L);
         return 1;
     }
@@ -118,6 +211,11 @@ static int l_file_read(lua_State * L) {
     if (buffer != NULL) {
         md5_explicit_bzero(buffer, size);
         free(buffer);
+    }
+
+    if (path != NULL) {
+        md5_explicit_bzero(path, path_buf_size);
+        free(path);
     }
 
     return 1;

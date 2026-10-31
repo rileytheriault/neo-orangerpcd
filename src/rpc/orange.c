@@ -554,7 +554,7 @@ static int _try_auth(const char * username, const char * client_response, const 
 
 	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
 	for (uint32_t i = 0; i < sizeof(digest); ++i) {
-		sprintf(&expected_response[i * 2], "%02x", digest[i]);
+		snprintf(&expected_response[i * 2], 3, "%02x", digest[i]);
 	}
 
 	if (context != NULL) {

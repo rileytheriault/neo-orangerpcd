@@ -37,6 +37,7 @@ file(GLOB_RECURSE ALL_SOURCES
 
 set(ORANGE_SOURCES ${ALL_SOURCES})
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*main\\.c$")
+list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*test\\.c$")
 
 add_library(orange SHARED ${ORANGE_SOURCES})
 
@@ -54,6 +55,7 @@ target_link_libraries(orange PRIVATE
         dl
         ubus
         ubox
+        blobmsg_json
 )
 
 install(TARGETS orange DESTINATION lib)

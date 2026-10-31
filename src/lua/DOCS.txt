@@ -1,0 +1,33 @@
+This is the documentation for the lua functionality interface.
+
+==================================
+ # Existing/Legacy functionality:
+==================================
+
+1. CORE
+    - forkshell
+    - deferredshell
+    - lock
+    - unlock
+    - b64_encode
+    - __interrupt
+2. JSON
+    - parse
+3. SESSION
+    - access
+    - get
+4. fs
+    - writeFragment
+
+==================================
+      # New functionality:
+==================================
+
+1. FILE
+    - read
+
+2. UBUS (broken)
+    * This is currently broken. For some reason, calling the ubus_lookup_id method causes a segmentation fault.
+    * There doesn't seem to be anything wrong with my code. I believe this happens because the toolchain I've been using to build it is only partially compatable with SmartOS.
+    - call
+
