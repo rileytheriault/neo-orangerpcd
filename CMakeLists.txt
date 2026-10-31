@@ -52,6 +52,8 @@ target_link_libraries(orange PRIVATE
         rt
         pthread
         dl
+        ubus
+        ubox
 )
 
 install(TARGETS orange DESTINATION lib)

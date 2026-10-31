@@ -12,6 +12,7 @@
 #include "../rpc/json_rpc.h"
 #include "../rpc/orange_server.h"
 #include "../utils/string.h"
+#include "api/ubus.h"
 
 static void * _orange_lua_worker_thread(void * _self) {
     struct orange_lua_worker * self = (struct orange_lua_worker *)(_self);
@@ -228,6 +229,8 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
     }
 
     _orange_load_plugins(worker, worker->plugin_path, NULL);
+
+    orange_lua_init_ubus_api();
 
     for (size_t i = 0; i < NUM_ORANGE_LUA_WORKER_THREADS; ++i) {
         pthread_t pthread;

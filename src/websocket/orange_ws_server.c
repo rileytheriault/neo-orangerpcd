@@ -83,9 +83,9 @@ struct orange_srv_ws {
 };
 
 #define MAX_RX_WINDOW 60
-#define RX_WINDOW_RESET_INTERVAL 2
+#define RX_WINDOW_RESET_INTERVAL 5
 
-#define RX_QUEUE_SIZE_LIMIT 256
+#define RX_QUEUE_SIZE_LIMIT 50
 #define TX_QUEUE_SIZE_LIMIT 50
 
 struct orange_srv_ws_client {
@@ -313,6 +313,10 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				break;
 			}
 
+			pthread_mutex_lock(&(*user)->lock);
+			(*user)->disconnect = true;
+			pthread_mutex_unlock(&(*user)->lock);
+
 			pthread_mutex_lock(&self->qlock); 
 			//if(self->on_message) self->on_message(&self->api, (*user)->id.id, UBUS_MSG_PEER_DISCONNECTED, 0, NULL); 
 			orange_id_free(&self->clients, &(*user)->id); 
@@ -331,7 +335,12 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				break;
 			}
 
+			struct orange_srv_ws_client * client = *user;
+
+			pthread_mutex_lock(&client->lock);
+
 			if ((*user)->disconnect) {
+				pthread_mutex_unlock(&client->lock);
 				pthread_mutex_unlock(&self->qlock);
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_GOINGAWAY, NULL, 0);
 				return -1;
@@ -359,6 +368,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					int n = lws_write(wsi, &frame->buf[LWS_SEND_BUFFER_PRE_PADDING]+frame->sent_count, towrite, flags);
 					if(n < 0) { 
 						DEBUG("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITEABLE): Error while sending data over websocket!\n");
+						pthread_mutex_unlock(&client->lock);
 						pthread_mutex_unlock(&self->qlock); 
 						// disconnect
 						return 1; 
@@ -379,12 +389,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 				// if there is more then we need to tell lws to call us again
 				if(lws_partial_buffered(wsi)){
-					lws_callback_on_writable(wsi); 
-					break; 
+					lws_callback_on_writable(wsi);
+					break;
 				} 
 			}
-			pthread_mutex_unlock(&self->qlock); 
-			// FIXME: we need to only call this when we actually either have more data to write. But we do this every time for now just to make sure server works. 
+			pthread_mutex_unlock(&client->lock);
+			pthread_mutex_unlock(&self->qlock);
+			// FIXME: we need to only call this when we actually either have more data to write. But we do this every time for now just to make sure server works.
 			//lws_callback_on_writable(wsi); 	
 			//lws_rx_flow_control(wsi, 1); 
 			break; 
@@ -422,7 +433,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				pthread_mutex_unlock(&client->lock);
 				return -1;
 			}
-
 			pthread_mutex_unlock(&client->lock);
 
 			pthread_mutex_lock(&self->rx_window_lock);
@@ -459,7 +469,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				break; 
 			}
 			TRACE("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Received fragment of %i bytes\n", (int)length);
-			if(lws_is_final_fragment(wsi)) {
+			if (lws_is_final_fragment(wsi)) {
 				// write final fragment
 				char * client_buffer_ptr = client->buffer + client->buffer_start;
 				memcpy(client_buffer_ptr, in, length);
@@ -501,8 +511,10 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				}
 
 				// place the message on the queue
-				client->msg->peer = client->id.id; 
-				pthread_mutex_lock(&client->lock); 
+				pthread_mutex_lock(&self->qlock);
+				pthread_mutex_lock(&client->lock);
+
+				client->msg->peer = client->id.id;
 
 				list_add_tail(&client->msg->list, &client->rx_queue);
 				client->rx_queue_size++;
@@ -517,16 +529,16 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				blob_reset(&client->msg->buf); 
 				client->buffer_start = 0;
 
-				pthread_mutex_lock(&self->qlock);
 				pthread_cond_signal(&self->rx_ready);
+				pthread_mutex_unlock(&client->lock);
 				pthread_mutex_unlock(&self->qlock);
-
-				pthread_mutex_unlock(&client->lock); 
 			} else {
+				pthread_mutex_lock(&client->lock);
 				char * client_buffer_ptr = client->buffer + client->buffer_start; 
 				memcpy(client_buffer_ptr, in, length); 
 				client_buffer_ptr[length] = 0; 
-				client->buffer_start += length; 
+				client->buffer_start += length;
+				pthread_mutex_unlock(&client->lock);
 			}
 			
 			break; 
@@ -774,16 +786,34 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 			return -1;
 		}
 
-		if (client->tx_queue_size > 50) {
-			ERROR("_websocket_send: Client TX queue size reached 50 frames! Disconnecting client!!\n");
+		pthread_mutex_lock(&client->lock);
 
-			client->disconnect = true;
+		if (client->disconnect) {
+			ERROR("_websocket_send: Client disconnected!\n");
+
+			pthread_mutex_unlock(&client->lock);
+			pthread_mutex_unlock(&self->qlock);
 
 			if (client->wsi != NULL) {
 				lws_callback_on_writable(client->wsi);
 			}
 
+			lws_cancel_service(self->ctx);
+
+			return -1;
+		}
+
+		if (client->tx_queue_size > 50) {
+			ERROR("_websocket_send: Client TX queue size reached 50 frames! Disconnecting client!!\n");
+
+			client->disconnect = true;
+
+			pthread_mutex_unlock(&client->lock);
 			pthread_mutex_unlock(&self->qlock);
+
+			if (client->wsi != NULL) {
+				lws_callback_on_writable(client->wsi);
+			}
 
 			lws_cancel_service(self->ctx);
 
@@ -795,6 +825,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 		if (_orange_srv_ws_frame_new(blob_field_first_child(blob_head(&(*msg)->buf)), &frame) != 0) {
 			ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
+			pthread_mutex_unlock(&client->lock);
 			pthread_mutex_unlock(&self->qlock);
 
 			return -1;
@@ -803,6 +834,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 		list_add_tail(&frame->list, &client->tx_queue);
 		client->tx_queue_size++;
 
+		pthread_mutex_unlock(&client->lock);
 		pthread_mutex_unlock(&self->qlock); 
 	}
 
@@ -866,6 +898,7 @@ static int64_t _websocket_recv(orange_server_t socket, struct orange_message ** 
 			list_del_init(&incoming_message->list);
 
 			received_messages++;
+			client->rx_queue_size--;
 		}
 
 		pthread_mutex_unlock(&client->lock);

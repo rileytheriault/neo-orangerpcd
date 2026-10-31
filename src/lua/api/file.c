@@ -15,6 +15,7 @@
 
 #include "../../utils/internal.h"
 #include "../../utils/base64.h"
+#include "../../utils/md5.h"
 
 static int l_file_write_fragment(lua_State *L){
     int n = lua_gettop(L);
@@ -57,6 +58,71 @@ static int l_file_write_fragment(lua_State *L){
     return 0;
 }
 
+static int l_file_read(lua_State * L) {
+    const char * path = luaL_checkstring(L, 1);
+
+    FILE * file = fopen(path, "r");
+    if (file == NULL) {
+        ERROR("l_file_read: Failed to open file: %s\n", path);
+        lua_pushnil(L);
+        return 1;
+    }
+
+
+    if (fseek(file, 0l, SEEK_END) != 0) {
+        ERROR("l_file_read: Failed to seek file: %s\n", path);
+        fclose(file);
+        lua_pushnil(L);
+        return 1;
+    }
+
+
+    const long ftell_size = ftell(file);
+    if (ftell_size < 0) {
+        ERROR("l_file_read: Failed to get file size: %s\n", path);
+        fclose(file);
+        lua_pushnil(L);
+        return 1;
+    }
+    const size_t size = (size_t)(ftell_size);
+
+    if (fseek(file, 0L, SEEK_SET) != 0) {
+        ERROR("l_file_read: Failed to rewind file: %s\n", path);
+        fclose(file);
+        lua_pushnil(L);
+        return 1;
+    }
+
+    char * buffer = calloc(1, size + 1);
+    if (buffer == NULL) {
+        ERROR("l_file_read: Failed to allocate buffer to open file: %s\n", path);
+        fclose(file);
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const size_t read_bytes = fread(buffer, 1, size, file);
+    if (read_bytes != size) {
+        ERROR("l_file_read: Failed to read complete file: %s\n", path);
+        fclose(file);
+        free(buffer);
+        lua_pushnil(L);
+        return 1;
+    }
+    buffer[size] = '\0';
+
+    lua_pushstring(L, buffer);
+
+    fclose(file);
+
+    if (buffer != NULL) {
+        md5_explicit_bzero(buffer, size);
+        free(buffer);
+    }
+
+    return 1;
+}
+
 void orange_lua_publish_file_api(lua_State *L){
     // add fast json parsing
     lua_newtable(L);
@@ -64,4 +130,10 @@ void orange_lua_publish_file_api(lua_State *L){
     lua_pushcfunction(L, l_file_write_fragment);
     lua_settable(L, -3);
     lua_setglobal(L, "fs");
+
+    lua_newtable(L);
+    lua_pushstring(L, "read");
+    lua_pushcfunction(L, l_file_read);
+    lua_settable(L, -3);
+    lua_setglobal(L, "FILE");
 }
