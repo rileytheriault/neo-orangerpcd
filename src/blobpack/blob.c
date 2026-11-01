@@ -76,14 +76,14 @@ void blob_reset(struct blob *buf){
 
 	blob_field_init(blob_head(buf), BLOB_FIELD_ARRAY, sizeof(struct blob_field)); 
 }
-
+/*
 void blob_init(struct blob *buf, const char *data, size_t size){
 	memset(buf, 0, sizeof(struct blob)); 
 
 	// default buffer is 256 bytes block with zero sized data
 	buf->memlen = (size > 0)?size:256; 
-	buf->buf = malloc(buf->memlen); 
-	assert(buf->buf); 
+	buf->buf = malloc(buf->memlen);
+
 	
 	if(data) {
 		memcpy(buf->buf, data, size); 
@@ -92,12 +92,37 @@ void blob_init(struct blob *buf, const char *data, size_t size){
 	} else {
 		blob_reset(buf); 
 	}
+}*/
+
+int blob_init(struct blob * buf, const char * data, const size_t size) {
+	if (buf == NULL) {
+		return -1;
+	}
+
+	buf->memlen = (size > 0) ? size : 256;
+	buf->buf = calloc(1, buf->memlen + BLOB_BUFFER_PADDING);
+
+	if (buf->buf == NULL) {
+		return -1;
+	}
+
+	if (data != NULL) {
+		memcpy(buf->buf, data, size);
+	} else {
+		blob_reset(buf);
+	}
+
+	return 0;
 }
 
 void blob_free(struct blob *buf){
-	free(buf->buf);
-	buf->buf = NULL;
-	buf->memlen = 0;
+	if (buf != NULL) {
+		if (buf->buf != NULL) {
+			free(buf->buf);
+		}
+		buf->buf = NULL;
+		buf->memlen = 0;
+	}
 }
 
 static struct blob_field *blob_new_attr(struct blob *buf, int id, int payload){

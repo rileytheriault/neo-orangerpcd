@@ -66,13 +66,17 @@ struct blob_policy {
 }; 
 
 //! Initializes a blob structure. Optionally takes memory area to be copied into the buffer which must represent a valid blob buf. 
-void blob_init(struct blob *buf, const char *data, size_t size);
+//void blob_init(struct blob *buf, const char *data, size_t size);
 //! Frees the memory allocated with the buffer
 void blob_free(struct blob *buf);
 //! Resets header but does not deallocate any memory.  
 void blob_reset(struct blob *buf);
 //! Resizes the buffer. Can only be used to increase size.  
 bool blob_resize(struct blob *buf, uint32_t newsize);
+
+#define BLOB_BUFFER_PADDING 16
+
+int blob_init(struct blob * buf, const char * data, size_t size);
 
 //! Returns pointer to header attribute (the first element) which is also raw buffer
 static inline struct blob_field *blob_head(struct blob *self){

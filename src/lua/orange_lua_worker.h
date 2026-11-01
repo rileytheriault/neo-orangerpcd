@@ -41,6 +41,8 @@ struct orange_lua_worker {
     char * plugin_path;
 
     bool shutdown;
+
+    uint64_t timeout;
 };
 
 #define TASK_LIST_CAPACITY 256

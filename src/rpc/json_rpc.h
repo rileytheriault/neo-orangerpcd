@@ -67,7 +67,7 @@ struct orange_jsonrpc_response {
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out);
 int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self);
 
-int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, int32_t peer_id);
+int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, uint64_t peer_id);
 int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, uint32_t request_id);
 int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self);
 

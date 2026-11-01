@@ -78,3 +78,7 @@
 21. Organized project. Split lua interface code into seperate files. (commit bd35ba4)
 
 22. Improved lua interface, tested by modifying the load method from /juci/smartrg.devices. This significantly improved performance, and also the fixed back-end being unable to keep up with the requests the front-end makes on the dashboard page. Also made important fixes to websocket server. (commit 430a560)
+
+23. Slight improvements to lua functionality interface. (commit e75816f)
+
+24. Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 1b9c040)

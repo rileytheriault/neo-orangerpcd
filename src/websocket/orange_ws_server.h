@@ -52,8 +52,76 @@
 **/
 #pragma once
 
-#include "../blobpack/blobpack.h"
 #include "../rpc/orange_server.h"
+#include "../utils/json_check.h"
+
+struct lws_context;
+struct orange_srv_ws {
+    struct lws_context *ctx;
+    struct lws_protocols *protocols;
+    //struct avl_tree clients;
+    //struct blob buf;
+    const struct orange_server_api *api;
+    bool shutdown;
+    pthread_t thread;
+
+    pthread_mutex_t lock;
+    pthread_mutex_t qlock;
+
+    pthread_cond_t rx_signal;
+    pthread_cond_t tx_signal;
+
+    const char *www_root;
+    void *user_data;
+    JSON_check jc;
+
+    struct orange_hashmap * clients;
+
+    uint64_t rx_window_tracker;
+    uint64_t rx_window_tracker_last_reset;
+    pthread_mutex_t rx_window_lock;
+    bool logged_overload;
+
+    uint64_t timeout;
+};
+
+#define MAX_RX_WINDOW 120
+#define MAX_CLIENT_RX_WINDOW 80
+#define RX_WINDOW_RESET_INTERVAL 5
+
+#define RX_QUEUE_SIZE_LIMIT 128
+#define TX_QUEUE_SIZE_LIMIT 128
+
+struct orange_srv_ws_client {
+    uint64_t peer_id;
+    struct list_head rx_queue;
+    uint64_t rx_queue_size;
+
+    struct list_head tx_queue;
+    uint64_t tx_queue_size;
+
+    struct lws * wsi;
+
+    char * rx_buffer;
+    size_t rx_buffer_start;
+
+    bool disconnect;
+
+    uint64_t rx_window_tracker;
+    uint64_t rx_window_tracker_last_reset;
+
+    pthread_mutex_t lock;
+};
+
+#define CLIENT_RX_BUFFER_SIZE 16384
+#define CLIENT_RX_BUFFER_TAIL_PADDING 1024
+
+struct orange_srv_ws_frame {
+    struct list_head list;
+    uint8_t *buf;
+    int len;
+    int sent_count;
+};
 
 orange_server_t orange_ws_server_new(const char *www_root); 
 

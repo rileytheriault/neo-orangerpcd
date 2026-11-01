@@ -56,18 +56,20 @@ int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
         if (orange_message_delete(&(*self)->message) != 0) {
             ERROR("orange_jsonrpc_response_delete: Failed to delete underlying message!\n");
         }
+        (*self)->message = NULL;
     } else {
         ERROR("orange_jsonrpc_response_delete: Underlying message is null!\n");
     }
 
     if (*self != NULL) {
         free(*self);
+        *self = NULL;
     }
 
     return 0;
 }
 
-int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, const int32_t peer_id) {
+int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, const uint64_t peer_id) {
     if (self == NULL) {
         ERROR("orange_jsonrpc_response_initialize: Self is null!\n");
         return -1;

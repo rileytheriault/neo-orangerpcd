@@ -108,6 +108,6 @@ bool orange_session_is_valid(struct orange * self, const char * sid);
 //struct orange_session* orange_find_session(struct orange *self, const char *sid); 
 int orange_list(struct orange * self, const char * sid, const char * path, struct blob * out);
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, struct orange_message * call_message, const struct blob_field * args, struct orange_jsonrpc_response * jsonrpc_response);
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_message * call_message, struct orange_jsonrpc_response * jsonrpc_response);
   
 

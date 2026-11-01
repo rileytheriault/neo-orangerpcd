@@ -12,6 +12,40 @@
 #include "../rpc/json_rpc.h"
 #include "../rpc/orange_server.h"
 #include "../utils/string.h"
+#include "../utils/util.h"
+
+static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
+    if (self == NULL || *self == NULL) {
+        ERROR("_orange_lua_worker_delete_task: Param is null!\n");
+        return -1;
+    }
+    
+    struct orange_lua_task * task = *self;
+
+    if (orange_jsonrpc_response_delete(&task->jsonrpc_response) != 0) {
+        ERROR("_orange_lua_worker_thread: Failed to delete sent JSON-RPC response!\n");
+    }
+
+    if (orange_message_delete(&task->call_message) != 0) {
+        ERROR("_orange_lua_worker_thread: Failed to delete call message!\n");
+    }
+
+    if (task->method_name != NULL) {
+        free(task->method_name);
+    }
+
+    if (task->object_name != NULL) {
+        free(task->object_name);
+    }
+
+    if (task != NULL) {
+        free(task);
+    }
+
+    *self = NULL;
+
+    return 0;
+}
 
 static void * _orange_lua_worker_thread(void * _self) {
     struct orange_lua_worker * self = (struct orange_lua_worker *)(_self);
@@ -19,17 +53,24 @@ static void * _orange_lua_worker_thread(void * _self) {
     while (!self->shutdown) {
         pthread_mutex_lock(&self->queue_lock);
 
+        if (list_empty(&self->pending_task_queue)) {
+            usleep(50);
+        }
+
         while (!list_empty(&self->pending_task_queue)) {
             struct orange_lua_task * task = list_first_entry(&self->pending_task_queue, struct orange_lua_task, list);
+            list_del_init(&task->list);
+            self->pending_tasks--;
+
 
             if (task == NULL) {
                 ERROR("_orange_lua_worker_thread: Null task in queue!\n");
+
+                pthread_mutex_unlock(&self->queue_lock);
+
                 pthread_exit(NULL);
                 return NULL;
             }
-
-            list_del_init(&task->list);
-            self->pending_tasks--;
 
             pthread_mutex_unlock(&self->queue_lock);
 
@@ -40,6 +81,15 @@ static void * _orange_lua_worker_thread(void * _self) {
             struct orange_string * object_name = NULL;
             if (orange_string_new(&object_name, task->object_name) != 0) {
                 ERROR("_orange_lua_worker_thread: Failed to create new temp string for object name!\n");
+
+                task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
+
+                if (_orange_lua_worker_delete_task(&task) != 0) {
+                    ERROR("_orange_lua_worker_thread: Failed to delete task!\n");
+                }
+
+                pthread_mutex_lock(&self->queue_lock);
+
                 continue;
             }
 
@@ -62,6 +112,12 @@ static void * _orange_lua_worker_thread(void * _self) {
             if (orange_jsonrpc_response_complete(task->jsonrpc_response) != 0) {
                 ERROR("_orange_lua_worker_thread: Failed to complete new JSON-RPC response!\n");
 
+                task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
+
+                if (_orange_lua_worker_delete_task(&task) != 0) {
+                    ERROR("_orange_lua_worker_thread: Failed to delete task!\n");
+                }
+
                 pthread_mutex_lock(&self->queue_lock);
 
                 continue;
@@ -74,32 +130,14 @@ static void * _orange_lua_worker_thread(void * _self) {
 
             orange_server_send(self->websocket_server, &task->jsonrpc_response->message);
 
-            if (orange_jsonrpc_response_delete(&task->jsonrpc_response) != 0) {
-                ERROR("_orange_lua_worker_thread: Failed to delete sent JSON-RPC response!\n");
-            }
-
-            if (orange_message_delete(&task->call_message) != 0) {
-                ERROR("_orange_lua_worker_thread: Failed to delete calling message!\n");
-            }
-
-            if (task->method_name != NULL) {
-                free(task->method_name);
-            }
-
-            if (task->object_name != NULL) {
-                free(task->object_name);
-            }
-
-            if (task != NULL) {
-                free(task);
+            if (_orange_lua_worker_delete_task(&task) != 0) {
+                ERROR("_orange_lua_worker_thread: Failed to delete task!\n");
             }
 
             pthread_mutex_lock(&self->queue_lock);
         }
 
         pthread_mutex_unlock(&self->queue_lock);
-
-        usleep(10000);
     }
 
     pthread_exit(NULL);
@@ -201,6 +239,7 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
 
     worker->websocket_server = websocket_server;
     worker->shutdown = false;
+    worker->timeout = 5000000;
 
     worker->plugin_path = strdup(plugin_path);
     if (worker->plugin_path == NULL) {

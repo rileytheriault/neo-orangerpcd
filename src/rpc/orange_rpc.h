@@ -72,7 +72,7 @@ struct orange_rpc {
 	int shutdown;
 };
 
-#define MAX_INCOMING_MESSAGE_BATCH_SIZE 64
+#define MAX_INCOMING_MESSAGE_BATCH_SIZE 1
 #define ORANGE_RPC_THREAD_COUNT 1
 
 void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct orange * ctx, unsigned long long timeout_us, unsigned int num_workers);

@@ -827,13 +827,13 @@ void orange_delete(struct orange ** _self) {
 	LOG("orange_delete: Cleaning up authentication state...\n");
 
 	if (self->authentication_state != NULL) {
-		LOG("orange_delete: Cleaning up %u pending challenges...\n", self->authentication_state->challenges->size);
+		LOG("orange_delete: Cleaning up %zu pending challenges...\n", self->authentication_state->challenges->size);
 
 		if (_orange_free_challenges(self) != 0) {
 			ERROR("orange_delete: Failed to free challenges!\n");
 		}
 
-		LOG("orange_delete: Cleaning up lockouts for %u users...\n", self->authentication_state->lockouts->size);
+		LOG("orange_delete: Cleaning up lockouts for %zu users...\n", self->authentication_state->lockouts->size);
 
 		if (_orange_free_lockouts(self) != 0) {
 			ERROR("orange_delete: Failed to free lockouts!\n");
@@ -1326,7 +1326,7 @@ int orange_logout(struct orange * self, const char * sid, struct blob * response
 	return 0; 
 }
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, struct orange_message * call_message, const struct blob_field * args, struct orange_jsonrpc_response * jsonrpc_response) {
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_message * call_message, struct orange_jsonrpc_response * jsonrpc_response) {
 	if (jsonrpc_response == NULL || jsonrpc_response->message == NULL) {
 		ERROR("orange_call: Response buffer is null!\n");
 		return -1;
@@ -1334,7 +1334,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 
 	struct blob * response_buffer = &jsonrpc_response->message->buf;
 
-	if (self == NULL || sid == NULL || object == NULL || method == NULL || args == NULL) {
+	if (self == NULL || sid == NULL || object == NULL || method == NULL || call_message == NULL) {
 		ERROR("orange_call: Param is null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
@@ -1419,7 +1419,82 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 
 	pthread_mutex_unlock(&self->lock);
 
-	if (orange_lua_worker_create_task(&self->lua_worker, session, object, method, call_message, args, jsonrpc_response) != 0) {
+	struct orange_message * lua_message = NULL;
+
+	if (orange_message_clone(call_message, &lua_message) != 0) {
+		ERROR("orange_call: Failed to clone call message!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		return -1;
+	}
+
+	struct blob_policy message_policy[] = {
+		{ .name = "params", .type = BLOB_FIELD_ARRAY, .value = NULL }
+	};
+
+	const struct blob_field * blob = blob_field_first_child(blob_head(&lua_message->buf));
+
+	if (blob_field_parse_table_values(blob, message_policy, 1) != 0) {
+		ERROR("orange_call: Failed to parse cloned message!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		if (orange_message_delete(&lua_message) != 0) {
+			ERROR("orange_call: Failed to delete cloned message!\n");
+		}
+
+		return -1;
+	}
+
+	if (message_policy[0].value == NULL) {
+		ERROR("orange_call: Failed to parse cloned message!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		if (orange_message_delete(&lua_message) != 0) {
+			ERROR("orange_call: Failed to delete cloned message!\n");
+		}
+
+		return -1;
+	}
+
+	const struct blob_field * params = message_policy[0].value;
+
+	struct blob_policy call_policy[] = {
+		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
+		{ .type = BLOB_FIELD_STRING, .value = NULL }, // object
+		{ .type = BLOB_FIELD_STRING, .value = NULL }, // method
+		{ .type = BLOB_FIELD_TABLE, .value = NULL } // args
+	};
+
+	if (blob_field_parse_array_values(params, call_policy, 4) != 0) {
+		ERROR("orange_call: Failed to parse cloned message!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		if (orange_message_delete(&lua_message) != 0) {
+			ERROR("orange_call: Failed to delete cloned message!\n");
+		}
+
+		return -1;
+	}
+
+	if (call_policy[0].value == NULL || call_policy[1].value == NULL || call_policy[2].value == NULL || call_policy[3].value == NULL) {
+		ERROR("orange_call: Failed to parse cloned message!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		if (orange_message_delete(&lua_message) != 0) {
+			ERROR("orange_call: Failed to delete cloned message!\n");
+		}
+
+		return -1;
+	}
+
+	const struct blob_field * args = call_policy[3].value;
+
+	if (orange_lua_worker_create_task(&self->lua_worker, session, object, method, lua_message, args, jsonrpc_response) != 0) {
 		ERROR("orange_call: Failed to create new deferred lua task!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);

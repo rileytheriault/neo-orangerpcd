@@ -327,18 +327,18 @@ int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const
     }
 
     self->controls[out_idx] = target_h2;
-
-    if (out_h2 == ORANGE_HASHMAP_DELETED) {
-        self->tombstones--;
-    } else {
-        self->size++;
-    }
+    self->size++;
 
     return 0;
 }
 
 int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
     if (self == NULL || key == NULL) {
+        return -1;
+    }
+
+    if (self->size == 0) {
+        ERROR("orange_hashmap_remove: Size is 0!\n");
         return -1;
     }
 

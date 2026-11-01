@@ -39,7 +39,7 @@
 #include "orange_rpc.h"
 #include "orange_eq.h"
 #include "../utils/internal.h"
-#include "../utils/util.h"
+#include "../websocket/orange_ws_server.h"
 
 #include "json_rpc.h"
 
@@ -49,9 +49,7 @@ struct request_record {
 	struct avl_node avl; 
 	char *name; 
 	struct timespec ts_expired; 
-}; 
-
-// TODO: All of these rpcmsg_parse_* messages are broken and need to be rewritten.
+};
 
 static int _rpcmsg_parse_message(struct blob * message, uint32_t * request_id, const char ** method_name, const struct blob_field ** params, struct blob * response_buffer) {
 	if (message == NULL) {
@@ -169,7 +167,6 @@ static int _rpcmsg_parse_call(const struct blob_field * params, const char ** si
 		ERROR("_rpcmsg_parse_call: Response buffer is null!\n");
 		return -1;
 	}
-
 
 	if (params == NULL || sid == NULL || object == NULL || method == NULL) {
 		ERROR("_rpcmsg_parse_call: Param was null!\n");
@@ -427,12 +424,11 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 	}
 
 	if (incoming_message->buf.buf == NULL) {
-		ERROR("_orange_rpc_process_requests: Incoming message's buffer's blob buffer is null!\n");
 		return -1;
 	}
 
 	if(orange_debug_level >= JUCI_DBG_DEBUG){
-		DEBUG("_orange_rpc_process_requests: Got message from %08x: ", incoming_message->peer);
+		DEBUG("_orange_rpc_process_requests: Got message from %llu: ", incoming_message->peer);
 		blob_dump_json(&incoming_message->buf);
 	}
 
@@ -463,17 +459,10 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 	struct blob_field * params = NULL;
 
 	if (_rpcmsg_parse_message(&incoming_message->buf, &request_id, &rpc_method, (const struct blob_field **)(&params), &result->buf) != 0) {
-		orange_message_delete(&incoming_message);
-
 		jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;
 		orange_jsonrpc_response_complete(jsonrpc_response);
 
-		DEBUG("sending back: ");
-		blob_field_dump_json(blob_field_first_child(blob_head(&result->buf)));
-
-		orange_server_send(self->server, &result);
-
-		orange_jsonrpc_response_delete(&jsonrpc_response);
+		*outgoing_response = jsonrpc_response;
 
 		return 0;
 	}
@@ -487,7 +476,7 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 		const struct blob_field * request_arguments_list = NULL;
 
 		if (_rpcmsg_parse_call(params, &sid, &object, &method, &request_arguments_list, &result->buf) == 0) {
-			if (orange_call(self->ctx, sid, object, method, incoming_message, request_arguments_list, jsonrpc_response) > 0) {
+			if (orange_call(self->ctx, sid, object, method, incoming_message, jsonrpc_response) == 1) {
 				return DEFERRED_STATUS; // Deferred thread frees incoming message and jsonrpc response
 			}
 		}
@@ -505,8 +494,8 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 			char salt[32];
 
 			if (orange_get_salt(self->ctx, username, salt, sizeof(salt)) == 0) {
-				char peer_id[32];
-				snprintf(peer_id, sizeof(peer_id), "%08x", incoming_message->peer);
+				char peer_id[64];
+				snprintf(peer_id, sizeof(peer_id), "%llu", incoming_message->peer);
 
 				struct orange_challenge * challenge = NULL;
 				if (orange_create_challenge(self->ctx, username, peer_id, &challenge) == 0) {
@@ -535,8 +524,8 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 		const char * client_challenge = NULL;
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &result->buf) == 0) {
-			char peer_id[32];
-			snprintf(peer_id, sizeof(peer_id), "%08x", incoming_message->peer);
+			char peer_id[64];
+			snprintf(peer_id, sizeof(peer_id), "%llu", incoming_message->peer);
 
 			if (orange_login(self->ctx, username, client_response, client_challenge, peer_id, &result->buf) < 0) {
 				ERROR("_orange_rpc_process_requests: Login returned error status code when attempting login!\n");
@@ -553,8 +542,6 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 	} else {
 		orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
 	}
-
-	orange_message_delete(&incoming_message);
 
 	orange_jsonrpc_response_complete(jsonrpc_response);
 
@@ -820,6 +807,68 @@ static void * _orange_rpc_worker_thread(void * _self) {
 	return NULL;
 }*/
 
+static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_client * client, struct orange_message * incoming_message) {
+	if (_self == NULL || client == NULL) {
+		ERROR("_orange_rpc_serve_client_callback: Param is null!\n");
+		return -1;
+	}
+
+	TRACE("_orange_rpc_serve_client_callback: Processing message from client: %llu\n", client->peer_id);
+
+	if (incoming_message->buf.buf == NULL) {
+		ERROR("_orange_rpc_serve_client_callback: Incoming websocket message has null blob buffer!\n");
+		return -1;
+	}
+
+	struct orange_rpc * self = (struct orange_rpc *)(_self);
+
+	struct orange_jsonrpc_response * outgoing_response = NULL;
+
+	pthread_mutex_lock(&self->lock);
+
+	const int status_code = _orange_rpc_process_request(self, incoming_message, &outgoing_response);
+
+	pthread_mutex_unlock(&self->lock);
+
+	if (orange_message_delete(&incoming_message) != 0) {
+		ERROR("_orange_rpc_worker_thread: Failed to delete incoming response message!\n");
+	}
+
+	if (status_code == 0) {
+		if (outgoing_response == NULL) {
+			ERROR("_orange_rpc_worker_thread: Outgoing response is null!\n");
+			return -1;
+		}
+
+		pthread_mutex_unlock(&client->lock);
+
+		if (orange_server_send(self->server, &outgoing_response->message) != 0) {
+			ERROR("_orange_rpc_worker_thread: Failed to send response!\n");
+
+			pthread_mutex_lock(&client->lock);
+
+			if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
+				ERROR("_orange_rpc_worker_thread: Failed to delete sent outgoing message!\n");
+			}
+
+			return -1;
+		}
+
+		pthread_mutex_lock(&client->lock);
+
+		if (orange_debug_level >= JUCI_DBG_TRACE){
+			DEBUG("sending back: ");
+			blob_field_dump_json(blob_field_first_child(blob_head(&outgoing_response->message->buf)));
+		}
+
+		if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
+			ERROR("_orange_rpc_worker_thread: Failed to delete sent outgoing message!\n");
+		}
+	}
+
+	return 0;
+}
+
 static void * _orange_rpc_worker_thread(void * _self) {
 	if (_self == NULL) {
 		ERROR("orange_rpc_process_requests: Self is null!\n");
@@ -835,55 +884,10 @@ static void * _orange_rpc_worker_thread(void * _self) {
 	}
 
 	while (!self->shutdown) {
-		struct orange_message ** incoming_message_list = calloc(MAX_INCOMING_MESSAGE_BATCH_SIZE, sizeof(struct orange_message *));
-
-		if (incoming_message_list == NULL) {
-			ERROR("orange_rpc_process_requests: Failed to allocate new incoming message list!\n");
-			pthread_exit(NULL);
-			return NULL;
+		const int64_t received_messages = orange_server_recv(self->server, self->timeout_us, self, _orange_rpc_serve_client_callback);
+		if (received_messages > 0) {
+			DEBUG("_orange_rpc_worker_thread: Processed %lli messages\n", received_messages);
 		}
-
-		const int64_t received_messages = orange_server_recv(self->server, incoming_message_list, MAX_INCOMING_MESSAGE_BATCH_SIZE, self->timeout_us);
-
-		if (received_messages <= 0) {
-			continue;
-		}
-
-		for (int64_t i = 0; i < received_messages; ++i) {
-			struct orange_message * incoming_message = incoming_message_list[i];
-			if (incoming_message == NULL) {
-				ERROR("orange_rpc_process_request: Incoming message is null!\n");
-				continue;
-			}
-
-			struct orange_jsonrpc_response * outgoing_response = NULL;
-
-			pthread_mutex_lock(&self->lock);
-			if (_orange_rpc_process_request(self, incoming_message, &outgoing_response) != DEFERRED_STATUS) {
-				if (outgoing_response == NULL) {
-					ERROR("_orange_rpc_worker_thread: Outgoing response is null!\n");
-					continue;
-				}
-
-				orange_server_send(self->server, &outgoing_response->message);
-
-				if (orange_debug_level >= JUCI_DBG_TRACE){
-					DEBUG("sending back: ");
-					blob_field_dump_json(blob_field_first_child(blob_head(&outgoing_response->message->buf)));
-				}
-
-				if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
-					ERROR("_orange_rpc_worker_thread: Failed to delete sent outgoing message!\n");
-				}
-			}
-			pthread_mutex_unlock(&self->lock);
-		}
-
-		if (incoming_message_list != NULL) {
-			free(incoming_message_list);
-		}
-
-		usleep(1000);
 	}
 
 	pthread_exit(NULL);
