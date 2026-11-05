@@ -926,11 +926,11 @@ int orange_get_salt(struct orange * self, const char * username, char * salt, co
 	return result;
 }
 
-static uint64_t _orange_connection_hash(const char * username, const char * peer_id) {
-	return noncryptographic_hash(username, strlen(username)) ^ noncryptographic_hash(peer_id, strlen(peer_id));
+static uint64_t _orange_connection_hash(const char * username, const uint64_t peer_id) {
+	return noncryptographic_hash(username, strlen(username)) ^ peer_id;
 }
 
-int orange_create_challenge(struct orange * self, const char * username, const char * peer_id, struct orange_challenge ** new_challenge) {
+int orange_create_challenge(struct orange * self, const char * username, const uint64_t peer_id, struct orange_challenge ** new_challenge) {
 	if (self == NULL) {
 		ERROR("orange_create_challenge: Self is null!\n");
 		return -1;
@@ -1072,7 +1072,7 @@ static int _orange_get_challenge(const struct orange * self, const uint64_t chal
 	return 0;
 }
 
-int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, const char * peer_id, struct blob * response_buffer) {
+int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, const uint64_t peer_id, struct blob * response_buffer) {
 	if (response_buffer == NULL) {
 		ERROR("orange_login: Response buffer is null!\n");
 		return -1;
@@ -1086,7 +1086,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		return -1;
 	}
 
-	if (username == NULL || client_response == NULL || client_challenge == NULL || peer_id == NULL) {
+	if (username == NULL || client_response == NULL || client_challenge == NULL) {
 		ERROR("orange_login: Param is null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);

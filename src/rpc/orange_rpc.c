@@ -493,11 +493,9 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 			char salt[32];
 
 			if (orange_get_salt(self->ctx, username, salt, sizeof(salt)) == 0) {
-				char peer_id[64];
-				snprintf(peer_id, sizeof(peer_id), "%llu", incoming_message->peer);
-
 				struct orange_challenge * challenge = NULL;
-				if (orange_create_challenge(self->ctx, username, peer_id, &challenge) == 0) {
+
+				if (orange_create_challenge(self->ctx, username, incoming_message->peer, &challenge) == 0) {
 					blob_put_string(&result->buf, "result");
 					const blob_offset_t challenge_result_table = blob_open_table(&result->buf);
 
@@ -523,10 +521,7 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 		const char * client_challenge = NULL;
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &result->buf) == 0) {
-			char peer_id[64];
-			snprintf(peer_id, sizeof(peer_id), "%llu", incoming_message->peer);
-
-			if (orange_login(self->ctx, username, client_response, client_challenge, peer_id, &result->buf) < 0) {
+			if (orange_login(self->ctx, username, client_response, client_challenge, incoming_message->peer, &result->buf) < 0) {
 				ERROR("_orange_rpc_process_requests: Login returned error status code when attempting login!\n");
 			}
 		}

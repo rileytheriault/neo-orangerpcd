@@ -89,9 +89,9 @@ void orange_delete(struct orange ** _self);
 int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);
 
 int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size);
-int orange_create_challenge(struct orange * self, const char * username, const char * peer_id, struct orange_challenge ** new_challenge);
+int orange_create_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_challenge ** new_challenge);
 
-int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, const char * peer_id, struct blob * response_buffer);
+int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, uint64_t peer_id, struct blob * response_buffer);
 int orange_logout(struct orange * self, const char * sid, struct blob * response_buffer);
 bool orange_session_is_valid(struct orange * self, const char * sid);
 //struct orange_session* orange_find_session(struct orange *self, const char *sid); 
