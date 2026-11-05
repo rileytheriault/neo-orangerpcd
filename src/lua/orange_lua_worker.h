@@ -51,7 +51,7 @@ struct orange_lua_worker {
 int orange_lua_worker_init(struct orange_lua_worker ** out, orange_server_t websocket_server, const char * plugin_path);
 int orange_lua_worker_delete(struct orange_lua_worker ** self);
 
-int orange_lua_worker_create_task(struct orange_lua_worker ** self, struct orange_session * session, const char * object_name, const char * method_name,
+int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,
     struct orange_message * call_message, const struct blob_field * args, struct orange_jsonrpc_response * response);
 
 #endif //ORANGERPCD_ORANGE_LUA_WORKER_H

@@ -1,4 +1,8 @@
 /** :ms-top-comment
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 * FILE ............... src/orange_rpc.h
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -25,10 +29,6 @@
 * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*
-* REWRITTEN BY: Riley J. Theriault (she/her)
-* EMAIL: rileyjtheriault@gmail.com
-*
 **/
 #pragma once
 
@@ -62,18 +62,8 @@ struct orange_rpc {
 
 	pthread_mutex_t lock;
 
-	struct list_head peers;
-	pthread_mutex_t peer_list_lock;
-
-	struct list_head worker_thread_list;
-
-	pthread_cond_t peer_tx_signal;
-
 	int shutdown;
 };
-
-#define MAX_INCOMING_MESSAGE_BATCH_SIZE 1
-#define ORANGE_RPC_THREAD_COUNT 1
 
 void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct orange * ctx, unsigned long long timeout_us, unsigned int num_workers);
 void orange_rpc_deinit(struct orange_rpc * self);

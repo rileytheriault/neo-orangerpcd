@@ -82,3 +82,10 @@
 23. Slight improvements to lua functionality interface. (commit e75816f)
 
 24. Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 1b9c040)
+
+25. Fixed websocket server not properly handling partially buffered writes. Added UCI functionality to lua interface. Rewrote lua table <-> blob conversion code. (commit a763638)
+    * Fixed the websocket server not properly handling partially buffered writes, which led to crashes via memory corruption when the server quickly wrote a large amount of data to the kernel's TCP buffers.
+    * Fixed bug where l_file_read from lua/api/file.c read 2 characters past the end of the directory string instead of reading the last character.
+    * Rewrote lua table <-> blob conversion code
+    * Improved server CPU efficency
+    * Also added UCI functionality to the lua interface

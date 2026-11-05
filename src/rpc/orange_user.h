@@ -24,22 +24,33 @@
 
 #pragma once 
 
+#include <pthread.h>
 #include <utype/avl.h>
+
+#include "../utils/string.h"
 
 struct orange_user_acl {
 	struct avl_node avl; 
-}; 
+};
+
+struct orange_acl_permission {
+	struct orange_string * scope;
+	struct orange_string * object_name;
+	struct orange_string * method_name;
+	struct orange_string * permissions;
+};
 
 struct orange_user {
-	struct avl_node avl; 
-	char * username;
-	struct avl_tree acls; 
+	struct orange_string * username;
+	struct avl_tree acl_lists;
+	struct orange_hashmap * acls;
+
 	pthread_mutex_t lock; 
 }; 
 
-int orange_user_new(const char * username, struct orange_user ** out);
-int orange_user_delete(struct orange_user ** self);
+int orange_user_new(struct orange_string * username, struct orange_user * self);
+int orange_user_delete(struct orange_user * self);
 
 int orange_user_add_acl(struct orange_user * self, const char * acl);
 
-#define orange_user_for_each_acl(user, var) avl_for_each_element(&(user)->acls, var, avl)
+#define orange_user_for_each_acl(user, var) avl_for_each_element(&(user)->acl_lists, var, avl)

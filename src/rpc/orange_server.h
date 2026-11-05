@@ -1,4 +1,8 @@
 /** :ms-top-comment
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 * FILE ............... src/orange_server.h
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -25,17 +29,11 @@
 * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*
-* REWRITTEN BY: Riley J. Theriault (she/her)
-* EMAIL: rileyjtheriault@gmail.com
-*
 **/
 #pragma once
 
 #include <inttypes.h>
 #include "orange_message.h"
-
-#define UBUS_PEER_BROADCAST (-1)
 
 struct orange_server_api; 
 typedef const struct orange_server_api** orange_server_t;
@@ -44,15 +42,11 @@ struct orange_srv_ws_client;
 
 struct orange_server_api {
 	void 	(*destroy)(orange_server_t ptr); 
-	int 	(*listen)(orange_server_t ptr, const char *path); 
-	int 	(*connect)(orange_server_t ptr, const char *path);
+	int 	(*listen)(orange_server_t ptr, const char *path);
 	int 	(*send)(orange_server_t ptr, struct orange_message ** msg);
 	int64_t (*recv)(orange_server_t socket, uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
 	void*	(*userdata)(orange_server_t ptr, void *data);
-}; 
-
-#define UBUS_TARGET_PEER (0)
-#define UBUS_BROADCAST_PEER (-1)
+};
 
 #define orange_server_delete(sock) {(*sock)->destroy(sock); sock = NULL;} 
 #define orange_server_listen(sock, path) (*sock)->listen(sock, path)

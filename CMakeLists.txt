@@ -48,14 +48,29 @@ set_target_properties(orange PROPERTIES
 )
 
 target_link_libraries(orange PRIVATE
+        blobmsg_json
+        ubox
+        ubus
         uci
         lua
-        rt
         pthread
         dl
-        ubus
-        ubox
-        blobmsg_json
 )
 
 install(TARGETS orange DESTINATION lib)
+
+#add_executable(orangerpcd src/main.c)
+#
+#target_link_libraries(orangerpcd PRIVATE
+#        orange
+#        ubus
+#        ubox
+#        blobmsg_json
+#        uci
+#        lua
+#        pthread
+#        dl
+#        websockets
+#)
+#
+#install(TARGETS orangerpcd DESTINATION bin)

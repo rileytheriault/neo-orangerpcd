@@ -32,7 +32,9 @@ struct orange_hashmap {
 #define ORANGE_HASHMAP_NOT_FOUND 0xaa
 #define ORANGE_HASHMAP_DELETED 0xff
 
+#ifndef NULLABLE
 #define NULLABLE
+#endif
 
 uint64_t noncryptographic_hash(const void * ptr, size_t size);
 
@@ -40,7 +42,7 @@ int orange_hashmap_new(struct orange_hashmap ** self, size_t key_size, size_t va
 int orange_hashmap_delete(struct orange_hashmap ** self);
 
 int orange_hashmap_find(const struct orange_hashmap * self, const void * key, size_t * out_idx);
-int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value);
+int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value, size_t * out_idx);
 int orange_hashmap_remove(struct orange_hashmap * self, const void * key);
 int orange_hashmap_erase(struct orange_hashmap * self);
 

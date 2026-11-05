@@ -17,7 +17,7 @@
 #include "../../utils/base64.h"
 #include "../../utils/md5.h"
 
-static int l_file_write_fragment(lua_State *L){
+static int l_file_write_fragment(lua_State * L){
     int n = lua_gettop(L);
     if(n != 4 || !lua_isstring(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3) || !lua_isstring(L, 4)){
         ERROR("invalid arguments to %s\n", __FUNCTION__);
@@ -94,7 +94,7 @@ static int l_file_read(lua_State * L) {
 
     int snprintf_ret = -1;
 
-    if (directory[dir_size + 1] == '/') {
+    if (directory[dir_size - 1] == '/') {
         snprintf_ret = snprintf(path, path_size, "%s%s", directory, filename);
     } else {
         snprintf_ret = snprintf(path, path_size, "%s/%s", directory, filename);
@@ -155,7 +155,7 @@ static int l_file_read(lua_State * L) {
     }
     const size_t size = (size_t)(ftell_size);
 
-    if (fseek(file, 0L, SEEK_SET) != 0) {
+    if (fseek(file, 0l, SEEK_SET) != 0) {
         ERROR("l_file_read: Failed to rewind file: %s\n", path);
 
         fclose(file);

@@ -7,14 +7,18 @@
 
 #include <stdbool.h>
 
-#include "../../blobpack/blobpack.h"
 #include "../orange_lua.h"
+#include "../../blobpack/blobpack.h"
+
+#include "../../utils/internal.h"
 
 static int l_json_parse(lua_State *L){
     const char *str = lua_tostring(L, 1);
     struct blob tmp;
     blob_init(&tmp, 0, 0);
-    if(!blob_put_json(&tmp, str)){
+    if (!blob_put_json(&tmp, str)) {
+        ERROR("l_json_parse: Invalid json!\n");
+
         // put emtpy object if json was invalid!
         blob_offset_t b = blob_open_table(&tmp);
         blob_close_table(&tmp, b);
@@ -25,7 +29,28 @@ static int l_json_parse(lua_State *L){
         blob_dump_json(&tmp);
     }
     */
-    orange_lua_blob_to_table(L, blob_field_first_child(blob_head(&tmp)), true);
+
+    const struct blob_field * object = blob_field_first_child(blob_head(&tmp));
+
+    switch (blob_field_get_type(object)) {
+        case BLOB_FIELD_TABLE: {
+            if (orange_lua_blob_table_to_table(L, object) != 0) {
+                ERROR("l_json_parse: Failed to parse binary blob table to lua object!\n");
+            }
+            break;
+        }
+        case BLOB_FIELD_ARRAY: {
+            if (orange_lua_blob_array_to_table(L, object) != 0) {
+                ERROR("l_json_parse: Failed to parse binary blob array to lua object!\n");
+            }
+            break;
+        }
+        default: {
+            ERROR("l_json_parse: Invalid json!\n");
+            break;
+        }
+    }
+
     blob_free(&tmp);
     return 1;
 }

@@ -21,6 +21,7 @@
 #include <sys/time.h>
 
 #include <stdint.h>
+#include <time.h>
 #include <string.h>
 
 #if defined(HAVE_LUA5_2_LUA_H)
@@ -43,6 +44,8 @@
 #define JUCI_DBG_INFO 1
 #define JUCI_DBG_DEBUG 2
 #define JUCI_DBG_TRACE 3
+
+#define ORANGE_LOGGING_ENABLED 1
 
 extern int orange_debug_level;
 
@@ -107,8 +110,11 @@ static void _orange_syslog_verbose(const int32_t priority, const char * file, co
 	va_end(args);
 }
 
+#ifndef __FILE_NAME__
 #define __FILE_NAME__ ((strrchr(__FILE__, '/') ? strrchr(__FILE__, '/') + 1 : __FILE__))
+#endif
 
+#if ORANGE_LOGGING_ENABLED
 #define TRACE(...) \
 	do { \
 		if (orange_debug_level >= JUCI_DBG_TRACE) { \
@@ -144,7 +150,13 @@ static void _orange_syslog_verbose(const int32_t priority, const char * file, co
 		_orange_log(stdout, "LOG", __VA_ARGS__); \
 		syslog(LOG_NOTICE, __VA_ARGS__); \
 	} while (false)
-
+#else
+#define TRACE(...) do { } while (false)
+#define DEBUG(...) do { } while (false)
+#define INFO(...) do { } while (false);
+#define ERROR(...) do { } while (false)
+#define LOG(...) do { } while (false);
+#endif
 
 
 

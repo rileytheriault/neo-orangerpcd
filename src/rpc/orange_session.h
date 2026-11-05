@@ -36,14 +36,14 @@
 #include <utype/avl.h>
 #include "orange_user.h"
 
-struct orange_sid {
-	// 1 extra byte for trailing zero
-	char hash[32 + 1]; 
-}; 
+#include <time.h>
+
+#include "../blobpack/blob.h"
+
+#include "../utils/string.h"
 
 struct orange_session {
-	struct avl_node avl; 
-	struct orange_sid sid; 
+	struct orange_string sid;
 	struct avl_tree data; 
 	struct avl_tree acl_scopes; 
 	struct timespec ts_expired; 
@@ -51,10 +51,12 @@ struct orange_session {
 
 	pthread_mutex_t lock; 
 	struct orange_user * user;
-}; 
+};
 
-int orange_session_new(struct orange_user *user, uint64_t timeout_s, struct orange_session ** out);
-int orange_session_delete(struct orange_session ** self);
+int orange_session_generate_sid(const struct orange_string * sid);
+
+int orange_session_new(struct orange_user * user, uint64_t timeout_s, struct orange_session * out, const struct orange_string * sid);
+int orange_session_delete(struct orange_session * self);
 int orange_session_grant(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions);
 int orange_session_revoke(struct orange_session * self, const char * scope, const char * object_name, const char * method, const char * permissions);
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result);

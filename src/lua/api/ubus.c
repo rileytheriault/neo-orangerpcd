@@ -2,7 +2,7 @@
 // Created by Riley J. Theriault (she/her) on 10/30/26.
 // Email: rileyjtheriault@gmail.com
 //
-
+/*
 #include "ubus.h"
 
 #include <lauxlib.h>
@@ -142,4 +142,4 @@ void orange_lua_publish_ubus_api(lua_State * L) {
 }
 
 void orange_lua_init_ubus_api() {
-}
+}*/

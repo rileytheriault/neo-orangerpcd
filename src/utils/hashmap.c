@@ -298,8 +298,8 @@ int orange_hashmap_find(const struct orange_hashmap * self, const void * key, si
     return -1;
 }
 
-int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value) {
-    if (self == NULL || key == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value, size_t * out_idx) {
+    if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
         return -1;
     }
 
@@ -314,19 +314,18 @@ int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const
     const size_t mask = self->capacity - 1;
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
-    size_t out_idx = 0;
     uint8_t out_h2 = ORANGE_HASHMAP_NOT_FOUND;
 
-    if (_probe(self, key, idx, target_h2, &out_idx, &out_h2) != 1) {
+    if (_probe(self, key, idx, target_h2, out_idx, &out_h2) != 1) {
         return 1;
     }
 
-    memcpy(ORANGE_HASHMAP_GET_INDEX_KEY(self, out_idx, void), key, self->key_size);
+    memcpy(ORANGE_HASHMAP_GET_INDEX_KEY(self, *out_idx, void), key, self->key_size);
     if (value != NULL) {
-        memcpy(ORANGE_HASHMAP_GET_INDEX_VALUE(self, out_idx, void), value, self->value_size);
+        memcpy(ORANGE_HASHMAP_GET_INDEX_VALUE(self, *out_idx, void), value, self->value_size);
     }
 
-    self->controls[out_idx] = target_h2;
+    self->controls[*out_idx] = target_h2;
     self->size++;
 
     return 0;

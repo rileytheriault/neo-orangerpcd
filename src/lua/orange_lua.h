@@ -1,27 +1,7 @@
 /** :ms-top-comment
-* +-------------------------------------------------------------------------------+
-* |                      ____                  _ _     _                          |
-* |                     / ___|_      _____  __| (_)___| |__                       |
-* |                     \___ \ \ /\ / / _ \/ _` | / __| '_ \                      |
-* |                      ___) \ V  V /  __/ (_| | \__ \ | | |                     |
-* |                     |____/ \_/\_/ \___|\__,_|_|___/_| |_|                     |
-* |                                                                               |
-* |               _____           _              _     _          _               |
-* |              | ____|_ __ ___ | |__   ___  __| | __| | ___  __| |              |
-* |              |  _| | '_ ` _ \| '_ \ / _ \/ _` |/ _` |/ _ \/ _` |              |
-* |              | |___| | | | | | |_) |  __/ (_| | (_| |  __/ (_| |              |
-* |              |_____|_| |_| |_|_.__/ \___|\__,_|\__,_|\___|\__,_|              |
-* |                                                                               |
-* |                       We design hardware and program it                       |
-* |                                                                               |
-* |               If you have software that needs to be developed or              |
-* |                      hardware that needs to be designed,                      |
-* |                               then get in touch!                              |
-* |                                                                               |
-* |                            info@swedishembedded.com                           |
-* +-------------------------------------------------------------------------------+
 *
-*                       This file is part of TheBoss Project
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
 *
 * FILE ............... src/orange_lua.h
 * AUTHOR ............. Martin K. Schröder
@@ -54,7 +34,15 @@
 
 struct orange_session;
 
-int orange_lua_table_to_blob(lua_State *L, struct blob *b, bool table); 
-void orange_lua_blob_to_table(lua_State *lua, const struct blob_field *msg, bool table);
+#include "../blobpack/blob.h"
+
+#define LUA_STACK_PADDING 10
+
+int orange_lua_blob_table_to_table(lua_State * L, const struct blob_field * table);
+int orange_lua_blob_array_to_table(lua_State * L, const struct blob_field * array);
+
+int orange_lua_table_to_blob_table(lua_State * L, struct blob * buf);
+int orange_lua_table_to_blob_array(lua_State * L, struct blob * buf);
+
 
 

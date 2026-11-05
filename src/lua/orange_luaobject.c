@@ -1,28 +1,4 @@
 /** :ms-top-comment
-* +-------------------------------------------------------------------------------+
-* |                      ____                  _ _     _                          |
-* |                     / ___|_      _____  __| (_)___| |__                       |
-* |                     \___ \ \ /\ / / _ \/ _` | / __| '_ \                      |
-* |                      ___) \ V  V /  __/ (_| | \__ \ | | |                     |
-* |                     |____/ \_/\_/ \___|\__,_|_|___/_| |_|                     |
-* |                                                                               |
-* |               _____           _              _     _          _               |
-* |              | ____|_ __ ___ | |__   ___  __| | __| | ___  __| |              |
-* |              |  _| | '_ ` _ \| '_ \ / _ \/ _` |/ _` |/ _ \/ _` |              |
-* |              | |___| | | | | | |_) |  __/ (_| | (_| |  __/ (_| |              |
-* |              |_____|_| |_| |_|_.__/ \___|\__,_|\__,_|\___|\__,_|              |
-* |                                                                               |
-* |                       We design hardware and program it                       |
-* |                                                                               |
-* |               If you have software that needs to be developed or              |
-* |                      hardware that needs to be designed,                      |
-* |                               then get in touch!                              |
-* |                                                                               |
-* |                            info@swedishembedded.com                           |
-* +-------------------------------------------------------------------------------+
-*
-*                       This file is part of TheBoss Project
-*
 * FILE ............... src/orange_luaobject.c
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -62,6 +38,7 @@
 #include "api/json.h"
 #include "api/session.h"
 #include "api/ubus.h"
+#include "api/uci.h"
 
 #define JUCI_LUA_LIB_PATH "/usr/lib/orange/lib/"
 
@@ -73,6 +50,7 @@ static lua_State * _luaobject_create_lua_state(void){
 	orange_lua_publish_session_api(L); 
 	orange_lua_publish_core_api(L);
 	//orange_lua_publish_ubus_api(L);
+	orange_lua_publish_uci_api(L);
 
 	return L; 
 }
@@ -207,7 +185,7 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 	}
 
 	// arguments are either supplied by the user or an empty table
-	if(in) orange_lua_blob_to_table(self->lua, in, true); 
+	if(in) orange_lua_blob_table_to_table(self->lua, in);
 	else lua_newtable(self->lua); 
 
 	// call the method that we previously poped out of the table
@@ -229,13 +207,11 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 	// support both table response and an error code response. 
 	// if lua method returns a number then it is always treated as an error code
 	if(lua_type(self->lua, -1) == LUA_TTABLE) {
-		blob_put_string(out, "result"); 
-		blob_offset_t t = blob_open_table(out); 
-		orange_lua_table_to_blob(self->lua, out, true); 
-		blob_close_table(out, t); 
+		blob_put_string(out, "result");
+		orange_lua_table_to_blob_table(self->lua, out);
 	} else if(lua_type(self->lua, -1) == LUA_TNUMBER){
 		blob_put_string(out, "error"); 
-		blob_offset_t t = blob_open_table(out); 
+		const blob_offset_t t = blob_open_table(out);
 		blob_put_string(out, "str");
 		blob_put_string(out, "Lua function returned error."); // if your intention is to return a success, always return an object. Even an empty one: {}
 		blob_put_string(out, "code"); 
@@ -244,7 +220,7 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 	} else {
 		// for all other return types return an empty object
 		blob_put_string(out, "result"); 
-		blob_offset_t t = blob_open_table(out); 
+		const blob_offset_t t = blob_open_table(out);
 		blob_close_table(out, t); 
 	}
 

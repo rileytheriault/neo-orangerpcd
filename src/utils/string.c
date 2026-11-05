@@ -8,8 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-int orange_string_new(struct orange_string ** self, const char * str) {
-    if (self == NULL || str == NULL) {
+int orange_string_new(struct orange_string ** self, const char * NULLABLE str) {
+    if (self == NULL) {
         return -1;
     }
 
@@ -18,17 +18,19 @@ int orange_string_new(struct orange_string ** self, const char * str) {
         return -1;
     }
 
-    string->len = strlen(str);
-    if (string->len == 0) {
-        return -1;
-    }
+    if (str != NULL) {
+        string->len = strlen(str);
+        if (string->len == 0) {
+            return -1;
+        }
 
-    string->ptr = calloc(1, string->len + 1);
-    if (string->ptr == NULL) {
-        return -1;
-    }
+        string->ptr = calloc(1, string->len + 1);
+        if (string->ptr == NULL) {
+            return -1;
+        }
 
-    strcpy(string->ptr, str);
+        strcpy(string->ptr, str);
+    }
 
     *self = string;
 

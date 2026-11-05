@@ -57,15 +57,7 @@ struct orange_lockout {
 };
 
 struct orange_authentication_state {
-	//struct orange_challenge ** pending_challenges;
-	//uint32_t pending_challenge_count;
-	//uint32_t pending_list_capacity;
-
 	struct orange_hashmap * challenges;
-
-	//struct orange_lockout * lockouts;
-	//uint32_t lockout_tracker_count;
-
 	struct orange_hashmap * lockouts;
 };
 
@@ -78,12 +70,11 @@ struct orange_authentication_state {
 #define ORANGE_LOCKOUT_MAX_ATTEMPTS 5
 
 struct orange {
-	struct avl_tree objects;
-	struct avl_tree sessions;
-	struct avl_tree users;
+	struct orange_hashmap * users;
+	struct orange_hashmap * sessions;
 
-	char *plugin_path;
-	char *acl_path;
+	char * plugin_path;
+	char * acl_path;
 
 	pthread_mutex_t lock;
 
@@ -96,8 +87,6 @@ struct orange* orange_new(const char * plugin_path, const char * pwfile, const c
 void orange_delete(struct orange ** _self);
 
 int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);
-
-void orange_add_user(struct orange * self, struct orange_user ** user);
 
 int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size);
 int orange_create_challenge(struct orange * self, const char * username, const char * peer_id, struct orange_challenge ** new_challenge);

@@ -1,4 +1,8 @@
 /** :ms-top-comment
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 * FILE ............... src/orange_message.c
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -25,10 +29,6 @@
 * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*
-* REWRITTEN BY: Riley J. Theriault (she/her)
-* EMAIL: rileyjtheriault@gmail.com
-*
 **/
 
 #include "orange_message.h"

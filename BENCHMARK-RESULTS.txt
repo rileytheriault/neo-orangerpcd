@@ -1,0 +1,41 @@
+=======================================================================================================
+# LUA RPC CALL BENCHMARK RESULTS FOR UPDATED ORANGERPCD
+=======================================================================================================
+
+=== Starting Benchmark against 192.168.1.1 ===
+Concurrency Levels: [1, 5, 10]
+Requests per client: 10000
+
+--- Testing Concurrency: 1 client(s) ---
+  Throughput:      178.39 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    5.58 ms
+  Median (p50):    4.02 ms
+  95th Percentile: 12.58 ms
+  99th Percentile: 36.55 ms
+
+--- Testing Concurrency: 5 client(s) ---
+  Throughput:      592.39 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    8.01 ms
+  Median (p50):    6.36 ms
+  95th Percentile: 17.25 ms
+  99th Percentile: 39.06 ms
+
+--- Testing Concurrency: 10 client(s) ---
+  Throughput:      774.57 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    12.45 ms
+  Median (p50):    10.73 ms
+  95th Percentile: 24.66 ms
+  99th Percentile: 41.38 ms
+
+======================================================================================
+Concurrency  | Throughput   | Mean (ms)  | p95 (ms)   | p99 (ms)   | Success %
+--------------------------------------------------------------------------------------
+1            | 178.39       | 5.58       | 12.58      | 36.55      | 100.0     %
+5            | 592.39       | 8.01       | 17.25      | 39.06      | 100.0     %
+10           | 774.57       | 12.45      | 24.66      | 41.38      | 100.0     %
+======================================================================================
+
+=======================================================================================================

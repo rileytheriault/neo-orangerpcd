@@ -40,18 +40,15 @@
 #include <ctype.h>
 #include <crypt.h>
 
-#ifdef HAVE_SHADOW
-#include <shadow.h>
-#else 
 #include <sys/types.h>
 #include <pwd.h>
-#endif
-
 
 #include "../utils/internal.h"
 #include "../utils/util.h"
 
 #include "orange_session.h"
+
+#include "../utils/string.h"
 
 struct orange_session_data {
 	struct avl_node avl;
@@ -71,10 +68,10 @@ struct orange_session_acl {
 	int sort_len;
 };
 
-static int _generate_sid(struct orange_sid * sid) {
+int orange_session_generate_sid(const struct orange_string * sid) {
 	unsigned char buf[16] = { 0 };
 
-	if (sid == NULL) {
+	if (sid == NULL || sid->ptr == NULL) {
 		ERROR("_generate_sid: Session ID param is null!\n");
 		return -1;
 	}
@@ -94,59 +91,37 @@ static int _generate_sid(struct orange_sid * sid) {
 	}
 
 	for (uint32_t i = 0; i < sizeof(buf); ++i) {
-		snprintf(&sid->hash[i * 2], 3, "%02x", buf[i]);
+		snprintf(&sid->ptr[i * 2], 3, "%02x", buf[i]);
 	}
 
 	return 0;
 }
 
-int orange_session_new(struct orange_user * user, const uint64_t timeout_s, struct orange_session ** out) {
-	if (user == NULL || out == NULL) {
+int orange_session_new(struct orange_user * user, const uint64_t timeout_s, struct orange_session * self, const struct orange_string * sid) {
+	if (user == NULL || self == NULL || sid == NULL) {
 		ERROR("orange_session_new: Param is null!\n");
 		return -1;
 	}
-
-	struct orange_session * self = calloc(1, sizeof(struct orange_session));
-
-	if (self == NULL) {
-		ERROR("orange_session_new: Failed to allocate new orange_session!\n");
-		return -1;
-	}
-
-	if (_generate_sid(&self->sid) != 0) {
-		ERROR("orange_session_new: Failed to generate session ID!\n");
-
-		if (self != NULL) {
-			free(self);
-		}
-
-		return -1;
-	}
-
-	self->avl.key = self->sid.hash; 
 
 	avl_init(&self->acl_scopes, avl_strcmp, false, NULL);
 	avl_init(&self->data, avl_strcmp, false, NULL);
 
 	self->user = user;
+	memcpy(&self->sid, sid, sizeof(struct orange_string));
 
 	timespec_from_now_us(&self->ts_expired, timeout_s * 1000000UL); 
 	self->timeout_s = timeout_s;
 
 	pthread_mutex_init(&self->lock, NULL);
 
-	*out = self;
-
 	return 0;
 }
 
-int orange_session_delete(struct orange_session ** _self) {
-	if (_self == NULL || *_self == NULL) {
+int orange_session_delete(struct orange_session * self) {
+	if (self == NULL) {
 		ERROR("orange_session_delete: Self is null!\n");
 		return -1;
 	}
-
-	struct orange_session * self = *_self;
 
 	struct orange_session_acl * acl = NULL;
 	struct orange_session_acl * nacl = NULL;
@@ -182,13 +157,12 @@ int orange_session_delete(struct orange_session ** _self) {
 	    }
     }
 
-	pthread_mutex_destroy(&self->lock); 
-
-	if (self != NULL) {
-		free(self);
+	if (self->sid.ptr != NULL) {
+		free(self->sid.ptr);
+		self->sid.ptr = NULL;
 	}
 
-	*_self = NULL;
+	pthread_mutex_destroy(&self->lock);
 
 	return 0;
 }

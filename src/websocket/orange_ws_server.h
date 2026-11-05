@@ -1,27 +1,7 @@
 /** :ms-top-comment
-* +-------------------------------------------------------------------------------+
-* |                      ____                  _ _     _                          |
-* |                     / ___|_      _____  __| (_)___| |__                       |
-* |                     \___ \ \ /\ / / _ \/ _` | / __| '_ \                      |
-* |                      ___) \ V  V /  __/ (_| | \__ \ | | |                     |
-* |                     |____/ \_/\_/ \___|\__,_|_|___/_| |_|                     |
-* |                                                                               |
-* |               _____           _              _     _          _               |
-* |              | ____|_ __ ___ | |__   ___  __| | __| | ___  __| |              |
-* |              |  _| | '_ ` _ \| '_ \ / _ \/ _` |/ _` |/ _ \/ _` |              |
-* |              | |___| | | | | | |_) |  __/ (_| | (_| |  __/ (_| |              |
-* |              |_____|_| |_| |_|_.__/ \___|\__,_|\__,_|\___|\__,_|              |
-* |                                                                               |
-* |                       We design hardware and program it                       |
-* |                                                                               |
-* |               If you have software that needs to be developed or              |
-* |                      hardware that needs to be designed,                      |
-* |                               then get in touch!                              |
-* |                                                                               |
-* |                            info@swedishembedded.com                           |
-* +-------------------------------------------------------------------------------+
 *
-*                       This file is part of TheBoss Project
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
 *
 * FILE ............... src/orange_ws_server.h
 * AUTHOR ............. Martin K. Schröder
@@ -52,16 +32,16 @@
 **/
 #pragma once
 
+#include <pthread.h>
+
 #include "../rpc/orange_server.h"
 #include "../utils/json_check.h"
 
 struct lws_context;
 struct orange_srv_ws {
-    struct lws_context *ctx;
-    struct lws_protocols *protocols;
-    //struct avl_tree clients;
-    //struct blob buf;
-    const struct orange_server_api *api;
+    struct lws_context * ctx;
+    struct lws_protocols * protocols;
+    const struct orange_server_api * api;
     bool shutdown;
     pthread_t thread;
 
@@ -69,10 +49,9 @@ struct orange_srv_ws {
     pthread_mutex_t qlock;
 
     pthread_cond_t rx_signal;
-    pthread_cond_t tx_signal;
 
-    const char *www_root;
-    void *user_data;
+    const char * www_root;
+    void * user_data;
     JSON_check jc;
 
     struct orange_hashmap * clients;
@@ -85,7 +64,7 @@ struct orange_srv_ws {
     uint64_t timeout;
 };
 
-#define MAX_RX_WINDOW 120
+#define MAX_RX_WINDOW 240
 #define MAX_CLIENT_RX_WINDOW 80
 #define RX_WINDOW_RESET_INTERVAL 5
 
@@ -118,10 +97,13 @@ struct orange_srv_ws_client {
 
 struct orange_srv_ws_frame {
     struct list_head list;
-    uint8_t *buf;
-    int len;
-    int sent_count;
+    uint8_t * buffer;
+    size_t length;
+    size_t sent_bytes;
 };
 
-orange_server_t orange_ws_server_new(const char *www_root); 
+#define MAX_WS_FRAME_SIZE 262144
+#define WS_MTU_SIZE 1500
+
+orange_server_t orange_ws_server_new(const char * www_root);
 

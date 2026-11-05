@@ -53,20 +53,19 @@
 #include <time.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <dirent.h>
 #include <signal.h>
-#include <syslog.h>
 
-#include <utype/avl-cmp.h>
-
-#include "orange.h"
-#include "orange_luaobject.h"
-#include "orange_ws_server.h"
-#include "orange_rpc.h"
+#include "rpc/orange.h"
+#include "rpc/orange_rpc.h"
+#include "websocket/orange_ws_server.h"
 
 pthread_mutex_t runlock; 
 pthread_cond_t runcond; 
-sig_atomic_t running; 
+sig_atomic_t running;
+
+#define VERSION "1.0.0"
+
+int orange_debug_level = 0;
 
 static void handle_sigint(int sig){
 	DEBUG("Interrupted!\n"); 
@@ -89,12 +88,13 @@ int main(int argc, char **argv){
 	const char *acl_dir = "";
 	int num_workers = 10; 
 
-	printf("Orange RPCD v%s\n",VERSION); 
-	printf("Lua/JSONRPC server\n"); 
-	printf("Copyright (c) 2016 Martin Schröder <mkschreder.uk@gmail.com>\n"); 
+	LOG("neo-orangerpcd v%s\n", VERSION);
+	LOG("Lua JSON-RPC over websocket server\n");
+	LOG("Rewrite Author & Current Maintainer: Riley Theriault <rileyjtheriault@gmail.com>\n");
+	LOG("Original Author: Martin Schröder <mkschreder.uk@gmail.com>\n");
 
 	setlogmask(LOG_UPTO(LOG_INFO)); 
-	openlog("orangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1); 
+	openlog("neoorangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
 
 	int c = 0; 	
 	while((c = getopt(argc, argv, "d:l:p:vx:a:w:")) != -1){
@@ -148,7 +148,7 @@ int main(int argc, char **argv){
 	struct orange_rpc rpc; 
 	orange_rpc_init(&rpc, server, app, 5000000UL, num_workers); 
 
-	syslog(LOG_INFO, "orangerpcd jsonrpc server started (%d)", getpid()); 
+	LOG("neoorangerpcd jsonrpc server started (%d)", getpid());
 
 	#if CONFIG_THREADS
 	// wait for abort
@@ -166,7 +166,7 @@ int main(int argc, char **argv){
 	orange_server_delete(server); 
 	orange_delete(&app); 
 
-	syslog(LOG_INFO, "orangerpcd jsonrpc server exiting (%d)", getpid()); 
+	LOG("neoorangerpcd jsonrpc server exiting (%d)", getpid());
 
 	pthread_mutex_destroy(&runlock); 
 	pthread_cond_destroy(&runcond); 

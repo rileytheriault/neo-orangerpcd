@@ -2,6 +2,9 @@
 	Copyright (C) 2010 Felix Fietkau <nbd@openwrt.org>
  	Copyright (C) 2015 Martin Schröder <mkschreder.uk@gmail.com>
 
+    MODIFIED BY: Riley J. Theriault (she/her) in 2026
+	EMAIL: rileyjtheriault@gmail.com
+
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
     the Free Software Foundation, either version 3 of the License, or
@@ -14,9 +17,6 @@
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
-
-	MODIFIED BY: Riley J. Theriault (she/her)
-	EMAIL: rileyjtheriault@gmail.com
 */
 
 #include <endian.h>
@@ -159,7 +159,7 @@ static uint64_t blob_field_get_u64(const struct blob_field *attr){
 	return tmp;
 }
 
-static int8_t blob_field_get_i8(const struct blob_field *attr){
+int8_t blob_field_get_i8(const struct blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u8(attr);
 }
@@ -170,7 +170,7 @@ blob_field_set_i8(const struct blob_field *attr, int8_t val){
 	blob_field_set_u8(attr, val);
 }
 */
-static int16_t blob_field_get_i16(const struct blob_field *attr){
+int16_t blob_field_get_i16(const struct blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u16(attr);
 }
@@ -181,7 +181,7 @@ blob_field_set_i16(const struct blob_field *attr, int16_t val){
 	blob_field_set_u16(attr, val);
 }
 */
-static int32_t blob_field_get_i32(const struct blob_field *attr){
+int32_t blob_field_get_i32(const struct blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u32(attr);
 }
@@ -192,7 +192,7 @@ blob_field_set_i32(const struct blob_field *attr, int32_t val){
 	blob_field_set_u32(attr, val);
 }
 */
-static int64_t blob_field_get_i64(const struct blob_field *attr){
+int64_t blob_field_get_i64(const struct blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u64(attr);
 }
@@ -452,8 +452,7 @@ int blob_field_parse_table_values(const struct blob_field * table, struct blob_p
 
 	blob_field_for_each_kv(table, key, value) {
 		if (policy_matches >= policy_size) {
-			ERROR("blob_field_parse_table_values: Already matched entire policy!\n");
-			return -1;
+			break;
 		}
 
 		if (key == NULL || value == NULL) {

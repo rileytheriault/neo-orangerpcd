@@ -2,6 +2,9 @@
 	copyright (c) 2010 felix fietkau <nbd@openwrt.org>
  	copyright (c) 2015 martin schröder <mkschreder.uk@gmail.com>
 
+    MODIFIED BY: Riley J. Theriault (she/her) in 2026
+	EMAIL: rileyjtheriault@gmail.com
+
     this program is free software: you can redistribute it and/or modify
     it under the terms of the gnu general public license as published by
     the free software foundation, either version 3 of the license, or
@@ -14,9 +17,6 @@
 
     you should have received a copy of the gnu general public license
     along with this program.  if not, see <http://www.gnu.org/licenses/>.
-
-	MODIFIED BY: Riley J. Theriault (she/her)
-	EMAIL: rileyjtheriault@gmail.com
 */
 
 #pragma once
@@ -36,7 +36,7 @@ typedef uint8_t blob_field_type;
 struct blob_field {
 	uint32_t id_len;
 	char data[];
-} __packed;
+};
 
 struct blob_field_policy {
 	const char *name;
@@ -66,7 +66,14 @@ bool blob_field_get_bool(const struct blob_field *self);
 long long int blob_field_get_int(const struct blob_field *self); 
 double blob_field_get_real(const struct blob_field *self); 
 const char *blob_field_get_string(const struct blob_field *self); 
-//size_t blob_field_get_binary(const struct blob_field *attr, uint8_t *data, size_t data_size); 
+//size_t blob_field_get_binary(const struct blob_field *attr, uint8_t *data, size_t data_size);
+
+
+int8_t blob_field_get_i8(const struct blob_field * attr);
+int16_t blob_field_get_i16(const struct blob_field * attr);
+int32_t blob_field_get_i32(const struct blob_field * attr);
+int64_t blob_field_get_i64(const struct blob_field * attr);
+
 /*
 uint8_t blob_field_get_u8(const struct blob_field *attr); 
 uint8_t blob_field_set_u8(const struct blob_field *attr, uint8_t val); 
