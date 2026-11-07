@@ -25,75 +25,242 @@
 */
 
 
+#include <glob.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "../blobpack/blobpack.h"
-#include <utype/avl-cmp.h>
+#include <fnmatch.h>
 #include <pthread.h>
 
-#include "orange_user.h"
+#include <utype/avl-cmp.h>
+#include "../blobpack/blobpack.h"
 
-#include <glob.h>
+#include "orange_user.h"
+#include "orange_acl.h"
 
 #include "../utils/internal.h"
 #include "../utils/string.h"
 
-// WIP
+static int _grant_acl(struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
+	if (self == NULL) {
+		ERROR("orange_session_grant: Self is null!\n");
+		return -1;
+	}
 
-/*
-static int _load_acl_file(const char * path, char ** results) {
-	if (path == NULL || results == NULL) {
+	if (scope == NULL || object_name == NULL || method_name == NULL || permissions == NULL) {
+		ERROR("orange_session_grant: Param is null!\n");
+		return -1;
+	}
+
+	const size_t object_name_length = strlen(object_name);
+	if (object_name_length == 0) {
+		ERROR("orange_session_grant: Object name length is 0!\n");
+		return -1;
+	}
+
+	const size_t method_name_length = strlen(method_name);
+	if (method_name_length == 0) {
+		ERROR("orange_session_grant: Method name length is 0\n");
+		return -1;
+	}
+
+	const size_t permissions_length = strlen(permissions);
+	if (permissions_length == 0) {
+		ERROR("orange_session_grant: Permissions length is 0!\n");
+		return -1;
+	}
+
+	const size_t id_length = strcspn(object_name, "*?[");
+
+    struct orange_acl * acl = NULL;
+    struct orange_acl_scope * acl_scope = NULL;
+
+	char * new_scope = NULL;
+	char * new_object_name = NULL;
+	char * new_method_name = NULL;
+	char * new_id = NULL;
+	char * new_permissions = NULL;
+
+    acl_scope = avl_find_element(&self->acl_scopes, scope, acl_scope, avl);
+
+    if (acl_scope == NULL) {
+        acl_scope = calloc_a(sizeof(*acl_scope), &new_scope, strlen(scope) + 1);
+
+        if (acl_scope == NULL) {
+        	ERROR("orange_session_grant: acl scope is null!\n");
+            return -1;
+		}
+
+        acl_scope->avl.key = strcpy(new_scope, scope);
+
+    	if (acl_scope->avl.key == NULL) {
+    		ERROR("orange_session_grant: Failed to strcpy scope string!\n");
+    		return -1;
+    	}
+
+        avl_init(&acl_scope->acls, avl_strcmp, true, NULL);
+        avl_insert(&self->acl_scopes, &acl_scope->avl);
+    }
+
+    const size_t id_len = strcspn(object_name, "*?[");
+
+    acl = calloc_a(sizeof(struct orange_acl),
+        &new_object_name, object_name_length + 1,
+        &new_method_name, method_name_length + 1,
+        &new_id, id_len + 1,
+		&new_permissions, permissions_length + 1);
+
+    if (acl == NULL) {
+    	ERROR("orange_session_grant: Failed to allocate acl!\n");
+        return -1;
+	}
+
+    acl->object = strcpy(new_object_name, object_name);
+    acl->function = strcpy(new_method_name, method_name);
+	acl->perms = strcpy(new_permissions, permissions);
+    acl->avl.key = strncpy(new_id, object_name, id_len);
+
+	if (acl->object == NULL || acl->function == NULL || acl->perms == NULL || acl->avl.key == NULL ) {
+		ERROR("orange_session_grant: strcpy returned null!\n");
+		return -1;
+	}
+
+    avl_insert(&acl_scope->acls, &acl->avl);
+
+    return 0;
+}
+
+static int _revoke_acl(struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
+	if (self == NULL) {
+		ERROR("orange_session_revoke: Self is null!\n");
+		return -1;
+	}
+
+	if (scope == NULL || object_name == NULL || method_name == NULL || permissions == NULL) {
+		ERROR("orange_session_revoke: Param is null!\n");
+		return -1;
+	}
+
+	const size_t permissions_len = strlen(permissions);
+	if (permissions_len == 0) {
+		ERROR("orange_session_revoke: Permissions length is null!\n");
+		return -1;
+	}
+
+	struct orange_acl * acl = NULL;
+	struct orange_acl_scope * acl_scope = NULL;
+
+	acl_scope = avl_find_element(&self->acl_scopes, scope, acl_scope, avl);
+
+	if (acl_scope == NULL) {
+		ERROR("orange_session_access: Failed to find acl scope '%s'!\n", scope);
+		return -1;
+	}
+
+	uh_foreach_matching_acl(acl, &acl_scope->acls, object_name, method_name) {
+		const size_t acl_permissions_length = strlen(acl->perms);
+		if (acl_permissions_length == 0) {
+			ERROR("orange_session_revoke: acl permissions list length for method %s from object %s is 0!\n", method_name, object_name);
+			continue;
+		}
+
+		for (size_t permission_index = 0; permission_index < permissions_len; ++permission_index) {
+			for (size_t acl_permission_index = 0; acl_permission_index < acl_permissions_length; ++acl_permission_index) {
+				if (permissions[permission_index] == acl->perms[acl_permission_index]) {
+					acl->perms[acl_permission_index] = '-';
+				}
+			}
+		}
+	}
+
+	return 0;
+}
+
+static int _load_acl_file(struct orange_user * user, const char * acl_path) {
+	if (user == NULL || acl_path == NULL) {
 		ERROR("_load_acl_file: Param is null!\n");
 		return -1;
 	}
 
-	FILE * file = fopen(path, "r");
-	if (file == NULL) {
-		ERROR("_load_acl_file: Failed to open acl file: %s!\n", path);
+	FILE * acl_file = fopen(acl_path, "r");
+	if (acl_file == NULL) {
+		ERROR("_load_user_acls: Failed to open acl file: %s!\n", acl_path);
 		return -1;
 	}
 
-	if (fseek(file, 0l, SEEK_END) != 0) {
-		ERROR("_load_acl_file: Failed to seek acl file: %s!\n", path);
-		fclose(file);
-		return -1;
-	}
+	char line[1024];
+	size_t line_number = 0;
 
-	const long ftell_size = ftell(file);
-	if (ftell_size < 0) {
-		ERROR("_load_acl_file: Failed to get acl file size for: %s!\n", path);
-		fclose(file);
-		return -1;
-	}
-	const size_t size = (size_t)(ftell_size);
+	while (fgets(line, sizeof(line), acl_file) != NULL) {
+		line[strcspn(line, "\r\n")] = '\0';
 
-	if (fseek(file, 0l, SEEK_SET) != 0) {
-		ERROR("_load_acl_file: Failed to seek acl file: %s!\n", path);
-		fclose(file);
-		return -1;
-	}
+		line_number++;
 
-	char * buffer = calloc(1, size + 1);
-	if (buffer == NULL) {
-		ERROR("_load_acl_file: Failed to allocate buffer for acl file: %s!\n", path);
-		fclose(file);
-		return -1;
-	}
-
-	const size_t read_bytes = fread(buffer, 1, size, file);
-	if (read_bytes != size) {
-		ERROR("_load_acl_file: Failed to read full acl file: %s!\n", path);
-
-		if (buffer != NULL) {
-			free(buffer);
-			buffer = NULL;
+		if (strcspn(line, " ") == 0) {
+			continue;
 		}
 
-		fclose(file);
+		char * line_copy = strdup(line);
+		if (line_copy == NULL) {
+			ERROR("_load_user_acls: Failed to strdup line!\n");
 
-		return -1;
+			fclose(acl_file);
+
+			return -1;
+		}
+
+		char * save_ptr = NULL;
+		char * scope = strtok_r(line_copy, " ", &save_ptr);
+		if (scope == NULL || strlen(scope) == 0) {
+			ERROR("_load_user_acls: Failed to parse acl scope on line %zu of acl file %s!\n", line_number, acl_path);
+
+			free(line_copy);
+
+			continue;
+		}
+
+		char * object = strtok_r(NULL, " ", &save_ptr);
+		if (object == NULL || strlen(object) == 0) {
+			ERROR("_load_user_acls: Failed to parse object name on line %zu of acl file %s!\n", line_number, acl_path);
+
+			free(line_copy);
+
+			continue;
+		}
+
+		char * method = strtok_r(NULL, " ", &save_ptr);
+		if (method == NULL || strlen(method) == 0) {
+			ERROR("_load_user_acls: Failed to parse method name on line %zu of acl file %s!\n", line_number, acl_path);
+
+			free(line_copy);
+
+			continue;
+		}
+
+		char * permissions = strtok_r(NULL, " ", &save_ptr);
+		if (permissions == NULL || strlen(permissions) == 0) {
+			ERROR("_load_user_acls: Failed to parse permissions on line %zu of acl file %s!\n", line_number, acl_path);
+
+			free(line_copy);
+
+			continue;
+		}
+
+		if (scope[0] == '!') {
+			if (_revoke_acl(user, scope, object, method, permissions) != 0) {
+				ERROR("_load_session_acls: Failed to revoke session acl '%s %s %s %s'\n", scope, object, method, permissions);
+			}
+		} else {
+			if (_grant_acl(user, scope, object, method, permissions) != 0) {
+				ERROR("_load_session_acls: Failed to grant user acl '%s %s %s %s'\n", scope, object, method, permissions);
+			}
+		}
+
+		free(line_copy);
 	}
+
+	fclose(acl_file);
+
+	return 0;
 }
 
 static int _load_user_acls(struct orange_user * user, const char * directory, const char * acl_name) {
@@ -116,7 +283,7 @@ static int _load_user_acls(struct orange_user * user, const char * directory, co
 
 	glob_t glob_result = { 0 };
 	if (glob(glob_path, 0, NULL, &glob_result) != 0) {
-		ERROR("_load_user_acls: Failed to glob for acls!\n");
+		ERROR("_load_user_acls: Failed to glob for acls: %s!\n", acl_name);
 		return -1;
 	}
 
@@ -130,11 +297,15 @@ static int _load_user_acls(struct orange_user * user, const char * directory, co
 			return -1;
 		}
 
-
+		if (_load_acl_file(user, acl_path) != 0) {
+			ERROR("_load_user_acls: Failed to load acls from file: %s!\n", acl_path);
+		}
 	}
 
+	globfree(&glob_result);
+
 	return 0;
-}*/
+}
 
 int orange_user_new(struct orange_string * username, struct orange_user * self) {
 	if (username == NULL || self == NULL) {
@@ -149,9 +320,7 @@ int orange_user_new(struct orange_string * username, struct orange_user * self) 
 		return -1;
 	}
 
-	avl_init(&self->acl_lists, avl_strcmp, false, NULL);
-
-	pthread_mutex_init(&self->lock, NULL);
+	avl_init(&self->acl_scopes, avl_strcmp, false, NULL);
 
 	return 0;
 }
@@ -162,43 +331,38 @@ int orange_user_delete(struct orange_user * self) {
 		return -1;
 	}
 
-	struct orange_user_acl * acl;
-	struct orange_user_acl * nacl;
-    avl_remove_all_elements(&self->acl_lists, acl, avl, nacl) {
-    	if (acl != NULL) {
-    		free(acl);
-    	}
-    }
+	struct orange_acl_scope * acl_scope = NULL;
+	struct orange_acl_scope * temp_acl_scope = NULL;
 
+	avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, temp_acl_scope) {
+		if (acl_scope == NULL) {
+			ERROR("orange_session_delete: acl scope is null!\n");
+			continue;
+		}
 
-	pthread_mutex_destroy(&self->lock);
+		struct orange_acl * acl = NULL;
+		struct orange_acl * temp_acl = NULL;
+
+		avl_remove_all_elements(&acl_scope->acls, acl, avl, temp_acl) {
+			if (acl != NULL) {
+				free(acl);
+			}
+		}
+
+		avl_delete(&self->acl_scopes, &acl_scope->avl);
+
+		if (acl_scope != NULL) {
+			free(acl_scope);
+		}
+	}
+
+	orange_string_delete(&self->username);
 
 	return 0;
 }
 
-int orange_user_add_acl(struct orange_user * self, const char * acl) {
-	pthread_mutex_lock(&self->lock);
-
-	char * name = NULL;
-	struct orange_user_acl * node = calloc_a(sizeof(struct orange_user_acl), &name, (strlen(acl) + 1));
-
-	if (node == NULL) {
-		ERROR("orange_user_add_acl: Failed to allocate user acl node!\n");
-		return -1;
-	}
-
-	node->avl.key = strcpy(name, acl);
-
-	if (node->avl.key == NULL) {
-		ERROR("orange_user_add_acl: strcopy of acl returned null!\n");
-		return -1;
-	}
-
-	avl_insert(&self->acl_lists, &node->avl);
-
-	pthread_mutex_unlock(&self->lock);
-
-	return 0;
+int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory) {
+	return _load_user_acls(self, acl_directory, acl);
 }
 
 

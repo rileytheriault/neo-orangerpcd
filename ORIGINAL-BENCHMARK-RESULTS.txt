@@ -1,5 +1,5 @@
 =======================================================================================================
-# LUA RPC CALL BENCHMARK FOR ORIGINAL ORANGERPCD
+# LUA RPC CALL BENCHMARK RESULTS FOR ORIGINAL ORANGERPCD
 =======================================================================================================
 
 === Starting Benchmark against 192.168.1.1 ===
@@ -39,3 +39,41 @@ Concurrency  | Throughput   | Mean (ms)  | p95 (ms)   | p99 (ms)   | Success %
 ======================================================================================
 
 =======================================================================================================
+# UCI GET LUA CALL BENCHMARK RESULTS FOR ORIGINAL ORANGERPCD
+=======================================================================================================
+
+=== Starting Benchmark against 192.168.1.1 ===
+Concurrency Levels: [1, 5, 10]
+Requests per client: 100
+
+--- Testing Concurrency: 1 client(s) ---
+  Throughput:      14.52 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    63.45 ms
+  Median (p50):    59.07 ms
+  95th Percentile: 89.35 ms
+  99th Percentile: 216.08 ms
+
+--- Testing Concurrency: 5 client(s) ---
+  Throughput:      16.99 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    290.12 ms
+  Median (p50):    282.30 ms
+  95th Percentile: 326.74 ms
+  99th Percentile: 492.51 ms
+
+--- Testing Concurrency: 10 client(s) ---
+  Throughput:      16.33 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    601.50 ms
+  Median (p50):    580.80 ms
+  95th Percentile: 768.20 ms
+  99th Percentile: 1049.21 ms
+
+======================================================================================
+Concurrency  | Throughput   | Mean (ms)  | p95 (ms)   | p99 (ms)   | Success %
+--------------------------------------------------------------------------------------
+1            | 14.52        | 63.45      | 89.35      | 216.08     | 100.0     %
+5            | 16.99        | 290.12     | 326.74     | 492.51     | 100.0     %
+10           | 16.33        | 601.50     | 768.20     | 1049.21    | 100.0     %
+======================================================================================

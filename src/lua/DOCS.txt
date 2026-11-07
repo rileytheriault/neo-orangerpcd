@@ -5,8 +5,8 @@ This is the documentation for the lua functionality interface.
 ==================================
 
 1. CORE
-    - forkshell
-    - deferredshell
+    - forkshell (WARNING: Unsafe)
+    - deferredshell (WARNING: Unsafe)
     - lock
     - unlock
     - b64_encode
@@ -24,10 +24,17 @@ This is the documentation for the lua functionality interface.
 ==================================
 
 1. FILE
-    - read
+    - FILE.read(string directory, string filename)
 
-2. UBUS (broken)
-    * This is currently broken. For some reason, calling the ubus_lookup_id method causes a segmentation fault.
-    * There doesn't seem to be anything wrong with my code. I believe this happens because the toolchain I've been using to build it is only partially compatable with SmartOS.
-    - call
+2. UBUS
+    - UBUS.call(string object_id, string method_name, table args)
 
+3. UCI
+    - UCI.configs()
+    - UCI.get(string config)
+    - UCI.set(string config, table modified_config)
+    - UCI.add(string config, bool exist_ok, table new_config)
+    - UCI.commit(string config, bool overwrite)
+    - UCI.delete(string config, table deleted_config)
+
+TODO: Add exec functionality

@@ -12,11 +12,11 @@
 #include "../../utils/internal.h"
 #include "../../utils/string.h"
 
-static struct orange_session *l_get_session_ptr(lua_State *L){
+static struct orange_session * l_get_session_ptr(lua_State * L){
     lua_getglobal(L, "SESSION");
     luaL_checktype(L, -1, LUA_TTABLE);
     lua_getfield(L, -1, "_self");
-    struct orange_session *self = (struct orange_session *)lua_touserdata(L, -1);
+    struct orange_session * self = (struct orange_session *)lua_touserdata(L, -1);
     lua_pop(L, 2); // pop JUCI and _self
     if(!self){
         ERROR("Invalid SESSION._self pointer!\n");
@@ -26,8 +26,8 @@ static struct orange_session *l_get_session_ptr(lua_State *L){
 }
 
 // SESSION.access(scope, object, method, permission)
-static int l_session_access(lua_State *L){
-    struct orange_session *self = l_get_session_ptr(L);
+static int l_session_access(lua_State * L){
+    struct orange_session * self = l_get_session_ptr(L);
     if(!self){
         lua_pushboolean(L, false);
         return 1;

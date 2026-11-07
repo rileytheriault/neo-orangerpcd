@@ -89,3 +89,12 @@
     * Rewrote lua table <-> blob conversion code
     * Improved server CPU efficency
     * Also added UCI functionality to the lua interface
+
+26. Removed unnecessary formatting of peer id to string for challenge and login requests (commit a4a4800)
+
+27. Moved acl loading to startup. Significantly inproved lua ubus and uci functionality. Added on demand lua object loading. (commit 3eb67fb)
+    * On-demand lua object loading is now supported. With 70 lua plugins, this reduces memory usage from 9.2 MiB to 3 MiB on my MIPS32 SmartRG SR905acv.
+    * Note that with on-demand loading, lua plugins do not have persistent states. Therefore, it should only be enabled if persistent lua states aren't needed.
+    * Renamed blobpack structs and functions to avoid naming conflicts with libubox blob structs and functions.
+    * Removed unnecessary memory allocation for every parsed JSON string when converting to blob.
+    * See lua/DOCS.txt for more details about the new lua interface functionality.

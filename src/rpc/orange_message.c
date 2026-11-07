@@ -48,7 +48,7 @@ int orange_message_new(struct orange_message ** out) {
 		return -1;
 	}
 
-	if (blob_init(&self->buf, NULL, 0) != 0) {
+	if (orange_blob_init(&self->buf, NULL, 0) != 0) {
 		ERROR("orange_message_new: Blob init failed!\n");
 		return -1;
 	}
@@ -73,7 +73,7 @@ int orange_message_clone(const struct orange_message * in, struct orange_message
 		return -1;
 	}
 
-	blob_init(&self->buf, in->buf.buf, in->buf.memlen);
+	orange_blob_init(&self->buf, in->buf.buf, in->buf.memlen);
 	INIT_LIST_HEAD(&self->list);
 	self->peer = in->peer;
 
@@ -89,7 +89,7 @@ int orange_message_delete(struct orange_message ** self) {
 	}
 
 	if ((*self)->buf.buf != NULL) {
-		blob_free(&(*self)->buf);
+		orange_blob_free(&(*self)->buf);
 		(*self)->buf.buf = NULL;
 	} else {
 		ERROR("orange_message_delete: Could not free blob buffer because it is null!\n");

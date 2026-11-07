@@ -60,7 +60,7 @@
 struct orange_jsonrpc_response {
     struct list_head list;
     struct orange_message * message;
-    blob_offset_t response_table;
+    orange_blob_offset_t response_table;
     uint8_t status;
 };
 
@@ -71,6 +71,6 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, ui
 int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, uint32_t request_id);
 int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self);
 
-int orange_blob_add_jsonrpc_error(struct blob * response_buffer, int16_t code, const char * format_str, ...);
+int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, int16_t code, const char * format_str, ...);
 
 #endif //ORANGERPCD_JSON_RPC_H

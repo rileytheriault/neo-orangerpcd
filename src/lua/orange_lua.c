@@ -30,6 +30,9 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
+
+#include "orange_lua.h"
+
 #include <stdlib.h>
 #include <math.h>
 #include <float.h>
@@ -38,12 +41,11 @@
 #include "../blobpack/blobpack.h"
 
 #include "../utils/internal.h"
-#include "orange_lua.h"
 
-static int _lua_put_blob_item(lua_State * L, const struct blob_field * value) {
-	switch (blob_field_get_type(value)) {
+static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * value) {
+	switch (orange_blob_field_get_type(value)) {
 		case BLOB_FIELD_STRING: {
-			const char * string = blob_field_get_string(value);
+			const char * string = orange_blob_field_get_string(value);
 			if (string == NULL) {
 				ERROR("_lua_put_blob_item: Null string!\n");
 				lua_pushnil(L);
@@ -54,7 +56,7 @@ static int _lua_put_blob_item(lua_State * L, const struct blob_field * value) {
 			break;
 		}
 		case BLOB_FIELD_INT8: {
-			lua_pushinteger(L, blob_field_get_i8(value));
+			lua_pushinteger(L, orange_blob_field_get_i8(value));
 			break;
 		}
 		case BLOB_FIELD_INT16: {
@@ -64,7 +66,7 @@ static int _lua_put_blob_item(lua_State * L, const struct blob_field * value) {
 				break;
 			}
 
-			lua_pushinteger(L, blob_field_get_i16(value));
+			lua_pushinteger(L, orange_blob_field_get_i16(value));
 			break;
 		}
 		case BLOB_FIELD_INT32: {
@@ -74,7 +76,7 @@ static int _lua_put_blob_item(lua_State * L, const struct blob_field * value) {
 				break;
 			}
 
-			lua_pushinteger(L, blob_field_get_i32(value));
+			lua_pushinteger(L, orange_blob_field_get_i32(value));
 			break;
 		}
 		case BLOB_FIELD_INT64: {
@@ -84,7 +86,7 @@ static int _lua_put_blob_item(lua_State * L, const struct blob_field * value) {
 				break;
 			}
 
-			lua_pushinteger(L, blob_field_get_i64(value));
+			lua_pushinteger(L, orange_blob_field_get_i64(value));
 			break;
 		}
 		case BLOB_FIELD_ARRAY: {
@@ -111,29 +113,29 @@ static int _lua_put_blob_item(lua_State * L, const struct blob_field * value) {
 	return 0;
 }
 
-int orange_lua_blob_table_to_table(lua_State * L, const struct blob_field * table) {
+int orange_lua_blob_table_to_table(lua_State * L, const struct orange_blob_field * table) {
 	if (L == NULL || table == NULL) {
 		ERROR("orange_lua_blob_table_to_table: Param is null!\n");
 		return -1;
 	}
 
-	if (blob_field_get_type(table) != BLOB_FIELD_TABLE) {
+	if (orange_blob_field_get_type(table) != BLOB_FIELD_TABLE) {
 		ERROR("orange_lua_blob_table_to_table: Not a table!\n");
 		return -1;
 	}
 
 	lua_newtable(L);
 
-	const struct blob_field * key = NULL;
-	const struct blob_field * value = NULL;
+	const struct orange_blob_field * key = NULL;
+	const struct orange_blob_field * value = NULL;
 
-	blob_field_for_each_kv(table, key, value) {
-		if (blob_field_get_type(key) != BLOB_FIELD_STRING) {
+	orange_blob_field_for_each_kv(table, key, value) {
+		if (orange_blob_field_get_type(key) != BLOB_FIELD_STRING) {
 			ERROR("orange_lua_blob_table_to_table: Table keys must be strings!\n");
 			continue;
 		}
 
-		const char * key_string = blob_field_get_string(key);
+		const char * key_string = orange_blob_field_get_string(key);
 		if (key_string == NULL || strlen(key_string) == 0) {
 			ERROR("orange_lua_blob_table_to_table: Null or empty table key!\n");
 			continue;
@@ -145,10 +147,7 @@ int orange_lua_blob_table_to_table(lua_State * L, const struct blob_field * tabl
 		}
 
 		lua_pushstring(L, key_string);
-
-		if (_lua_put_blob_item(L, value) != 0) {
-			return -1;
-		}
+		_lua_put_blob_item(L, value);
 
 		lua_settable(L, -3);
 	}
@@ -156,24 +155,24 @@ int orange_lua_blob_table_to_table(lua_State * L, const struct blob_field * tabl
 	return 0;
 }
 
-int orange_lua_blob_array_to_table(lua_State * L, const struct blob_field * array) {
+int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field * array) {
 	if (L == NULL || array == NULL) {
 		ERROR("orange_lua_blob_array_to_table: Param is null!\n");
 		return -1;
 	}
 
-	if (blob_field_get_type(array) != BLOB_FIELD_ARRAY) {
+	if (orange_blob_field_get_type(array) != BLOB_FIELD_ARRAY) {
 		ERROR("orange_lua_blob_array_to_table: Not an array!\n");
 		return -1;
 	}
 
 	lua_newtable(L);
 
-	const struct blob_field * item = NULL;
+	const struct orange_blob_field * item = NULL;
 
 	lua_Integer index = 1;
 
-	blob_field_for_each_child(array, item) {
+	orange_blob_field_for_each_child(array, item) {
 		if (lua_checkstack(L, LUA_STACK_PADDING) != 1) {
 			ERROR("orange_lua_blob_array_to_table: Failed to grow lua stack!\n");
 			return -1;
@@ -215,21 +214,21 @@ static bool _lua_format_blob_is_array(lua_State * L) {
 	return true;
 }
 
-static int _blob_put_lua_item(lua_State * L, struct blob * buf) {
+static int _blob_put_lua_item(lua_State * L, struct orange_blob * buf) {
 	switch (lua_type(L, -2)) {
 		case LUA_TBOOLEAN: {
-			blob_put_bool(buf, lua_toboolean(L, -2));
+			orange_blob_put_bool(buf, lua_toboolean(L, -2));
 			break;
 		}
 		case LUA_TINT: {
-			blob_put_int(buf, lua_tointeger(L, -2));
+			orange_blob_put_int(buf, lua_tointeger(L, -2));
 			break;
 		}
 		case LUA_TNUMBER: {
 			if (fabs((lua_Number)(lua_tointeger(L, -2)) - lua_tonumber(L, -2)) < FLT_EPSILON) {
-				blob_put_int(buf, lua_tointeger(L, -2));
+				orange_blob_put_int(buf, lua_tointeger(L, -2));
 			} else {
-				blob_put_real(buf, (double)(lua_tonumber(L, -2)));
+				orange_blob_put_real(buf, (double)(lua_tonumber(L, -2)));
 			}
 
 			break;
@@ -241,14 +240,14 @@ static int _blob_put_lua_item(lua_State * L, struct blob * buf) {
 			// fallthrough
 		}
 		case LUA_TLIGHTUSERDATA: {
-			const char * string = luaL_checkstring(L, -2);
+			const char * string = lua_tostring(L, -2);
 			if (string == NULL) {
 				ERROR("_blob_put_lua_item: Null lua string!\n");
-				blob_put_string(buf, "");
+				orange_blob_put_string(buf, "");
 				break;
 			}
 
-			blob_put_string(buf, string);
+			orange_blob_put_string(buf, string);
 			break;
 		}
 		case LUA_TTABLE: {
@@ -277,13 +276,13 @@ static int _blob_put_lua_item(lua_State * L, struct blob * buf) {
 	return 0;
 }
 
-int orange_lua_table_to_blob_table(lua_State * L, struct blob * buf) {
+int orange_lua_table_to_blob_table(lua_State * L, struct orange_blob * buf) {
 	if (lua_type(L, -1) != LUA_TTABLE) {
 		ERROR("orange_lua_table_to_blob_table: Not a lua table!\n");
 		return -1;
 	}
 
-	const blob_offset_t table = blob_open_table(buf);
+	const orange_blob_offset_t table = orange_blob_open_table(buf);
 
 	lua_pushnil(L);
 	while (lua_next(L, -2)) {
@@ -295,7 +294,7 @@ int orange_lua_table_to_blob_table(lua_State * L, struct blob * buf) {
 			return -1;
 		}
 
-		blob_put_string(buf, key);
+		orange_blob_put_string(buf, key);
 
 		if (_blob_put_lua_item(L, buf) != 0) {
 			ERROR("orange_lua_table_to_blob_table: Failed to put lua item in blob buffer!\n");
@@ -305,18 +304,18 @@ int orange_lua_table_to_blob_table(lua_State * L, struct blob * buf) {
 		lua_pop(L, 2);
 	}
 
-	blob_close_table(buf, table);
+	orange_blob_close_table(buf, table);
 
 	return 0;
 }
 
-int orange_lua_table_to_blob_array(lua_State * L, struct blob * buf) {
+int orange_lua_table_to_blob_array(lua_State * L, struct orange_blob * buf) {
 	if (lua_type(L, -1) != LUA_TTABLE) {
 		ERROR("orange_lua_table_to_blob_array: Not a lua table!\n");
 		return -1;
 	}
 
-	const blob_offset_t array = blob_open_array(buf);
+	const orange_blob_offset_t array = orange_blob_open_array(buf);
 
 	lua_pushnil(L);
 	while (lua_next(L, -2) != 0) {
@@ -330,7 +329,7 @@ int orange_lua_table_to_blob_array(lua_State * L, struct blob * buf) {
 		lua_pop(L, 2);
 	}
 
-	blob_close_array(buf, array);
+	orange_blob_close_array(buf, array);
 
 	return 0;
 }

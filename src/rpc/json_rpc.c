@@ -94,7 +94,7 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
 
     message->peer = peer_id;
 
-    self->response_table = blob_open_table(&message->buf);
+    self->response_table = orange_blob_open_table(&message->buf);
 
     if (self->response_table == NULL) {
         ERROR("orange_jsonrpc_response_initialize: Response table is null!\n");
@@ -104,8 +104,8 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
         return -1;
     }
 
-    blob_put_string(&message->buf, "jsonrpc");
-    blob_put_string(&message->buf, SERVER_JSONRPC_VERSION);
+    orange_blob_put_string(&message->buf, "jsonrpc");
+    orange_blob_put_string(&message->buf, SERVER_JSONRPC_VERSION);
 
     self->status = JSONRPC_RESPONSE_STATUS_INITIALIZED;
 
@@ -132,8 +132,8 @@ int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, con
         return -1;
     }
 
-    blob_put_string(&message->buf, "id");
-    blob_put_int(&message->buf, request_id);
+    orange_blob_put_string(&message->buf, "id");
+    orange_blob_put_int(&message->buf, request_id);
 
     self->status = JSONRPC_RESPONSE_STATUS_ENUMERATED;
 
@@ -168,14 +168,14 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
         return -1;
     }
 
-    blob_close_table(&message->buf, self->response_table);
+    orange_blob_close_table(&message->buf, self->response_table);
 
     self->status = JSONRPC_RESPONSE_STATUS_COMPLETED;
 
     return 0;
 }
 
-int orange_blob_add_jsonrpc_error(struct blob * response_buffer, const int16_t code, const char * format_str, ...) {
+int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const int16_t code, const char * format_str, ...) {
     if (response_buffer == NULL || format_str == NULL) {
         ERROR("orange_blob_add_jsonrpc_error: Param is null!\n");
         return -1;
@@ -189,16 +189,16 @@ int orange_blob_add_jsonrpc_error(struct blob * response_buffer, const int16_t c
 
     va_end(args);
 
-    blob_put_string(response_buffer, "error");
-    const blob_offset_t table = blob_open_table(response_buffer);
+    orange_blob_put_string(response_buffer, "error");
+    const orange_blob_offset_t table = orange_blob_open_table(response_buffer);
 
-    blob_put_string(response_buffer, "str");
-    blob_put_string(response_buffer, error_msg_buf);
+    orange_blob_put_string(response_buffer, "str");
+    orange_blob_put_string(response_buffer, error_msg_buf);
 
-    blob_put_string(response_buffer, "code");
-    blob_put_i32(response_buffer, code);
+    orange_blob_put_string(response_buffer, "code");
+    orange_blob_put_i32(response_buffer, code);
 
-    blob_close_table(response_buffer, table);
+    orange_blob_close_table(response_buffer, table);
 
     return 0;
 }

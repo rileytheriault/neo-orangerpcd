@@ -46,14 +46,14 @@ enum orange_msg_type {
 
 struct orange_message {
 	struct list_head list; 
-	struct blob buf; 
+	struct orange_blob buf; 
 	uint64_t peer;
 }; 
 
 int orange_message_new(struct orange_message ** out);
 int orange_message_clone(const struct orange_message * in, struct orange_message ** out);
 int orange_message_delete(struct orange_message ** self);
-static struct blob * orange_message_blob(struct orange_message * self) { return &self->buf; }
+static struct orange_blob * orange_message_blob(struct orange_message * self) { return &self->buf; }
 
 static __attribute__((unused)) const char *orange_message_types[] = {
 	"UBUS_MSG_HELLO",

@@ -32,17 +32,17 @@
 **/
 #pragma once
 
-struct orange_session;
+#include <lua.h>
 
 #include "../blobpack/blob.h"
 
 #define LUA_STACK_PADDING 10
 
-int orange_lua_blob_table_to_table(lua_State * L, const struct blob_field * table);
-int orange_lua_blob_array_to_table(lua_State * L, const struct blob_field * array);
+int orange_lua_blob_table_to_table(lua_State * L, const struct orange_blob_field * table);
+int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field * array);
 
-int orange_lua_table_to_blob_table(lua_State * L, struct blob * buf);
-int orange_lua_table_to_blob_array(lua_State * L, struct blob * buf);
+int orange_lua_table_to_blob_table(lua_State * L, struct orange_blob * buf);
+int orange_lua_table_to_blob_array(lua_State * L, struct orange_blob * buf);
 
 
 

@@ -49,7 +49,7 @@ static lua_State * _luaobject_create_lua_state(void){
 	orange_lua_publish_file_api(L); 
 	orange_lua_publish_session_api(L); 
 	orange_lua_publish_core_api(L);
-	//orange_lua_publish_ubus_api(L);
+	orange_lua_publish_ubus_api(L);
 	orange_lua_publish_uci_api(L);
 
 	return L; 
@@ -63,7 +63,7 @@ struct orange_luaobject* orange_luaobject_new(const char *name){
 	strcpy(self->name, name); 
 	self->avl.key = self->name; 
 	luaL_openlibs(self->lua); 
-	blob_init(&self->signature, 0, 0); 
+	orange_blob_init(&self->signature, 0, 0); 
 
 	// add proper lua paths
 	lua_getglobal(self->lua, "package"); 
@@ -102,14 +102,14 @@ void orange_luaobject_free_state(struct orange_luaobject *self){
 
 void orange_luaobject_delete(struct orange_luaobject **self){
 	orange_luaobject_free_state(*self); 
-	blob_free(&(*self)->signature); 
+	orange_blob_free(&(*self)->signature); 
 	free((*self)->name); 
 	pthread_mutex_destroy(&(*self)->lock); 
 	free(*self); 
 	*self = NULL; 
 }
 
-int orange_luaobject_load(struct orange_luaobject *self, const char *file){
+int orange_luaobject_load(struct orange_luaobject * self, const char * file, struct orange_blob * signatures) {
 	pthread_mutex_lock(&self->lock); 
 
 	if(!self->lua) self->lua = _luaobject_create_lua_state();  
@@ -123,24 +123,43 @@ int orange_luaobject_load(struct orange_luaobject *self, const char *file){
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
 	}
+
+	orange_blob_offset_t method_table = NULL;
+
+	if (signatures != NULL) {
+		orange_blob_put_string(signatures, self->name);
+		method_table = orange_blob_open_table(signatures);
+	}
 	// this just dumps the returned object
-	lua_pushnil(self->lua); 
-	const char *k; 
-	blob_offset_t root = blob_open_table(&self->signature); 
+	lua_pushnil(self->lua);
+	const orange_blob_offset_t root = orange_blob_open_table(&self->signature);
 	while(lua_next(self->lua, -2)){
 		lua_pop(self->lua, 1); 
-		k = lua_tostring(self->lua, -1); 
-		blob_put_string(&self->signature, k); 
-		blob_offset_t m = blob_open_array(&self->signature); 
-		blob_close_array(&self->signature, m); 
+		const char * k = lua_tostring(self->lua, -1);
+
+		{
+			orange_blob_put_string(&self->signature, k);
+			const orange_blob_offset_t m = orange_blob_open_array(&self->signature);
+			orange_blob_close_array(&self->signature, m);
+		}
+
+		if (signatures != NULL) {
+			orange_blob_put_string(signatures, k);
+			const orange_blob_offset_t m = orange_blob_open_array(signatures);
+			orange_blob_close_array(signatures, m);
+		}
 	}
-	blob_close_table(&self->signature, root); 
+	orange_blob_close_table(&self->signature, root);
+
+	if (signatures != NULL) {
+		orange_blob_close_table(signatures, method_table);
+	}
 
 	pthread_mutex_unlock(&self->lock); 
 	return 0; 
 }
 
-int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *session, const char *method, const struct blob_field *in, struct blob *out){
+int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *session, const char *method, const struct orange_blob_field *in, struct orange_blob *out){
 	if(!self || !self->lua) return -1; 
 	
 	char errbuf[255];
@@ -153,14 +172,14 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 	if(lua_type(self->lua, -1) != LUA_TTABLE) {
 		ERROR("lua state is broken. No table on stack!\n");
 
-		blob_put_string(out, "error"); 
-		blob_offset_t t = blob_open_table(out); 
-		blob_put_string(out, "str"); 
+		orange_blob_put_string(out, "error"); 
+		orange_blob_offset_t t = orange_blob_open_table(out); 
+		orange_blob_put_string(out, "str"); 
 		snprintf(errbuf, sizeof(errbuf), "Lua backend state is broken! This should never happen!"); // TODO: get some kind of description from lua?
-		blob_put_string(out, errbuf);
-		blob_put_string(out, "code");
-		blob_put_int(out, lua_tointeger(self->lua, -1));
-		blob_close_table(out, t); 
+		orange_blob_put_string(out, errbuf);
+		orange_blob_put_string(out, "code");
+		orange_blob_put_int(out, lua_tointeger(self->lua, -1));
+		orange_blob_close_table(out, t); 
 
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
@@ -172,13 +191,13 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 		snprintf(errbuf, sizeof(errbuf), "Can not call %s on %s: field is not a function!", method, self->name);
 		ERROR("%s\n", errbuf);
 
-		blob_put_string(out, "error"); 
-		blob_offset_t t = blob_open_table(out); 
-		blob_put_string(out, "str"); 
-		blob_put_string(out, errbuf);
-		blob_put_string(out, "code"); 
-		blob_put_int(out, lua_tointeger(self->lua, -1));
-		blob_close_table(out, t); 
+		orange_blob_put_string(out, "error"); 
+		orange_blob_offset_t t = orange_blob_open_table(out); 
+		orange_blob_put_string(out, "str"); 
+		orange_blob_put_string(out, errbuf);
+		orange_blob_put_string(out, "code"); 
+		orange_blob_put_int(out, lua_tointeger(self->lua, -1));
+		orange_blob_close_table(out, t); 
 
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
@@ -193,13 +212,13 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 		snprintf(errbuf, sizeof(errbuf), "error calling %s: %s", method, lua_tostring(self->lua, -1));
 		ERROR("%s\n", errbuf);
 
-		blob_put_string(out, "error"); 
-		blob_offset_t t = blob_open_table(out); 
-		blob_put_string(out, "str"); 
-		blob_put_string(out, errbuf); 
-		blob_put_string(out, "code"); 
-		blob_put_int(out, lua_tointeger(self->lua, -1));
-		blob_close_table(out, t); 
+		orange_blob_put_string(out, "error"); 
+		orange_blob_offset_t t = orange_blob_open_table(out); 
+		orange_blob_put_string(out, "str"); 
+		orange_blob_put_string(out, errbuf); 
+		orange_blob_put_string(out, "code"); 
+		orange_blob_put_int(out, lua_tointeger(self->lua, -1));
+		orange_blob_close_table(out, t); 
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
 	}
@@ -207,21 +226,21 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 	// support both table response and an error code response. 
 	// if lua method returns a number then it is always treated as an error code
 	if(lua_type(self->lua, -1) == LUA_TTABLE) {
-		blob_put_string(out, "result");
+		orange_blob_put_string(out, "result");
 		orange_lua_table_to_blob_table(self->lua, out);
 	} else if(lua_type(self->lua, -1) == LUA_TNUMBER){
-		blob_put_string(out, "error"); 
-		const blob_offset_t t = blob_open_table(out);
-		blob_put_string(out, "str");
-		blob_put_string(out, "Lua function returned error."); // if your intention is to return a success, always return an object. Even an empty one: {}
-		blob_put_string(out, "code"); 
-		blob_put_int(out, lua_tointeger(self->lua, -1));
-		blob_close_table(out, t); 
+		orange_blob_put_string(out, "error"); 
+		const orange_blob_offset_t t = orange_blob_open_table(out);
+		orange_blob_put_string(out, "str");
+		orange_blob_put_string(out, "Lua function returned error."); // if your intention is to return a success, always return an object. Even an empty one: {}
+		orange_blob_put_string(out, "code"); 
+		orange_blob_put_int(out, lua_tointeger(self->lua, -1));
+		orange_blob_close_table(out, t); 
 	} else {
 		// for all other return types return an empty object
-		blob_put_string(out, "result"); 
-		const blob_offset_t t = blob_open_table(out);
-		blob_close_table(out, t); 
+		orange_blob_put_string(out, "result"); 
+		const orange_blob_offset_t t = orange_blob_open_table(out);
+		orange_blob_close_table(out, t); 
 	}
 
 	lua_pop(self->lua, 1); 	

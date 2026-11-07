@@ -22,39 +22,46 @@
 #include "blob.h"
 #include "ieee754.h"
 
+#include "../utils/internal.h"
+
 #define pack754_32(f) (pack754((f), 32, 8))
 #define pack754_64(f) (pack754((f), 64, 11))
 #define unpack754_32(i) (unpack754((i), 32, 8))
 #define unpack754_64(i) (unpack754((i), 64, 11))
 
-static inline struct blob_field *blob_offset_to_attr(struct blob *buf, blob_offset_t offset){
-	void *ptr = (char *)buf->buf + (size_t)offset;
-	return ptr;
+static struct orange_blob_field * blob_offset_to_attr(const struct orange_blob * buf, const orange_blob_offset_t offset){
+	return (struct orange_blob_field *)((uint8_t *)(buf->buf) + (size_t)(offset));
 }
 
-static inline blob_offset_t blob_field_to_offset(struct blob *buf, struct blob_field *attr){
-	return (blob_offset_t)((char *)attr - (char *) buf->buf);
+static orange_blob_offset_t blob_field_to_offset(const struct orange_blob * buf, struct orange_blob_field * attr){
+	return (orange_blob_offset_t)((uint8_t *)(attr) - (uint8_t *)(buf->buf));
 }
 
-static void blob_field_init(struct blob_field *attr, uint32_t id, uint32_t len){
-	assert(attr); 
-	memset(attr, 0, sizeof(struct blob_field)); 
+static int blob_field_init(struct orange_blob_field * attr, const uint32_t id, uint32_t len) {
+	if (attr == NULL) {
+		ERROR("blob_field_init: Field is null!\n");
+		return -1;
+	}
+
+	memset(attr, 0, sizeof(struct orange_blob_field));
+
 	//len += sizeof(struct blob_field); 
 	len &= BLOB_FIELD_LEN_MASK;
 	len |= (id << BLOB_FIELD_ID_SHIFT) & BLOB_FIELD_ID_MASK;
 	attr->id_len = htobe32(len);
+
+	return 0;
 }
 
 //! Attepts to reallocate the buffer to fit the new payload data
-bool blob_resize(struct blob *buf, uint32_t minlen){
-	assert(minlen > 0 && minlen < BLOB_MAX_SIZE); 
+bool orange_blob_resize(struct orange_blob * buf, const uint32_t minlen) {
+	assert(minlen > 0 && minlen < BLOB_MAX_SIZE);
 
-	char *new = 0;
 	uint32_t newsize = ((minlen / 256) + 1) * 256;
-	uint32_t cur_size = blob_size(buf); 
+	uint32_t cur_size = orange_blob_size(buf); 
 	// reallocate the memory of the buffer if we no longer have any memory left
 	if(newsize > buf->memlen){
-		new = realloc(buf->buf, newsize);
+		char * new = realloc(buf->buf, newsize);
 		if (new) {
 			buf->buf = new;
 			memset((char*)buf->buf + cur_size, 0, newsize - cur_size);
@@ -62,19 +69,21 @@ bool blob_resize(struct blob *buf, uint32_t minlen){
 		} else { 
 			return false; 
 		}
-	} 
-	blob_field_set_raw_len(blob_head(buf), minlen);  
-	blob_field_fill_pad(blob_head(buf)); 
+	}
+
+	orange_blob_field_set_raw_len(orange_blob_head(buf), minlen);  
+	orange_blob_field_fill_pad(orange_blob_head(buf));
+
 	return true;
 }
 
-void blob_reset(struct blob *buf){
+void orange_blob_reset(struct orange_blob *buf){
 	assert(buf); 
 	assert(buf->buf); 
 	if(buf->memlen)
 		memset(buf->buf, 0, buf->memlen); 
 
-	blob_field_init(blob_head(buf), BLOB_FIELD_ARRAY, sizeof(struct blob_field)); 
+	blob_field_init(orange_blob_head(buf), BLOB_FIELD_ARRAY, sizeof(struct orange_blob_field)); 
 }
 /*
 void blob_init(struct blob *buf, const char *data, size_t size){
@@ -94,7 +103,7 @@ void blob_init(struct blob *buf, const char *data, size_t size){
 	}
 }*/
 
-int blob_init(struct blob * buf, const char * data, const size_t size) {
+int orange_blob_init(struct orange_blob * buf, const char * data, const size_t size) {
 	if (buf == NULL) {
 		return -1;
 	}
@@ -109,13 +118,13 @@ int blob_init(struct blob * buf, const char * data, const size_t size) {
 	if (data != NULL) {
 		memcpy(buf->buf, data, size);
 	} else {
-		blob_reset(buf);
+		orange_blob_reset(buf);
 	}
 
 	return 0;
 }
 
-void blob_free(struct blob *buf){
+void orange_blob_free(struct orange_blob *buf){
 	if (buf != NULL) {
 		if (buf->buf != NULL) {
 			free(buf->buf);
@@ -125,25 +134,25 @@ void blob_free(struct blob *buf){
 	}
 }
 
-static struct blob_field *blob_new_attr(struct blob *buf, int id, int payload){
-	int attr_raw_len = sizeof(struct blob_field) + payload; 
+static struct orange_blob_field * blob_new_attr(struct orange_blob * buf, int id, int payload){
+	int attr_raw_len = sizeof(struct orange_blob_field) + payload;
 	int attr_pad_len = attr_raw_len + (BLOB_FIELD_ALIGN - ( attr_raw_len % BLOB_FIELD_ALIGN)) % BLOB_FIELD_ALIGN; 
 
-	struct blob_field *head = blob_head(buf); 
-	int cur_len = blob_field_raw_pad_len(head); 
+	struct orange_blob_field * head = orange_blob_head(buf);
+	int cur_len = orange_blob_field_raw_pad_len(head);
 	int req_len = cur_len + attr_pad_len; 
 
-	if (!blob_resize(buf, req_len))
+	if (!orange_blob_resize(buf, req_len))
 		return NULL;
 
 	// cast to void* to ignore alignment warning since this is already handled above
-	struct blob_field *attr = (struct blob_field*)(void*)((char*)buf->buf + cur_len);
+	struct orange_blob_field * attr = (struct orange_blob_field *)(void *)((char *)(buf->buf) + cur_len);
 	
 	blob_field_init(attr, id, attr_raw_len);
-	blob_field_fill_pad(attr);
+	orange_blob_field_fill_pad(attr);
 
 	// update the length of the head element to enclose the whole buffer
-	blob_field_set_raw_len(blob_head(buf), req_len); 
+	orange_blob_field_set_raw_len(orange_blob_head(buf), req_len); 
 
 	return attr;
 }
@@ -163,124 +172,147 @@ struct blob_field *blob_put_binary(struct blob *buf, const void *ptr, unsigned i
 	return attr;
 }
 */
-struct blob_field *blob_put(struct blob *buf, int id, const void *ptr, unsigned int len){
-	struct blob_field *attr;
+struct orange_blob_field * orange_blob_put(struct orange_blob * buf, const int id, const void * ptr, const size_t length) {
+	struct orange_blob_field * attr = blob_new_attr(buf, id, length);
 
-	attr = blob_new_attr(buf, id, len);
-	if (!attr) {
+	if (attr == NULL) {
 		return NULL;
 	}
 
-	if (ptr)
-		memcpy(attr->data, ptr, len);
+	if (ptr != NULL) {
+		memcpy(attr->data, ptr, length);
+	}
 
 	return attr;
 }
 
-struct blob_field *blob_put_string(struct blob *buf, const char *str){
-	assert(str); 
-	return blob_put(buf, BLOB_FIELD_STRING, str, strlen(str) + 1);
+struct orange_blob_field * orange_blob_put_string(struct orange_blob * buf, const char * str) {
+	if (str == NULL) {
+		ERROR("orange_blob_put_string: String is null!\n");
+		return NULL;
+	}
+
+	return orange_blob_put(buf, BLOB_FIELD_STRING, str, strlen(str) + 1);
 }
 
-struct blob_field * blob_put_i8(struct blob * buf, int8_t val) {
-	return blob_put(buf, BLOB_FIELD_INT8, &val, sizeof(val));
+struct orange_blob_field * orange_blob_put_string_section(struct orange_blob * buf, const char * start, const char * end) {
+	if (start == NULL || end == NULL) {
+		ERROR("orange_blob_put_string: String is null!\n");
+		return NULL;
+	}
+
+	const size_t length = end - start;
+
+	struct orange_blob_field * field = blob_new_attr(buf, BLOB_FIELD_STRING, length + 1);
+	if (field == NULL) {
+		return NULL;
+	}
+
+	strncpy(field->data, start, length);
+	field->data[length] = '\0';
+
+	return field;
 }
 
-struct blob_field * blob_put_u8(struct blob * buf, uint8_t val) {
-	return blob_put(buf, BLOB_FIELD_INT8, &val, sizeof(val));
+struct orange_blob_field * orange_blob_put_i8(struct orange_blob * buf, const int8_t val) {
+	return orange_blob_put(buf, BLOB_FIELD_INT8, &val, sizeof(val));
 }
 
-struct blob_field * blob_put_i16(struct blob * buf, int16_t val) {
+struct orange_blob_field * orange_blob_put_u8(struct orange_blob * buf, const uint8_t val) {
+	return orange_blob_put(buf, BLOB_FIELD_INT8, &val, sizeof(val));
+}
+
+struct orange_blob_field * orange_blob_put_i16(struct orange_blob * buf, int16_t val) {
 	val = htobe16(val);
-	return blob_put(buf, BLOB_FIELD_INT16, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_INT16, &val, sizeof(val));
 }
 
-struct blob_field * blob_put_u16(struct blob * buf, uint16_t val) {
+struct orange_blob_field * orange_blob_put_u16(struct orange_blob * buf, uint16_t val) {
 	val = htobe16(val);
-	return blob_put(buf, BLOB_FIELD_INT16, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_INT16, &val, sizeof(val));
 }
 
-struct blob_field * blob_put_i32(struct blob * buf, int32_t val) {
+struct orange_blob_field * orange_blob_put_i32(struct orange_blob * buf, int32_t val) {
 	val = htobe32(val);
-	return blob_put(buf, BLOB_FIELD_INT32, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_INT32, &val, sizeof(val));
 }
 
-struct blob_field * blob_put_u32(struct blob * buf, uint32_t val) {
+struct orange_blob_field * orange_blob_put_u32(struct orange_blob * buf, uint32_t val) {
 	val = htobe32(val);
-	return blob_put(buf, BLOB_FIELD_INT32, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_INT32, &val, sizeof(val));
 }
 
-struct blob_field * blob_put_i64(struct blob * buf, int64_t val) {
+struct orange_blob_field * orange_blob_put_i64(struct orange_blob * buf, int64_t val) {
 	val = htobe64(val);
-	return blob_put(buf, BLOB_FIELD_INT64, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_INT64, &val, sizeof(val));
 }
 
-struct blob_field * blob_put_u64(struct blob * buf, uint64_t val){
+struct orange_blob_field * orange_blob_put_u64(struct orange_blob * buf, uint64_t val) {
 	val = htobe64(val);
-	return blob_put(buf, BLOB_FIELD_INT64, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_INT64, &val, sizeof(val));
 }
 
-struct blob_field *blob_put_bool(struct blob *buf, bool val){
-	return blob_put_u8(buf, val); 
+struct orange_blob_field * orange_blob_put_bool(struct orange_blob * buf, const bool val) {
+	return orange_blob_put_u8(buf, val); 
 }
 
-struct blob_field *blob_put_int(struct blob *self, long long val){
-	if(val >= INT8_MIN && val <= INT8_MAX) return blob_put_u8(self, val); 
-	if(val >= INT16_MIN && val <= INT16_MAX) return blob_put_u16(self, val); 
-	if(val >= INT32_MIN && val <= INT32_MAX) return blob_put_u32(self, val); 
-	if(val >= INT64_MIN && val <= INT64_MAX) return blob_put_u64(self, val); 
+struct orange_blob_field *orange_blob_put_int(struct orange_blob * self, long long val) {
+	if(val >= INT8_MIN && val <= INT8_MAX) return orange_blob_put_u8(self, val); 
+	if(val >= INT16_MIN && val <= INT16_MAX) return orange_blob_put_u16(self, val); 
+	if(val >= INT32_MIN && val <= INT32_MAX) return orange_blob_put_u32(self, val); 
+	if(val >= INT64_MIN && val <= INT64_MAX) return orange_blob_put_u64(self, val); 
 	return NULL; 
 }
 
-blob_offset_t blob_open_array(struct blob *buf){
-	struct blob_field *attr = blob_new_attr(buf, BLOB_FIELD_ARRAY, 0);
+orange_blob_offset_t orange_blob_open_array(struct orange_blob * buf) {
+	struct orange_blob_field *attr = blob_new_attr(buf, BLOB_FIELD_ARRAY, 0);
 	return blob_field_to_offset(buf, attr);
 }
 
-void blob_close_array(struct blob *buf, blob_offset_t offset){
-	if((long)offset > (long)blob_size(buf)) return; 
-	struct blob_field *attr = blob_offset_to_attr(buf, offset);
-	int len = ((char*)buf->buf + blob_field_raw_len(blob_head(buf))) - (char*)attr; 
-	blob_field_set_raw_len(attr, len);
+void orange_blob_close_array(const struct orange_blob * buf, const orange_blob_offset_t offset){
+	if((long)offset > (long)orange_blob_size(buf)) return; 
+	struct orange_blob_field *attr = blob_offset_to_attr(buf, offset);
+	int len = ((char*)buf->buf + orange_blob_field_raw_len(orange_blob_head(buf))) - (char*)attr; 
+	orange_blob_field_set_raw_len(attr, len);
 }
 
-blob_offset_t blob_open_table(struct blob *buf){
-	struct blob_field *attr = blob_new_attr(buf, BLOB_FIELD_TABLE, 0);
+orange_blob_offset_t orange_blob_open_table(struct orange_blob *buf){
+	struct orange_blob_field *attr = blob_new_attr(buf, BLOB_FIELD_TABLE, 0);
 	return blob_field_to_offset(buf, attr);
 }
 
-void blob_close_table(struct blob *buf, blob_offset_t offset){
-	if((long)offset > (long)blob_size(buf)) return; 
-	struct blob_field *attr = blob_offset_to_attr(buf, offset);
-	int len = ((char*)buf->buf + blob_field_raw_len(blob_head(buf))) - (char*)attr; 
-	blob_field_set_raw_len(attr, len);
+void orange_blob_close_table(const struct orange_blob * buf, const orange_blob_offset_t offset) {
+	if((long)offset > (long)orange_blob_size(buf)) return; 
+	struct orange_blob_field *attr = blob_offset_to_attr(buf, offset);
+	int len = ((char*)buf->buf + orange_blob_field_raw_len(orange_blob_head(buf))) - (char*)attr; 
+	orange_blob_field_set_raw_len(attr, len);
 }
 
-static struct blob_field *blob_put_float(struct blob *buf, double value){
+static struct orange_blob_field *blob_put_float(struct orange_blob *buf, double value){
 	uint32_t val = htobe32(pack754_32((float)value));  
-	return blob_put(buf, BLOB_FIELD_FLOAT32, &val, sizeof(val)); 
+	return orange_blob_put(buf, BLOB_FIELD_FLOAT32, &val, sizeof(val));
 }
  
-static struct blob_field *blob_put_double(struct blob *buf, double value){
+static struct orange_blob_field *blob_put_double(struct orange_blob *buf, double value){
 	uint64_t val = htobe64(pack754_64(value));  
-	return blob_put(buf, BLOB_FIELD_FLOAT64, &val, sizeof(val));
+	return orange_blob_put(buf, BLOB_FIELD_FLOAT64, &val, sizeof(val));
 } 
 
-struct blob_field *blob_put_real(struct blob *buf, double value){
+struct orange_blob_field *orange_blob_put_real(struct orange_blob *buf, double value){
 	if((float)value == value) return blob_put_float(buf, value); 
 	return blob_put_double(buf, value); 
 }
 
-struct blob_field *blob_put_attr(struct blob *buf, const struct blob_field *attr){
+struct orange_blob_field *orange_blob_put_attr(struct orange_blob *buf, const struct orange_blob_field *attr){
 	if(!attr) return NULL; 
 	
-	size_t s =  blob_field_data_len(attr); 
-	struct blob_field *f = blob_new_attr(buf, blob_field_get_type(attr), s);
-	memcpy(f, attr, blob_field_raw_pad_len(attr)); 
+	size_t s =  orange_blob_field_data_len(attr); 
+	struct orange_blob_field *f = blob_new_attr(buf, orange_blob_field_get_type(attr), s);
+	memcpy(f, attr, orange_blob_field_raw_pad_len(attr)); 
 	return f; 
 }
 
-static void __attribute__((unused)) _blob_field_dump(const struct blob_field *node, uint32_t indent){
+static void __attribute__((unused)) _blob_field_dump(const struct orange_blob_field *node, uint32_t indent){
 	static const char *names[] = {
 		[BLOB_FIELD_INVALID] = "BLOB_FIELD_INVALID",
 		[BLOB_FIELD_BINARY] = "BLOB_FIELD_BINARY",
@@ -295,19 +327,19 @@ static void __attribute__((unused)) _blob_field_dump(const struct blob_field *no
 		[BLOB_FIELD_TABLE] = "BLOB_FIELD_TABLE"
 	}; 
 
-	for(const struct blob_field *attr = blob_field_first_child(node); attr; attr = blob_field_next_child(node, attr)){
+	for(const struct orange_blob_field *attr = orange_blob_field_first_child(node); attr; attr = orange_blob_field_next_child(node, attr)){
 		const unsigned char *data = (const unsigned char*)attr; //blob_field_data(attr); 
 
-		uint32_t id = blob_field_get_type(attr);
-		uint32_t len = blob_field_raw_pad_len(attr);
+		uint32_t id = orange_blob_field_get_type(attr);
+		uint32_t len = orange_blob_field_raw_pad_len(attr);
 
 		uint32_t offset = (node)?((uint32_t)((const char*)attr - (const char*)node)):0; 
 		for(uint32_t c = 0; c < indent; c++) printf("\t"); 
 		printf("[ field ("); 
-		for(uint32_t c = 0; c < sizeof(struct blob_field); c++){
+		for(uint32_t c = 0; c < sizeof(struct orange_blob_field); c++){
 			printf("%02x", (int)*((const char*)attr + c) & 0xff); 
 		}
-		printf(") type=%s offset=%d full padded len: %d, header+data: %d, data len: %d ]\n", names[(id < BLOB_FIELD_LAST)?id:0], (int)offset, (int)len, (int)blob_field_raw_len(attr), blob_field_data_len(attr)); 
+		printf(") type=%s offset=%d full padded len: %d, header+data: %d, data len: %d ]\n", names[(id < BLOB_FIELD_LAST)?id:0], (int)offset, (int)len, (int)orange_blob_field_raw_len(attr), orange_blob_field_data_len(attr)); 
 
 		if(id == BLOB_FIELD_ARRAY || id == BLOB_FIELD_TABLE) {
 			_blob_field_dump(attr, indent+1); 
@@ -315,7 +347,7 @@ static void __attribute__((unused)) _blob_field_dump(const struct blob_field *no
 		}
 
 		printf("\t"); 
-		for(uint32_t c = 0; c < blob_field_raw_pad_len(attr); c++){
+		for(uint32_t c = 0; c < orange_blob_field_raw_pad_len(attr); c++){
 			if(c > 0 && c % 10 == 0)
 				printf("\n\t"); 
 			printf(" %02x(%c)", data[c] & 0xff, (data[c] > 0x10 && data[c] < 128)?data[c]:'.'); 
@@ -324,17 +356,17 @@ static void __attribute__((unused)) _blob_field_dump(const struct blob_field *no
 	}
 }
 
-void blob_field_dump(const struct blob_field *self){
+void orange_blob_field_dump(const struct orange_blob_field *self){
 	_blob_field_dump(self, 0); 
 }
 
-void blob_dump(struct blob *self){
+void orange_blob_dump(struct orange_blob *self){
 	if(!self) return; 
 
 	printf("=========== blob ===========\n"); 
-	printf("size: %d, memory: %d\n", (int)blob_size(self), (int)self->memlen);
+	printf("size: %d, memory: %d\n", (int)orange_blob_size(self), (int)self->memlen);
 	for(int c = 0; c < 8; c++) printf("%02x ", ((char*)self->buf)[c] & 0xff); 
 	printf("\n"); 
-	blob_field_dump(blob_head(self)); 
+	orange_blob_field_dump(orange_blob_head(self)); 
 	printf("============================\n"); 
 }

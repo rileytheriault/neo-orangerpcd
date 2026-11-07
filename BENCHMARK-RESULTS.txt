@@ -39,3 +39,79 @@ Concurrency  | Throughput   | Mean (ms)  | p95 (ms)   | p99 (ms)   | Success %
 ======================================================================================
 
 =======================================================================================================
+
+=== Starting Benchmark against 192.168.1.1 ===
+Concurrency Levels: [1, 5, 10]
+Requests per client: 100000
+
+--- Testing Concurrency: 1 client(s) ---
+  Throughput:      220.44 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    4.53 ms
+  Median (p50):    3.44 ms
+  95th Percentile: 9.25 ms
+  99th Percentile: 35.66 ms
+
+--- Testing Concurrency: 5 client(s) ---
+  Throughput:      602.01 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    8.06 ms
+  Median (p50):    6.77 ms
+  95th Percentile: 16.93 ms
+  99th Percentile: 29.24 ms
+
+--- Testing Concurrency: 10 client(s) ---
+  Throughput:      702.99 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    13.65 ms
+  Median (p50):    11.89 ms
+  95th Percentile: 26.83 ms
+  99th Percentile: 41.76 ms
+
+======================================================================================
+Concurrency  | Throughput   | Mean (ms)  | p95 (ms)   | p99 (ms)   | Success %
+--------------------------------------------------------------------------------------
+1            | 220.44       | 4.53       | 9.25       | 35.66      | 100.0     %
+5            | 602.01       | 8.06       | 16.93      | 29.24      | 100.0     %
+10           | 702.99       | 13.65      | 26.83      | 41.76      | 100.0     %
+======================================================================================
+
+=======================================================================================================
+# UCI GET LUA CALL BENCHMARK RESULTS FOR UPDATED ORANGERPCD
+=======================================================================================================
+
+=== Starting Benchmark against 192.168.1.1 ===
+Concurrency Levels: [1, 5, 10]
+Requests per client: 1000
+
+--- Testing Concurrency: 1 client(s) ---
+  Throughput:      142.14 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    6.99 ms
+  Median (p50):    5.57 ms
+  95th Percentile: 11.11 ms
+  99th Percentile: 38.15 ms
+
+--- Testing Concurrency: 5 client(s) ---
+  Throughput:      307.52 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    15.84 ms
+  Median (p50):    14.46 ms
+  95th Percentile: 27.28 ms
+  99th Percentile: 39.10 ms
+
+--- Testing Concurrency: 10 client(s) ---
+  Throughput:      343.88 req/sec
+  Success Rate:    100.0%
+  Mean Latency:    28.06 ms
+  Median (p50):    26.79 ms
+  95th Percentile: 45.68 ms
+  99th Percentile: 59.73 ms
+
+======================================================================================
+Concurrency  | Throughput   | Mean (ms)  | p95 (ms)   | p99 (ms)   | Success %
+--------------------------------------------------------------------------------------
+1            | 142.14       | 6.99       | 11.11      | 38.15      | 100.0     %
+5            | 307.52       | 15.84      | 27.28      | 39.10      | 100.0     %
+10           | 343.88       | 28.06      | 45.68      | 59.73      | 100.0     %
+======================================================================================

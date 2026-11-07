@@ -32,7 +32,7 @@
 #include "blob_field.h"
 
 // arbitrary max size just to make sure we don't try to resize to a crazy value (should be something large yet reasonable!)
-#define BLOB_MAX_SIZE (10000000)
+#define ORANGE_BLOB_MAX_SIZE (10000000)
 
 /*
 Blob attributes can have any of the following types. 
@@ -54,46 +54,48 @@ enum {
 	BLOB_FIELD_LAST
 };
 
-struct blob {
+struct orange_blob {
 	size_t memlen; // total length of the allocated memory area 
 	void *buf; // raw buffer data
 };
 
-struct blob_policy {
+struct orange_blob_policy {
 	const char *name; 
 	int type; 
-	const struct blob_field *value; 
+	const struct orange_blob_field *value;
 }; 
 
 //! Initializes a blob structure. Optionally takes memory area to be copied into the buffer which must represent a valid blob buf. 
 //void blob_init(struct blob *buf, const char *data, size_t size);
 //! Frees the memory allocated with the buffer
-void blob_free(struct blob *buf);
+void orange_blob_free(struct orange_blob *buf);
 //! Resets header but does not deallocate any memory.  
-void blob_reset(struct blob *buf);
+void orange_blob_reset(struct orange_blob *buf);
 //! Resizes the buffer. Can only be used to increase size.  
-bool blob_resize(struct blob *buf, uint32_t newsize);
+bool orange_blob_resize(struct orange_blob *buf, uint32_t newsize);
 
 #define BLOB_BUFFER_PADDING 16
 
-int blob_init(struct blob * buf, const char * data, size_t size);
+int orange_blob_init(struct orange_blob * buf, const char * data, size_t size);
 
 //! Returns pointer to header attribute (the first element) which is also raw buffer
-static inline struct blob_field *blob_head(struct blob *self){
-	return (struct blob_field*)self->buf; 
+static struct orange_blob_field * orange_blob_head(const struct orange_blob * self) {
+	return (struct orange_blob_field *)(self->buf);
 }
 
-static inline const struct blob_field *blob_head_const(const struct blob *self){
-	return (const struct blob_field*)self->buf; 
+static const struct orange_blob_field * blob_head_const(const struct orange_blob * self) {
+	return (const struct orange_blob_field *)(self->buf);
 }
 
 //! returns size of the whole buffer (including header element and padding)
-static inline uint32_t blob_size(struct blob *self){ return blob_field_raw_pad_len(blob_head(self)); }
+static uint32_t orange_blob_size(const struct orange_blob * self) {
+	return orange_blob_field_raw_pad_len(orange_blob_head(self));
+}
 
 #ifdef __AVR
-typedef uint16_t blob_offset_t; 
+typedef uint16_t orange_blob_offset_t;
 #else
-typedef void* blob_offset_t; 
+typedef void* orange_blob_offset_t;
 #endif
 
 /********************************
@@ -101,13 +103,13 @@ typedef void* blob_offset_t;
 ********************************/
 
 //! opens an array element
-blob_offset_t 	blob_open_array(struct blob *buf);
+orange_blob_offset_t orange_blob_open_array(struct orange_blob * buf);
 //! closes an array element
-void 			blob_close_array(struct blob *buf, blob_offset_t);
+void orange_blob_close_array(const struct orange_blob * buf, orange_blob_offset_t);
 //! opens an table element
-blob_offset_t 	blob_open_table(struct blob *buf);
+orange_blob_offset_t orange_blob_open_table(struct orange_blob * buf);
 //! closes an table element
-void 			blob_close_table(struct blob *buf, blob_offset_t);
+void orange_blob_close_table(const struct orange_blob * buf, orange_blob_offset_t);
 
 /********************************
 ** WRITING FUNCTIONS
@@ -126,23 +128,27 @@ struct blob_field *blob_put_u64(struct blob *buf, uint64_t val);
 #define blob_put_i64	blob_put_u64
 */
 
-struct blob_field * blob_put_i8(struct blob * buf, int8_t val);
-struct blob_field * blob_put_u8(struct blob * buf, uint8_t val);
+struct orange_blob_field * orange_blob_put(struct orange_blob * buf, int id, const void * ptr, size_t length);
 
-struct blob_field * blob_put_i16(struct blob * buf, int16_t val);
-struct blob_field * blob_put_u16(struct blob * buf, uint16_t val);
+struct orange_blob_field * orange_blob_put_i8(struct orange_blob * buf, int8_t val);
+struct orange_blob_field * orange_blob_put_u8(struct orange_blob * buf, uint8_t val);
 
-struct blob_field * blob_put_i32(struct blob * buf, int32_t val);
-struct blob_field * blob_put_u32(struct blob * buf, uint32_t val);
+struct orange_blob_field * orange_blob_put_i16(struct orange_blob * buf, int16_t val);
+struct orange_blob_field * orange_blob_put_u16(struct orange_blob * buf, uint16_t val);
 
-struct blob_field * blob_put_i64(struct blob * buf, int64_t val);
-struct blob_field * blob_put_u64(struct blob * buf, uint64_t val);
+struct orange_blob_field * orange_blob_put_i32(struct orange_blob * buf, int32_t val);
+struct orange_blob_field * orange_blob_put_u32(struct orange_blob * buf, uint32_t val);
+
+struct orange_blob_field * orange_blob_put_i64(struct orange_blob * buf, int64_t val);
+struct orange_blob_field * orange_blob_put_u64(struct orange_blob * buf, uint64_t val);
 
 //! write a boolean into the buffer
-struct blob_field *blob_put_bool(struct blob *buf, bool val); 
+struct orange_blob_field * orange_blob_put_bool(struct orange_blob * buf, bool val);
 
 //! write a string into the buffer
-struct blob_field *blob_put_string(struct blob *buf, const char *str); 
+struct orange_blob_field * orange_blob_put_string(struct orange_blob * buf, const char * str);
+
+struct orange_blob_field * orange_blob_put_string_section(struct orange_blob * buf, const char * start, const char * end);
 
 //! write binary data into the buffer
 // NOTE: binary no longer supported because it is not representable in json and also because for binary data we actually need a whole new field type since we need to use size and our blob size is always padded. 
@@ -150,14 +156,14 @@ struct blob_field *blob_put_string(struct blob *buf, const char *str);
 //struct blob_field *blob_put_binary(struct blob *buf, const void *data, unsigned int size); 
 
 //! write a number into the buffer
-struct blob_field *blob_put_int(struct blob *buf, long long val); 
+struct orange_blob_field * orange_blob_put_int(struct orange_blob * buf, long long val);
 
 //! write a real into the buffer
-struct blob_field *blob_put_real(struct blob *buf, double value); 
+struct orange_blob_field * orange_blob_put_real(struct orange_blob * buf, double value);
 
 //! write a raw attribute into the buffer
-struct blob_field *blob_put_attr(struct blob *buf, const struct blob_field *attr); 
+struct orange_blob_field * orange_blob_put_attr(struct orange_blob * buf, const struct orange_blob_field * attr);
 
 //! print out the whole buffer 
-void blob_dump(struct blob *self); 
+void orange_blob_dump(struct orange_blob *self);
 

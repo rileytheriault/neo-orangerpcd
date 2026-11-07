@@ -28,26 +28,26 @@
 **/
 #pragma once
 
-#include "../utils/internal.h"
-
-#include "../blobpack/blobpack.h"
 #include <utype/avl.h>
+#include "../blobpack/blobpack.h"
+
+#include "../utils/hashmap.h"
+#include "../utils/internal.h"
 
 struct orange_session; 
 
 struct orange_luaobject {
-
 	struct avl_node avl; 
-	char *name; 
-	struct blob signature; 
-	lua_State *lua; 
+	char * name;
+	struct orange_blob signature; 
+	lua_State * lua;
 	pthread_mutex_t lock; 
 }; 
 
-struct orange_luaobject* orange_luaobject_new(const char *name); 
-void orange_luaobject_delete(struct orange_luaobject **self); 
-int orange_luaobject_load(struct orange_luaobject *self, const char *file); 
-int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *ses, const char *method, const struct blob_field *in, struct blob *out); 
+struct orange_luaobject* orange_luaobject_new(const char * name);
+void orange_luaobject_delete(struct orange_luaobject ** self);
+int orange_luaobject_load(struct orange_luaobject * self, const char * file,  struct orange_blob * signatures);
+int orange_luaobject_call(struct orange_luaobject * self, struct orange_session * ses, const char * method, const struct orange_blob_field * in, struct orange_blob * out);
 
 // frees the lua state but leaves signature etc. 
 void orange_luaobject_free_state(struct orange_luaobject *self); 

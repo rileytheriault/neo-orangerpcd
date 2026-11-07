@@ -62,7 +62,7 @@ static bool url_scanf(const char *url, char *proto, char *host, int *port, char 
     return false;                       
 }
 
-static int _orange_srv_ws_frame_new(const struct blob_field * message, struct orange_srv_ws_frame ** out) {
+static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, struct orange_srv_ws_frame ** out) {
 	if (message == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Message is null!\n");
 		return -1;
@@ -79,7 +79,7 @@ static int _orange_srv_ws_frame_new(const struct blob_field * message, struct or
 		return -1;
 	}
 
-	char * json = blob_field_to_json(message);
+	char * json = orange_blob_field_to_json(message);
 	if (json == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Failed to convert binary blob to JSON!\n");
 		return -1;
@@ -596,7 +596,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				return 1;
 			}
 
-			if (!blob_put_json(&incoming_message->buf, client->rx_buffer)) {
+			if (!orange_blob_put_json(&incoming_message->buf, client->rx_buffer)) {
 				LOG("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to parse JSON into binary blob!\n");
 
 				if (orange_message_delete(&incoming_message) != 0) {
@@ -907,7 +907,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 
 			struct orange_srv_ws_frame * frame = NULL;
 
-			if (_orange_srv_ws_frame_new(blob_field_first_child(blob_head(&(*msg)->buf)), &frame) != 0) {
+			if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&(*msg)->buf)), &frame) != 0) {
 				ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 				pthread_mutex_unlock(&self->qlock);
@@ -979,7 +979,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 
 		struct orange_srv_ws_frame * frame = NULL;
 
-		if (_orange_srv_ws_frame_new(blob_field_first_child(blob_head(&(*msg)->buf)), &frame) != 0) {
+		if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&(*msg)->buf)), &frame) != 0) {
 			ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 			pthread_mutex_unlock(&client->lock);

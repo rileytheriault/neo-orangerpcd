@@ -22,7 +22,7 @@
 
 //#include <json-c/json.h>
 
-typedef const char *(*blob_json_format_t)(void *priv, const struct blob_field *attr);
+typedef const char *(*blob_json_format_t)(void *priv, const struct orange_blob_field *attr);
 /*
 bool blob_put_json_object(struct blob *b, json_object *obj)
 {
@@ -114,8 +114,7 @@ struct strbuf {
 	int indent_level;
 };
 
-static bool blob_puts(struct strbuf *s, const char *c, int len)
-{
+static bool blob_puts(struct strbuf *s, const char *c, int len) {
 	if (len <= 0)
 		return true;
 
@@ -130,28 +129,24 @@ static bool blob_puts(struct strbuf *s, const char *c, int len)
 	return true;
 }
 
-static void add_separator(struct strbuf *s)
-{
+static void add_separator(struct strbuf * s) {
 	char indent_chars[17] = "\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t";
-	int indent;
-	char *start;
 
 	if (!s->indent)
 		return;
 
-	indent = s->indent_level;
+	int indent = s->indent_level;
 	if (indent > 16)
 		indent = 16;
 
-	start = &indent_chars[sizeof(indent_chars) - indent - 1];
+	char * start = &indent_chars[sizeof(indent_chars) - indent - 1];
 	*start = '\n';
 	blob_puts(s, start, indent + 1);
 	*start = '\t';
 }
 
 
-static void blob_format_string(struct strbuf *s, const char *str)
-{
+static void blob_format_string(struct strbuf *s, const char *str) {
 	const unsigned char *p, *last, *end;
 	char buf[8] = "\\u00";
 
@@ -206,10 +201,9 @@ static void blob_format_string(struct strbuf *s, const char *str)
 	blob_puts(s, "\"", 1);
 }
 
-static void blob_format_json_list(struct strbuf *s, const struct blob_field *attr, bool array);
+static void blob_format_json_list(struct strbuf *s, const struct orange_blob_field *attr, bool array);
 
-static void blob_format_element(struct strbuf *s, const struct blob_field *attr, bool array, bool head)
-{
+static void blob_format_element(struct strbuf *s, const struct orange_blob_field *attr, bool array, bool head) {
 	const char *data_str;
 	char buf[32];
 	const void *data;
@@ -217,7 +211,7 @@ static void blob_format_element(struct strbuf *s, const struct blob_field *attr,
 	//if (!blob_check_attr(attr, false))
 	//		return;
 
-	data = blob_field_data(attr);
+	data = orange_blob_field_data(attr);
 
 	if (!head && s->custom_format) {
 		data_str = s->custom_format(s->priv, attr);
@@ -228,7 +222,7 @@ static void blob_format_element(struct strbuf *s, const struct blob_field *attr,
 	data_str = buf;
 	memset(buf, 0, sizeof(buf)); 
 
-	switch(blob_field_get_type(attr)) {
+	switch(orange_blob_field_get_type(attr)) {
 	case BLOB_FIELD_INVALID:
 		sprintf(buf, "null");
 		break;
@@ -254,7 +248,7 @@ static void blob_format_element(struct strbuf *s, const struct blob_field *attr,
 		sprintf(buf, "%Le", unpack754_64(be64toh(*(const uint64_t*)data))); 
 		break; 
 	case BLOB_FIELD_STRING:
-		blob_format_string(s, blob_field_data(attr));
+		blob_format_string(s, orange_blob_field_data(attr));
 		return;
 	case BLOB_FIELD_ARRAY:
 		blob_format_json_list(s, attr, true);
@@ -268,35 +262,35 @@ out:
 	blob_puts(s, data_str, strlen(data_str));
 }
 
-static void blob_format_json_list(struct strbuf *s, const struct blob_field *attr, bool array){
-	const struct blob_field *pos;
+static void blob_format_json_list(struct strbuf *s, const struct orange_blob_field *attr, bool array){
+	const struct orange_blob_field *pos;
 	bool first = true;
 
 	// just validate first that we really have a table and if not then we just output it as an array. 
-	for(pos = blob_field_first_child(attr); pos; pos = blob_field_next_child(attr, pos)){
-		if(!array && blob_field_get_type(pos) != BLOB_FIELD_STRING){
+	for(pos = orange_blob_field_first_child(attr); pos; pos = orange_blob_field_next_child(attr, pos)){
+		if(!array && orange_blob_field_get_type(pos) != BLOB_FIELD_STRING){
 			array = true; 
 			break; 
 		}
 		// for kv we need to pop the value here as well
 		if(!array)
-			pos = blob_field_next_child(attr, pos); 
+			pos = orange_blob_field_next_child(attr, pos); 
 	}
 
 	blob_puts(s, (array ? "[" : "{" ), 1);
 	s->indent_level++;
 	add_separator(s);
 
-	for(pos = blob_field_first_child(attr); pos; pos = blob_field_next_child(attr, pos)){
+	for(pos = orange_blob_field_first_child(attr); pos; pos = orange_blob_field_next_child(attr, pos)){
 		if (!first) {
 			blob_puts(s, ",", 1);
 			add_separator(s);
 		}
 		
 		if(!array){
-			blob_format_string(s, blob_field_data(pos)); 
+			blob_format_string(s, orange_blob_field_data(pos)); 
 			blob_puts(s, ":", s->indent ? 2 : 1);
-			pos = blob_field_next_child(attr, pos); 
+			pos = orange_blob_field_next_child(attr, pos); 
 		}
 		blob_format_element(s, pos, array, false);
 		first = false;
@@ -307,12 +301,11 @@ static void blob_format_json_list(struct strbuf *s, const struct blob_field *att
 	blob_puts(s, (array ? "]" : "}"), 1);
 }
 
-static char *blob_format_json_with_cb(const struct blob_field *attr, bool list, blob_json_format_t cb, void *priv, int indent)
-{
+static char * blob_format_json_with_cb(const struct orange_blob_field * attr, bool list, blob_json_format_t cb, void * priv, int indent) {
 	struct strbuf s;
 	bool array;
 
-	s.len = blob_field_data_len(attr);
+	s.len = orange_blob_field_data_len(attr);
 	s.buf = malloc(s.len);
 	s.pos = 0;
 	s.custom_format = cb;
@@ -324,7 +317,7 @@ static char *blob_format_json_with_cb(const struct blob_field *attr, bool list, 
 		s.indent_level = indent;
 	}
 
-	array = blob_field_get_type(attr) == BLOB_FIELD_ARRAY;
+	array = orange_blob_field_get_type(attr) == BLOB_FIELD_ARRAY;
 	
 	if (list)
 		blob_format_json_list(&s, attr, array);
@@ -342,31 +335,31 @@ static char *blob_format_json_with_cb(const struct blob_field *attr, bool list, 
 	return s.buf;
 }
 
-char *blob_field_to_json(const struct blob_field *attr){
+char * orange_blob_field_to_json(const struct orange_blob_field * attr) {
 	return blob_format_json_with_cb(attr, false, NULL, NULL, -1);
 }
 
-static char *blob_field_to_json_pretty(const struct blob_field *attr){
+static char * orange_blob_field_to_json_pretty(const struct orange_blob_field * attr) {
 	return blob_format_json_with_cb(attr, false, NULL, NULL, 1);
 }
 
-static void _blob_field_dump_json(const struct blob_field *self, int indent){
+static void _blob_field_dump_json(const struct orange_blob_field * self, int indent) {
 	assert(self); 
 	char *json = NULL; 
 	if(indent == 0)
-		json = blob_field_to_json(self); 
+		json = orange_blob_field_to_json(self); 
 	else 
-		json = blob_field_to_json_pretty(self); 
+		json = orange_blob_field_to_json_pretty(self);
 	printf("%s\n", json); 
 	free(json); 
 }
 
-void blob_field_dump_json(const struct blob_field *self){
+void orange_blob_field_dump_json(const struct orange_blob_field * self){
 	if(!self) return; 
 	_blob_field_dump_json(self, 0); 
 }
 
-void blob_field_dump_json_pretty(const struct blob_field *self){
+void orange_blob_field_dump_json_pretty(const struct orange_blob_field * self){
 	if(!self) return; 
 	_blob_field_dump_json(self, 1); 
 }

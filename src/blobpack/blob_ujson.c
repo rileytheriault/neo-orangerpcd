@@ -39,102 +39,96 @@ http://www.opensource.apple.com/source/tcl/tcl-14/tcl/license.terms
 */
 
 #include "blobpack.h"
-#include <stdlib.h>
-#include <string.h>
-//#include <unistd.h>
-//#include <fcntl.h>
-//#include <sys/stat.h>
 #include "ujson.h"
 
-#define DEBUG(...) {}
+#include <stdlib.h>
+#include <string.h>
 
-static void Object_objectAddKey(void *prv, JSOBJ obj, JSOBJ name, JSOBJ value){
-	DEBUG("new key %p %p %p\n", obj, name, value); 
+#include "../utils/internal.h"
+
+#define JSON_TRACE(...) do { } while (false)
+
+static void Object_objectAddKey(void *prv, JSOBJ obj, JSOBJ name, JSOBJ value) {
+	JSON_TRACE("new key %p %p %p\n", obj, name, value); 
 	//blob_put_string(prv, name); 
 }
 
-static void Object_arrayAddItem(void *prv, JSOBJ obj, JSOBJ value){
-	DEBUG("new array item \n"); 
+static void Object_arrayAddItem(void *prv, JSOBJ obj, JSOBJ value) {
+	JSON_TRACE("new array item \n"); 
 }
 
-static JSOBJ Object_newString(void *prv, char *start, char *end){
-	size_t len = end - start + 1; 
-	char *str = malloc(len); 
-	memset(str, 0, len); 
-	strncpy(str, start, end - start); 
-	DEBUG("new string %s\n", str); 
-	void* ret = blob_put_string(prv, str);  
-	free(str); 
-	return ret; 
+static JSOBJ Object_newString(void * prv, char * start, char * end) {
+	JSON_TRACE("new string %s\n", start);
+	return (JSOBJ)(orange_blob_put_string_section(prv, start, end));
 }
 
-static JSOBJ Object_newTrue(void *prv){
-	DEBUG("new true\n"); 
-	return blob_put_int(prv, 1); 
+static JSOBJ Object_newTrue(void * prv) {
+	JSON_TRACE("new true\n"); 
+	return (JSOBJ)(orange_blob_put_bool(prv, true));
 }
 
-static JSOBJ Object_newFalse(void *prv){
-	DEBUG("new false\n"); 
-	return blob_put_int(prv, 0); 
+static JSOBJ Object_newFalse(void * prv) {
+	JSON_TRACE("new false\n"); 
+	return (JSOBJ)(orange_blob_put_bool(prv, false));
 }
 
-static JSOBJ Object_newNull(void *prv){
-	DEBUG("new null\n"); 
-	return blob_put_int(prv, 0); 
+static JSOBJ Object_newNull(void * prv) {
+	JSON_TRACE("new null\n"); 
+	return (JSOBJ)(orange_blob_put_int(prv, 0));
 }
 
-static JSOBJ Object_newObject(void *prv){	
-	DEBUG("new object\n"); 
-	return (JSOBJ)blob_open_table(prv);
+static JSOBJ Object_newObject(void * prv) {
+	JSON_TRACE("new object\n"); 
+	return (JSOBJ)(orange_blob_open_table(prv));
 }
 
-static JSOBJ Object_newArray(void *prv){
-	DEBUG("new array\n"); 
-	return (JSOBJ)blob_open_array(prv); 
+static JSOBJ Object_newArray(void * prv) {
+	JSON_TRACE("new array\n"); 
+	return (JSOBJ)(orange_blob_open_array(prv));
 }
 
-static JSOBJ Object_newInteger(void *prv, JSINT32 value){
-	DEBUG("new int\n"); 
-	return blob_put_int(prv, value); 
+static JSOBJ Object_newInteger(void * prv, const JSINT32 value) {
+	JSON_TRACE("new int\n"); 
+	return orange_blob_put_i32(prv, value);
 }
 
-static JSOBJ Object_newLong(void *prv, JSINT64 value){
-	DEBUG("new long\n"); 
-	return blob_put_int(prv, value); 
+static JSOBJ Object_newLong(void * prv, const JSINT64 value) {
+	JSON_TRACE("new long\n");
+	return orange_blob_put_i64(prv, value);
 }
 
-static JSOBJ Object_newUnsignedLong(void *prv, JSUINT64 value){
-	DEBUG("new ulong\n"); 
-	return blob_put_int(prv, value); 
+static JSOBJ Object_newUnsignedLong(void * prv, const JSUINT64 value) {
+	JSON_TRACE("new ulong\n"); 
+	return orange_blob_put_u64(prv, value);
 }
 
-static JSOBJ Object_newDouble(void *prv, double value){
-	DEBUG("new double\n"); 
-	return blob_put_real(prv, value); 
+static JSOBJ Object_newDouble(void * prv, double value) {
+	JSON_TRACE("new double\n"); 
+	return orange_blob_put_real(prv, value);
 }
 
-static void Object_releaseObject(void *prv, JSOBJ obj){
-	DEBUG("close array\n"); 
+static void Object_releaseObject(void * prv, JSOBJ obj) {
+	JSON_TRACE("close array\n"); 
 	// with blobs close_table and close_array is the same function
-	blob_close_table(prv, (blob_offset_t)obj); 
+	orange_blob_close_table(prv, (orange_blob_offset_t)(obj));
 }
 
-static void *Object_Malloc(size_t size){
-	DEBUG("alloc %lu bytes\n", size); 
+static void * Object_Malloc(const size_t size) {
+	JSON_TRACE("alloc %lu bytes\n", size); 
 	return malloc(size); 
 }
 
-static void Object_Free(void *ptr){
-	DEBUG("free object\n"); 
+static void Object_Free(void * ptr) {
+	JSON_TRACE("free object\n"); 
 	free(ptr); 
 }
 
-static void *Object_Realloc(void *ptr, size_t size){
-	DEBUG("Object realloc\n"); 
+static void * Object_Realloc(void * ptr, const size_t size) {
+	JSON_TRACE("Object realloc\n"); 
 	return realloc(ptr, size); 
 }
 
-bool blob_put_json(struct blob *self, const char *json){
+bool orange_blob_put_json(struct orange_blob * self, const char * json) {
 	JSONObjectDecoder decoder = {
 		.newString = Object_newString,
 		.objectAddKey = Object_objectAddKey,
@@ -160,35 +154,35 @@ bool blob_put_json(struct blob *self, const char *json){
 
 	JSON_DecodeObject(&decoder, json, strlen(json));
 
-	if (decoder.errorStr){
-		DEBUG("json parsing failed: %s", decoder.errorStr);
+	if (decoder.errorStr) {
+		ERROR("orange_blob_put_json: Json parsing failed: %s\n", decoder.errorStr);
 		return false;
 	}
 
 	return true;
 }
 
-bool blob_init_from_json(struct blob *self, const char *json){
-	struct blob b; 
-	blob_init(&b, 0, 0); 
-	bool r = blob_put_json(&b, json); 
+bool orange_blob_init_from_json(struct orange_blob * self, const char * json) {
+	struct orange_blob b;
+	orange_blob_init(&b, 0, 0);
+	bool r = orange_blob_put_json(&b, json);
 	if(!r) {
-		blob_free(&b); 
+		orange_blob_free(&b);
 		return false; 
 	}
-	blob_init(self, 0, 0); 
-	const struct blob_field *child; 
-	blob_field_for_each_child(blob_field_first_child(blob_head(&b)), child){
-		blob_put_attr(self, child); 
+	orange_blob_init(self, 0, 0);
+	const struct orange_blob_field *child;
+	orange_blob_field_for_each_child(orange_blob_field_first_child(orange_blob_head(&b)), child){
+		orange_blob_put_attr(self, child);
 	}
-	blob_free(&b); 
+	orange_blob_free(&b);
 	return true; 
 }
 
 #ifdef HAVE_UNISTD_H
 #include <unistd.h>
 #include <fcntl.h>
-bool blob_put_json_from_file(struct blob *self, const char *file){
+bool blob_put_json_from_file(struct orange_blob *self, const char *file){
 	// this is a rather simplistic approach where we just load the whole file into memory and then parse the buffer. 
 	// there can probably be better ways where we parse data in place.. 
 	// TODO: solve if this becomes a problem later
@@ -206,7 +200,7 @@ bool blob_put_json_from_file(struct blob *self, const char *file){
 		return false; 
 	}
 	close(fd); 
-	ret = blob_put_json(self, buffer); 
+	ret = orange_blob_put_json(self, buffer);
 	free(buffer); 
 	return ret; 
 }

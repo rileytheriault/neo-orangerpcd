@@ -75,7 +75,7 @@ static void * _orange_lua_worker_thread(void * _self) {
             TRACE("_orange_lua_worker_thread: Processing task for %s method from %s object. Pending tasks: %zu\n",
                   task->method_name, task->object_name, self->pending_tasks);
 
-
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
             struct orange_string object_name = { .ptr = task->object_name, .len = strlen(task->object_name) };
 
             size_t out_idx = 0;
@@ -88,6 +88,29 @@ static void * _orange_lua_worker_thread(void * _self) {
             } else {
                 orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
             }
+#else
+            char plugin_path[PATH_MAX];
+            const int snprintf_ret = snprintf(plugin_path, sizeof(plugin_path), "%s/%s.lua", self->plugin_path, task->object_name);
+
+            if (snprintf_ret < 0 || snprintf_ret >= sizeof(plugin_path)) {
+                ERROR("_orange_lua_worker_thread: Plugin path too long!\n");
+                orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
+            } else {
+                struct orange_luaobject * plugin = orange_luaobject_new(task->object_name);
+
+                if (plugin != NULL) {
+                    if (orange_luaobject_load(plugin, plugin_path, NULL) == 0) {
+                        orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &task->jsonrpc_response->message->buf);
+                    } else {
+                        orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
+                    }
+
+                    orange_luaobject_delete(&plugin);
+                } else {
+                    orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
+                }
+            }
+#endif
 
             if (orange_jsonrpc_response_complete(task->jsonrpc_response) != 0) {
                 ERROR("_orange_lua_worker_thread: Failed to complete new JSON-RPC response!\n");
@@ -104,8 +127,8 @@ static void * _orange_lua_worker_thread(void * _self) {
             }
 
             if (orange_debug_level >= JUCI_DBG_TRACE) {
-                DEBUG("sending back: ");
-                blob_field_dump_json(blob_field_first_child(blob_head(&task->jsonrpc_response->message->buf)));
+                TRACE("_orange_lua_worker_thread: Sending back: ");
+                orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&task->jsonrpc_response->message->buf)));
             }
 
             orange_server_send(self->websocket_server, &task->jsonrpc_response->message);
@@ -141,6 +164,14 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
         ERROR("_orange_load_plugins: Could not open directory %s\n", path);
         return -ENOENT;
     }
+
+    if (orange_blob_init(&self->plugin_signatures, NULL, 0) != 0) {
+        ERROR("_orange_load_plugins: Failed to create blob for plugin signatures!\n");
+        return -1;
+    }
+
+    const orange_blob_offset_t signature_table = orange_blob_open_table(&self->plugin_signatures);
+
     struct dirent * ent = 0;
     char fname[PATH_MAX];
     while ((ent = readdir(dir))) {
@@ -151,7 +182,6 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
         if (ent->d_type == DT_DIR) {
             rv |= _orange_load_plugins(self, fname, base_path);
         } else  if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
-            // TODO: is there a better way to get filename without extension?
             char * ext = strrchr(fname, '.');
             if (!ext) continue;
 
@@ -172,13 +202,14 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
 
             struct orange_luaobject * obj = orange_luaobject_new(object_name->ptr);
 
-            if (orange_luaobject_load(obj, fname) != 0) {
+            if (orange_luaobject_load(obj, fname, &self->plugin_signatures) != 0) {
                 ERROR("_orange_load_plugins: Could not load plugin %s\n", fname);
                 orange_luaobject_delete(&obj);
                 orange_string_delete(&object_name);
                 continue;
             }
 
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
             size_t plugin_idx = 0;
             if (orange_hashmap_emplace(self->plugins, object_name, (void *)(obj), &plugin_idx) != 0) {
                 ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
@@ -190,10 +221,20 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
             if (orange_string_free_wrapper(&object_name) != 0) {
                 ERROR("_orange_load_plugins: Failed to free temporary object name string wrapper!\n");
             }
+#else
+            orange_luaobject_delete(&obj);
+
+            if (orange_string_delete(&object_name) != 0) {
+                ERROR("_orange_load_plugins: Failed to delete object name string!\n");
+            }
+#endif
 
             INFO("_orange_load_plugins: Successfully loaded plugin %s of %s at base %s\n", objname, fname, base_path);
         }
     }
+
+    orange_blob_close_table(&self->plugin_signatures, signature_table);
+
     closedir(dir);
     return rv;
 }
@@ -210,14 +251,13 @@ static uint64_t _orange_hash_plugin_name(const void * key) {
     return noncryptographic_hash(key_str->ptr, key_str->len);
 }
 
-int orange_lua_worker_init(struct orange_lua_worker **out, const orange_server_t websocket_server,
-                           const char *plugin_path) {
+int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_t websocket_server, const char * plugin_path) {
     if (out == NULL) {
         ERROR("orange_lua_worker_init: Param is null!\n");
         return -1;
     }
 
-    struct orange_lua_worker *worker = calloc(1, sizeof(struct orange_lua_worker));
+    struct orange_lua_worker * worker = calloc(1, sizeof(struct orange_lua_worker));
     if (worker == NULL) {
         ERROR("orange_lua_worker_init: Failed to allocate lua worker!\n");
         return -1;
@@ -243,6 +283,7 @@ int orange_lua_worker_init(struct orange_lua_worker **out, const orange_server_t
         return -1;
     }
 
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
     if (orange_hashmap_new(&worker->plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
                            _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
         ERROR("orange_lua_worker_init: Failed to create new hashmap for plugins!\n");
@@ -257,6 +298,7 @@ int orange_lua_worker_init(struct orange_lua_worker **out, const orange_server_t
 
         return -1;
     }
+#endif
 
     _orange_load_plugins(worker, worker->plugin_path, NULL);
 
@@ -285,6 +327,7 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
 
     pthread_mutex_destroy(&worker->queue_lock);
 
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
     ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(worker->plugins) {
         struct orange_string * key = ORANGE_HASHMAP_GET_INDEX_KEY(worker->plugins, i, struct orange_string);
         struct orange_luaobject * value = ORANGE_HASHMAP_GET_INDEX_VALUE(worker->plugins, i, struct orange_luaobject);
@@ -301,6 +344,7 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
         ERROR("orange_lua_worker_delete: Failed to delete plugin hashmap!\n");
         return -1;
     }
+#endif
 
     list_del_init(&worker->pending_task_queue);
 
@@ -314,7 +358,7 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
 }
 
 int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,
-    struct orange_message * call_message, const struct blob_field * args, struct orange_jsonrpc_response * response) {
+    struct orange_message * call_message, const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
 
     if (self == NULL || object_name == NULL || session == NULL || method_name == NULL || args == NULL) {
         ERROR("orange_lua_worker_create_task: Param is null!\n");

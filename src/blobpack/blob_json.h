@@ -31,16 +31,16 @@ char *blob_format_json(struct blob_field *attr, bool list);
 char *blob_format_json_indent(struct blob_field *attr, bool list, int indent); 
 */
 
-void blob_field_dump_json(const struct blob_field *self); 
-void blob_field_dump_json_pretty(const struct blob_field *self); 
+void orange_blob_field_dump_json(const struct orange_blob_field *self);
+void orange_blob_field_dump_json_pretty(const struct orange_blob_field *self);
 
-static inline void blob_dump_json(const struct blob *self){ blob_field_dump_json(blob_head_const(self)); }
+static inline void orange_blob_dump_json(const struct orange_blob *self){ orange_blob_field_dump_json(blob_head_const(self)); }
 
-char *blob_field_to_json(const struct blob_field *self); 
-static inline char *blob_to_json(const struct blob *self){ return blob_field_to_json(blob_head_const(self)); }
+char *orange_blob_field_to_json(const struct orange_blob_field *self);
+static inline char *orange_blob_to_json(const struct orange_blob *self){ return orange_blob_field_to_json(blob_head_const(self)); }
 
-bool blob_init_from_json(struct blob *self, const char *json); 
+bool orange_blob_init_from_json(struct orange_blob *self, const char *json);
 
-bool blob_put_json(struct blob *self, const char *json); 
-bool blob_put_json_from_file(struct blob *self, const char *file); 
+bool orange_blob_put_json(struct orange_blob *self, const char *json);
+bool orange_blob_put_json_from_file(struct orange_blob *self, const char *file);
 

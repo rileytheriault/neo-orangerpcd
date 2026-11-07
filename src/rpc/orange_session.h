@@ -1,5 +1,8 @@
 /** :ms-top-comment
-
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 * FILE ............... src/orange_session.h
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -26,21 +29,15 @@
 * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*
-* REWRITTEN BY: Riley J. Theriault (she/her)
-* EMAIL: rileyjtheriault@gmail.com
-*
 **/
 #pragma once
 
 #include <utype/avl.h>
+
 #include "orange_user.h"
 
-#include <time.h>
-
-#include "../blobpack/blob.h"
-
 #include "../utils/string.h"
+#include "../blobpack/blob.h"
 
 struct orange_session {
 	struct orange_string sid;
@@ -57,8 +54,6 @@ int orange_session_generate_sid(const struct orange_string * sid);
 
 int orange_session_new(struct orange_user * user, uint64_t timeout_s, struct orange_session * out, const struct orange_string * sid);
 int orange_session_delete(struct orange_session * self);
-int orange_session_grant(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions);
-int orange_session_revoke(struct orange_session * self, const char * scope, const char * object_name, const char * method, const char * permissions);
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result);
 int orange_session_expired(struct orange_session * self, bool * result);
-int orange_session_to_blob(struct orange_session * self, struct blob * buf);
+int orange_session_to_blob(struct orange_session * self, struct orange_blob * buf);
