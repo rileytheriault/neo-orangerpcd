@@ -6,6 +6,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 option(BUILD_MIPS "Build for MIPS:BE:32" ON)
 option(BUILD_ARM "Build for ARM:LE:32" OFF)
+option(BUILD_X86_64 "Build for x86_64" OFF)
 
 if (BUILD_MIPS)
     set(SDK_BASE "/home/riley/toolchains/mips-15.05/staging_dir")
@@ -17,6 +18,12 @@ if (BUILD_ARM)
     set(SDK_BASE "/home/riley/toolchains/arm-15.05/staging_dir")
     set(TARGET_DIR "${SDK_BASE}/target-arm_cortex-a9_uClibc-0.9.33.2_eabi")
     set(TOOLCHAIN_DIR "${SDK_BASE}/toolchain-arm_cortex-a9_gcc-4.8-linaro_uClibc-0.9.33.2_eabi")
+endif()
+
+if (BUILD_X86_64)
+    set(SDK_BASE "/home/riley/openwrt/staging_dir")
+    set(TARGET_DIR "${SDK_BASE}/target-x86_64_musl")
+    set(TOOLCHAIN_DIR "${SDK_BASE}/toolchain-x86_64_gcc-14.3.0_musl")
 endif()
 
 include_directories(

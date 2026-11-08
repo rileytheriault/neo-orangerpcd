@@ -31,13 +31,11 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#include <stdio.h>
-#include <unistd.h>
-#include <dirent.h>
 #include <glob.h>
 #include <math.h>
-#include <fcntl.h>
+#include <stdio.h>
 #include <shadow.h>
+#include <unistd.h>
 #include <pthread.h>
 
 #include <uci.h>
@@ -46,8 +44,11 @@
 #include "orange.h"
 #include "json_rpc.h"
 #include "orange_user.h"
+
 #include "../utils/md5.h"
 #include "../utils/string.h"
+#include "../utils/hmac_sha256.h"
+
 #include "../lua/orange_lua.h"
 #include "../lua/orange_luaobject.h"
 #include "../lua/orange_lua_worker.h"
@@ -373,11 +374,9 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 				hash = strdup(hash_token);
 			}
 
-			if (line_copy != NULL) {
-				md5_explicit_bzero(line_copy, strlen(line_copy));
-				free(line_copy);
-				line_copy = NULL;
-			}
+			md5_explicit_bzero(line_copy, strlen(line_copy));
+			free(line_copy);
+			line_copy = NULL;
 
 			break;
 		}
@@ -403,11 +402,8 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 	if (hash_length < UNIX_MD5CRYPT_MINIMUM_HASH_LENGTH || hash_length > UNIX_MD5CRYPT_MAXIMUM_HASH_LENGTH) {
 		ERROR("_get_password_hash: md5crypt hash length is invalid!\n");
 
-		if (hash != NULL) {
-			md5_explicit_bzero(hash, hash_length);
-			free(hash);
-			hash = NULL;
-		}
+		md5_explicit_bzero(hash, hash_length);
+		free(hash);
 
 		fclose(shadow_file);
 		md5_explicit_bzero(line, sizeof(line));
@@ -418,11 +414,8 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 	if (strncmp(hash, "$1$", 3) != 0) {
 		ERROR("_get_password_hash: Password hash for user %s from %s is not in Unix md5crypt format (missing $1$)!\n", username, shadow_file_path);
 
-		if (hash != NULL) {
-			md5_explicit_bzero(hash, hash_length);
-			free(hash);
-			hash = NULL;
-		}
+		md5_explicit_bzero(hash, hash_length);
+		free(hash);
 
 		fclose(shadow_file);
 		md5_explicit_bzero(line, sizeof(line));
@@ -484,64 +477,119 @@ static int _get_md5crypt_salt(const char * hash, char * salt_buffer, const size_
 	return 0;
 }
 
-static int _try_auth(const char * username, const char * client_response, const char * client_challenge, const char * server_challenge, bool * auth_success) {
-	if (username == NULL || client_response == NULL || client_challenge == NULL || server_challenge == NULL || auth_success == NULL) {
-		ERROR("_try_auth: Param is null!\n");
+static int _try_auth_hmac_sha256(const char * username, const char * client_response, const char * client_challenge,
+	const char * server_challenge, bool * auth_success, char * server_response, const size_t server_response_buf_size) {
+
+	if (username == NULL || client_response == NULL || client_challenge == NULL || server_challenge == NULL
+		|| auth_success == NULL || server_response == NULL) {
+
+		ERROR("_try_auth_hmac_sha256: Param is null!\n");
+		return -1;
+	}
+
+	if (server_response_buf_size < SHA256_HASH_SIZE * 2 + 1) {
+		ERROR("_try_auth_hmac_sha256: Server response buffer too small!\n");
 		return -1;
 	}
 
 	char * hash = NULL;
-	if (_get_password_hash(username, SHADOW_FILE, &hash) != 0) {
-		ERROR("_try_auth: Failed to fetch password hash for user %s from %s!\n");
+	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash) != 0) {
+		ERROR("_try_auth_hmac_sha256: Failed to fetch password hash for user %s from %s!\n");
 		return -1;
 	}
 
-	struct md5_context * context = calloc(1, sizeof(struct md5_context));
+	const size_t hash_length = strlen(hash);
 
-	if (context == NULL) {
-		ERROR("_try_auth: Failed to allocate MD5 context.\n");
+	struct hmac_sha256_context context;
 
-		if (hash != NULL) {
-			md5_explicit_bzero(hash, strlen(hash));
-			free(hash);
-			hash = NULL;
-		}
+	hmac_sha256_init(&context, hash, hash_length);
+	hmac_sha256_update(&context, server_challenge, strlen(server_challenge));
 
-		return false;
-	}
-
-	md5_init(context);
-
-	md5_update(context, (uint8_t *)(client_challenge), strlen(client_challenge));
-	md5_update(context, (uint8_t *)(server_challenge), strlen(server_challenge));
-	md5_update(context, (uint8_t *)(hash), strlen(hash));
-
-	if (hash != NULL) {
-		md5_explicit_bzero(hash, strlen(hash));
-		free(hash);
-		hash = NULL;
-	}
-
-	uint8_t digest[16] = { 0 };
-	md5_digest(digest, context);
+	uint8_t digest[SHA256_HASH_SIZE];
+	hmac_sha256_digest(&context, digest);
 
 	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
 	for (uint32_t i = 0; i < sizeof(digest); ++i) {
 		snprintf(&expected_response[i * 2], 3, "%02x", digest[i]);
 	}
 
-	if (context != NULL) {
-		free(context);
-		context = NULL;
+	sha256_explicit_bzero(digest, sizeof(digest));
+
+	if (strncmp(expected_response, client_response, SHA256_HASH_SIZE * 2) != 0) {
+		sha256_explicit_bzero(hash, hash_length);
+		free(hash);
+
+		sha256_explicit_bzero(expected_response, sizeof(expected_response));
+
+		*auth_success = false;
+
+		return 0;
 	}
 
-	*auth_success = strncmp(expected_response, client_response, 32) == 0;
+	sha256_explicit_bzero(expected_response, sizeof(expected_response));
+
+	hmac_sha256_init(&context, hash, hash_length);
+
+	sha256_explicit_bzero(hash, hash_length);
+	free(hash);
+
+	hmac_sha256_update(&context, client_challenge, strlen(client_challenge));
+	hmac_sha256_digest(&context, digest);
+
+	for (uint32_t i = 0; i < sizeof(digest); ++i) {
+		snprintf(&server_response[i * 2], 3, "%02x", digest[i]);
+	}
+
+	*auth_success = true;
 
 	return 0;
 }
 
+#if ORANGE_ALLOW_MD5_AUTHENTICATION
+static int _try_auth_md5(const char * username, const char * client_response, const char * client_challenge,
+	const char * server_challenge, bool * auth_success) {
+	if (username == NULL || client_response == NULL || client_challenge == NULL || server_challenge == NULL || auth_success == NULL) {
+		ERROR("_try_auth_md5: Param is null!\n");
+		return -1;
+	}
+
+	char * hash = NULL;
+	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash) != 0) {
+		ERROR("_try_auth_md5: Failed to fetch password hash for user %s from %s!\n");
+		return -1;
+	}
+
+	const size_t hash_length = strlen(hash);
+
+	struct md5_context context;
+	md5_init(&context);
+
+	md5_update(&context, client_challenge, strlen(client_challenge));
+	md5_update(&context, server_challenge, strlen(server_challenge));
+	md5_update(&context, hash, hash_length);
+
+	md5_explicit_bzero(hash, hash_length);
+	free(hash);
+
+	uint8_t digest[MD5_HASH_SIZE];
+	md5_digest(&context, digest);
+
+	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
+	for (uint32_t i = 0; i < sizeof(digest); ++i) {
+		snprintf(&expected_response[i * 2], 3, "%02x", digest[i]);
+	}
+
+	md5_explicit_bzero(digest, sizeof(digest));
+
+	*auth_success = strncmp(expected_response, client_response, MD5_HASH_SIZE * 2) == 0;
+	md5_explicit_bzero(expected_response, sizeof(expected_response));
+
+	return 0;
+}
+#endif
+
 static int _generate_server_challenge(char * server_challenge, const uint32_t challenge_buf_size) {
-	uint8_t buffer[16] = { 0 };
+	uint8_t buffer[32] = { 0 };
 
 	if (server_challenge == NULL) {
 		ERROR("_generate_server_challenge: Server challenge buffer is null!\n");
@@ -859,7 +907,7 @@ int orange_get_salt(struct orange * self, const char * username, char * salt, co
 
 	char * hash = NULL;
 
-	if (_get_password_hash(username, SHADOW_FILE, &hash) != 0) {
+	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash) != 0) {
 		ERROR("orange_get_salt: Failed to get password hash for user: %s\n", username);
 
 		pthread_mutex_unlock(&self->lock);
@@ -1123,16 +1171,38 @@ int orange_login(struct orange * self, const char * username, const char * clien
 	TRACE("orange_login: Found challenge for user %s: %s\n", username, challenge->server_challenge);
 
 	bool auth_success = false;
+	char server_response[SHA256_HASH_SIZE * 2 + 1] = { 0 };
 
-	if (_try_auth(username, client_response, client_challenge, challenge->server_challenge, &auth_success) != 0) {
-		ERROR("orange_login: Failed to try authentication for user %s!\n", username);
+#if ORANGE_ALLOW_MD5_AUTHENTICATION
+	const size_t response_length = strlen(client_response);
+	const bool is_md5 = response_length == MD5_HASH_SIZE * 2;
 
-		pthread_mutex_unlock(&self->lock);
+	if (is_md5) {
+		DEBUG("orange_login: is md5\n");
+		if (_try_auth_md5(username, client_response, client_challenge, challenge->server_challenge, &auth_success) != 0) {
+			ERROR("orange_login: Failed to try MD5 authentication for user %s!\n", username);
 
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+			pthread_mutex_unlock(&self->lock);
 
-		return -1;
+			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+			return -1;
+		}
+	} else {
+#endif
+		if (_try_auth_hmac_sha256(username, client_response, client_challenge, challenge->server_challenge, &auth_success,
+			server_response, sizeof(server_response)) != 0) {
+			ERROR("orange_login: Failed to try HMAC-SHA-256 authentication for user %s!\n", username);
+
+			pthread_mutex_unlock(&self->lock);
+
+			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+			return -1;
+		}
+#if ORANGE_ALLOW_MD5_AUTHENTICATION
 	}
+#endif
 
 	if (auth_success) {
 		LOG("orange_login: Login success for user %s\n", username);
@@ -1189,6 +1259,15 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 		orange_blob_put_string(response_buffer, "success");
 		orange_blob_put_string(response_buffer, session->sid.ptr);
+
+#if ORANGE_ALLOW_MD5_AUTHENTICATION
+		if (!is_md5) {
+#endif
+			orange_blob_put_string(response_buffer, "server_response");
+			orange_blob_put_string(response_buffer, server_response);
+#if ORANGE_ALLOW_MD5_AUTHENTICATION
+		}
+#endif
 
 		orange_blob_close_table(response_buffer, result_table);
 

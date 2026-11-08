@@ -30,17 +30,18 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#include <pthread.h>
+
+#include "orange_rpc.h"
+
 #include <unistd.h>
-#include <syslog.h>
-#include <sys/prctl.h>
+#include <pthread.h>
 
 #include "orange.h"
-#include "orange_rpc.h"
-#include "../utils/internal.h"
-#include "../websocket/orange_ws_server.h"
-
 #include "json_rpc.h"
+#include "../utils/internal.h"
+#include "../utils/md5.h"
+#include "../utils/sha256.h"
+#include "../websocket/orange_ws_server.h"
 
 #define WORKER_TIMEOUT_US 10000000UL
 
@@ -358,6 +359,30 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 		return -1;
 	}
 
+	const size_t response_length = strlen(*client_response);
+	const size_t challenge_length = strlen(*client_challenge);
+
+#if ORANGE_ALLOW_MD5_AUTHENTICATION
+	if (response_length != MD5_HASH_SIZE * 2 && response_length != SHA256_HASH_SIZE * 2) {
+#else
+	if (response_length != SHA256_HASH_SIZE * 2) {
+#endif
+
+		ERROR("_rpcmsg_parse_login: Invalid login challenge response length!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
+
+		return -1;
+	}
+
+	if (challenge_length > ORANGE_MAX_CLIENT_CHALLENGE_LENGTH) {
+		ERROR("_rpcmsg_parse_login: Client challenge too long!\n");
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
+
+		return -1;
+	}
+
 	return 0;
 }
 
@@ -410,7 +435,7 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 
 #define DEFERRED_STATUS -2000
 
-static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_message * incoming_message, struct orange_jsonrpc_response ** outgoing_response) {
+static int _orange_rpc_process_request(const struct orange_rpc * self, struct orange_message * incoming_message, struct orange_jsonrpc_response ** outgoing_response) {
 	struct timespec tss, tse;
 
 	if (self == NULL) {
@@ -455,7 +480,7 @@ static int _orange_rpc_process_request(struct orange_rpc * self, struct orange_m
 
 	uint32_t request_id = 0;
 	const char * rpc_method = NULL;
-	struct orange_blob_field * params = NULL;
+	const struct orange_blob_field * params = NULL;
 
 	if (_rpcmsg_parse_message(&incoming_message->buf, &request_id, &rpc_method, (const struct orange_blob_field **)(&params), &result->buf) != 0) {
 		jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;

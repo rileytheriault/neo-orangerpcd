@@ -98,3 +98,5 @@
     * Renamed blobpack structs and functions to avoid naming conflicts with libubox blob structs and functions.
     * Removed unnecessary memory allocation for every parsed JSON string when converting to blob.
     * See lua/DOCS.txt for more details about the new lua interface functionality.
+
+28. Updated login challenge-response to support HMAC-SHA-256 mutual authentication

@@ -1,6 +1,7 @@
 //
 // Created by Riley J. Theriault (she/her) on 10/17/26.
 // Email: rileyjtheriault@gmail.com
+// Code based off the RFC 1321 specification
 //
 
 #include "md5.h"
@@ -53,7 +54,7 @@ static const uint8_t k_md5_padding[] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-void md5_explicit_bzero(void * s, uint32_t n) {
+void md5_explicit_bzero(void * s, const size_t n) {
     memset(s, 0, n);
     __asm__ __volatile__ ("" : : "r"(s) : "memory");
 }
@@ -61,10 +62,10 @@ void md5_explicit_bzero(void * s, uint32_t n) {
 void md5_init(struct md5_context * context) {
     md5_explicit_bzero(context, sizeof(struct md5_context));
 
-    context->state[0] = 0x67452301;
-    context->state[1] = 0xefcdab89;
-    context->state[2] = 0x98badcfe;
-    context->state[3] = 0x10325476;
+    context->state[0] = 0x67452301ul;
+    context->state[1] = 0xefcdab89ul;
+    context->state[2] = 0x98badcfeul;
+    context->state[3] = 0x10325476ul;
 }
 
 static void md5_encode(uint8_t * output, const uint32_t * input, const uint32_t length) {
@@ -83,13 +84,15 @@ static void md5_decode(uint32_t * output, const uint8_t * input, const uint32_t 
     }
 }
 
-static void md5_transform(uint32_t state[4], const uint8_t block[64]) {
+static void md5_transform(uint32_t state[4], const uint8_t * block) {
     uint32_t a = state[0], b = state[1], c = state[2], d = state[3], x[16];
 
     uint8_t aligned_block[64];
     memcpy(aligned_block, block, 64);
 
     md5_decode(x, aligned_block, 64);
+
+    md5_explicit_bzero(aligned_block, sizeof(aligned_block));
 
     // Round 1
     STEP_F(a, b, c, d, x[ 0], S11, 0xd76aa478); /* 1 */
@@ -171,7 +174,8 @@ static void md5_transform(uint32_t state[4], const uint8_t block[64]) {
     md5_explicit_bzero(x, sizeof(x));
 }
 
-void md5_update(struct md5_context * context, const uint8_t * input, const uint32_t length) {
+void md5_update(struct md5_context * context, const void * input, const uint32_t length) {
+    const uint8_t * input_bytes = (const uint8_t *)(input);
     uint32_t index = (context->count[0] >> 3) & 0x3f;
 
     if ((context->count[0] += (length << 3)) < (length << 3)) {
@@ -186,7 +190,7 @@ void md5_update(struct md5_context * context, const uint8_t * input, const uint3
         md5_transform(context->state, context->buffer);
 
         for (i = part_length; i + 63 < length; i += 64) {
-            md5_transform(context->state, &input[i]);
+            md5_transform(context->state, &input_bytes[i]);
         }
 
         index = 0;
@@ -194,15 +198,15 @@ void md5_update(struct md5_context * context, const uint8_t * input, const uint3
         i = 0;
     }
 
-    memcpy(&context->buffer[index], &input[i], length - i);
+    memcpy(&context->buffer[index], &input_bytes[i], length - i);
 }
 
-void md5_digest(uint8_t digest[16], struct md5_context * context) {
+void md5_digest(struct md5_context * context, uint8_t digest[MD5_HASH_SIZE]) {
     uint8_t bits[8];
     md5_encode(bits, context->count, 8);
 
-    uint32_t index = (context->count[0] >> 3) & 0x3f;
-    uint32_t pad_length = index < 56 ? 56 - index : 120 - index;
+    const uint32_t index = (context->count[0] >> 3) & 0x3f;
+    const uint32_t pad_length = index < 56 ? 56 - index : 120 - index;
     md5_update(context, k_md5_padding, pad_length);
 
     md5_update(context, bits, 8);
@@ -210,32 +214,3 @@ void md5_digest(uint8_t digest[16], struct md5_context * context) {
 
     md5_explicit_bzero(context, sizeof(struct md5_context));
 }
-
-#undef S44
-#undef S43
-#undef S42
-#undef S41
-#undef S34
-#undef S33
-#undef S32
-#undef S31
-#undef S24
-#undef S23
-#undef S22
-#undef S21
-#undef S14
-#undef S13
-#undef S12
-#undef S11
-
-#undef STEP_I
-#undef STEP_H
-#undef STEP_G
-#undef STEP_F
-
-#undef ROTATE_LEFT
-
-#undef I
-#undef H
-#undef G
-#undef F

@@ -32,19 +32,16 @@
 **/
 #pragma once
 
-#include "../blobpack/blobpack.h"
-#include <utype/avl.h>
-#include <utype/avl-cmp.h>
 #include <pthread.h>
 
-#include "orange_session.h"
-#include "../utils/json_check.h"
+#include <utype/avl.h>
 
+#include "orange_session.h"
 #include "../lua/orange_lua_worker.h"
 #include "../utils/string.h"
 
 struct orange_challenge {
-	char server_challenge[40];
+	char server_challenge[72];
 	uint64_t timestamp;
 };
 
@@ -60,7 +57,15 @@ struct orange_authentication_state {
 	struct orange_hashmap * lockouts;
 };
 
-#define SHADOW_FILE "/etc/shadow"
+#define ORANGE_SHADOW_FILE "/etc/shadow"
+
+/*
+ *	WARNING: The MD5 message-digest algorithm is not cryptographically secure!
+ *	This option only exists to maintain compatability with the front-end from SmartOS
+ */
+#define ORANGE_ALLOW_MD5_AUTHENTICATION 1
+
+#define ORANGE_MAX_CLIENT_CHALLENGE_LENGTH 64
 
 #define ORANGE_MAX_PENDING_CHALLENGES 128
 #define ORANGE_CHALLENGE_EXPIRATION_TIME 5
