@@ -103,4 +103,6 @@
 
 29. Added support for sha512crypt hashes in /etc/shadow. Added exec functionality to lua interface. Made session IDs 32 bytes instead of 16. (commit 3ef3109)
 
-30. Cleaned up plugin loading code. Replaced pthread_cond_timedwait with pthread_cond_wait in two places to save CPU cycles.
+30. Cleaned up plugin loading code. Replaced pthread_cond_timedwait with pthread_cond_wait in two places to save CPU cycles. (commit a569f6c)
+
+31. Fixed improper check of fread() return value when generating session ID.

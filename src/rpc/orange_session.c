@@ -70,8 +70,8 @@ int orange_session_generate_sid(const struct orange_string * sid, const size_t s
 	const int ret = fread(buf, 1, sizeof(buf), urandom);
 	fclose(urandom);
 
-	if (ret < 0) {
-		ERROR("_generate_sid: fread returned a status code of %u\n", ret);
+	if (ret != sizeof(buf)) {
+		ERROR("_generate_sid: fread returned error: %u\n", ret);
 		return ret;
 	}
 
