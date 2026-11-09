@@ -12,7 +12,6 @@
 #include "../rpc/json_rpc.h"
 #include "../rpc/orange_server.h"
 #include "../utils/string.h"
-#include "../utils/util.h"
 
 static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
     if (self == NULL || *self == NULL) {
@@ -143,10 +142,7 @@ static void * _orange_lua_worker_thread(void * _self) {
         }
 
         if (processed_tasks == 0) {
-            struct timespec ts;
-            timespec_from_now_us(&ts, self->timeout);
-
-            pthread_cond_timedwait(&self->task_ready, &self->queue_lock, &ts);
+            pthread_cond_wait(&self->task_ready, &self->queue_lock);
         }
 
         pthread_mutex_unlock(&self->queue_lock);
@@ -157,8 +153,12 @@ static void * _orange_lua_worker_thread(void * _self) {
 }
 
 static int _orange_load_plugins(struct orange_lua_worker * self, const char * path, const char * base_path) {
-    int rv = 0;
-    if (!base_path) base_path = path;
+    int ret = 0;
+
+    if (base_path == NULL) {
+        base_path = path;
+    }
+
     DIR * dir = opendir(path);
     if (!dir) {
         ERROR("_orange_load_plugins: Could not open directory %s\n", path);
@@ -172,42 +172,60 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
 
     const orange_blob_offset_t signature_table = orange_blob_open_table(&self->plugin_signatures);
 
-    struct dirent * ent = 0;
-    char fname[PATH_MAX];
-    while ((ent = readdir(dir))) {
-        if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue;
+    const size_t path_length = strlen(path);
+    const size_t base_path_length = strlen(base_path);
 
-        snprintf(fname, PATH_MAX, "%s/%s", path, ent->d_name);
+    const bool base_path_has_trailing_slash = base_path[base_path_length - 1] == '/';
+
+    struct dirent * ent = 0;
+    while ((ent = readdir(dir))) {
+        if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+            continue;
+        }
+
+        char filename[PATH_MAX];
+
+        if (path[path_length - 1] == '/') {
+            snprintf(filename, sizeof(filename), "%s%s", path, ent->d_name);
+        } else {
+            snprintf(filename, sizeof(filename), "%s/%s", path, ent->d_name);
+        }
 
         if (ent->d_type == DT_DIR) {
-            rv |= _orange_load_plugins(self, fname, base_path);
-        } else  if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
-            char * ext = strrchr(fname, '.');
-            if (!ext) continue;
-
-            char * name = fname + strlen(base_path);
-            int len = strlen(name);
-            char * objname = alloca(len + 1);
-            assert(objname);
-            strncpy(objname, name, len - strlen(ext));
-
-            if (strcmp(ext, ".lua") != 0) continue;
-            objname[len - strlen(ext)] = 0;
-
-            struct orange_string * object_name = NULL;
-            if (orange_string_new(&object_name, objname) != 0) {
-                ERROR("_orange_load_plugins: Failed to create new string for object name!\n");
+            ret |= _orange_load_plugins(self, filename, base_path);
+        } else if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
+            const char * extension = strrchr(filename, '.');
+            if (extension == NULL) {
                 continue;
             }
 
+            if (strcmp(extension, ".lua") != 0) {
+                continue;
+            }
+
+            const char * name = filename + base_path_length;
+            if (base_path_has_trailing_slash) {
+                name--;
+            }
+
+            struct orange_string * object_name = NULL;
+            if (orange_string_new(&object_name, name) != 0) {
+                ERROR("_orange_load_plugins: Failed to create new string for object name!\n");
+                continue;
+            }
+            object_name->ptr[object_name->len - 4] = '\0';
+            object_name->len -= 4;
+
             struct orange_luaobject * obj = orange_luaobject_new(object_name->ptr);
 
-            if (orange_luaobject_load(obj, fname, &self->plugin_signatures) != 0) {
-                ERROR("_orange_load_plugins: Could not load plugin %s\n", fname);
+            if (orange_luaobject_load(obj, filename, &self->plugin_signatures) != 0) {
+                ERROR("_orange_load_plugins: Could not load plugin %s\n", filename);
                 orange_luaobject_delete(&obj);
                 orange_string_delete(&object_name);
                 continue;
             }
+
+            INFO("_orange_load_plugins: Successfully loaded plugin %s of %s at base %s\n", object_name->ptr, filename, base_path);
 
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
             size_t plugin_idx = 0;
@@ -228,15 +246,13 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
                 ERROR("_orange_load_plugins: Failed to delete object name string!\n");
             }
 #endif
-
-            INFO("_orange_load_plugins: Successfully loaded plugin %s of %s at base %s\n", objname, fname, base_path);
         }
     }
 
     orange_blob_close_table(&self->plugin_signatures, signature_table);
 
     closedir(dir);
-    return rv;
+    return ret;
 }
 
 static bool _orange_compare_plugin_name(const void * left, const void * right) {

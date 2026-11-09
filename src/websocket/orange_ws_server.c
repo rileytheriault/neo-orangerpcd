@@ -42,13 +42,11 @@
 #include <sys/prctl.h>
 
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <sys/uio.h>
 #include <unistd.h>
 
 #include "../rpc/orange.h"
 #include "../utils/internal.h"
-#include "../utils/util.h"
 
 #include "../blobpack/blobpack.h"
 
@@ -1104,10 +1102,7 @@ static int64_t _websocket_recv(orange_server_t socket, const uint64_t timeout_us
 	}
 
 	if (received_messages == 0) {
-		struct timespec ts;
-		timespec_from_now_us(&ts, timeout_us);
-
-		pthread_cond_timedwait(&self->rx_signal, &self->qlock, &ts);
+		pthread_cond_wait(&self->rx_signal, &self->qlock);
 
 		pthread_mutex_unlock(&self->qlock);
 

@@ -64,10 +64,8 @@ struct orange_srv_ws {
     uint64_t timeout;
 };
 
-//#define MAX_RX_WINDOW 120
-#define MAX_RX_WINDOW 999999999999
-//#define MAX_CLIENT_RX_WINDOW 60
-#define MAX_CLIENT_RX_WINDOW 9999999999999
+#define MAX_RX_WINDOW 120
+#define MAX_CLIENT_RX_WINDOW 60
 #define RX_WINDOW_RESET_INTERVAL 5
 
 #define RX_QUEUE_SIZE_LIMIT 128

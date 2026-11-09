@@ -101,4 +101,6 @@
 
 28. Updated login challenge-response to support HMAC-SHA-256 mutual authentication (commit fdadb7d)
 
-29. Added support for sha512crypt hashes in /etc/shadow. Added exec functionality to lua interface. Made session IDs 32 bytes instead of 16. (commit 5149226)
+29. Added support for sha512crypt hashes in /etc/shadow. Added exec functionality to lua interface. Made session IDs 32 bytes instead of 16. (commit 3ef3109)
+
+30. Cleaned up plugin loading code. Replaced pthread_cond_timedwait with pthread_cond_wait in two places to save CPU cycles.
