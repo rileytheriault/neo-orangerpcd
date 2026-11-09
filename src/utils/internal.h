@@ -3,6 +3,8 @@
 
 	Copyright (C) 2016 Martin K. Schröder <mkschreder.uk@gmail.com>
 
+	Rewritten by Riley J. Theriault <rileyjtheriault@gmail.com> in 2026
+
 	This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
 	the Free Software Foundation, either version 3 of the License, or
@@ -17,12 +19,10 @@
 
 #pragma once
 
+#include <stdint.h>
 #include <syslog.h>
 #include <sys/time.h>
-
-#include <stdint.h>
 #include <time.h>
-#include <string.h>
 
 #if defined(HAVE_LUA5_2_LUA_H)
 #include <lua5.2/lua.h>

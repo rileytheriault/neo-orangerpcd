@@ -137,8 +137,6 @@ static int _orange_free_lockouts(const struct orange * self) {
 }
 
 static int _orange_load_users(struct orange * self) {
-#ifdef HAVE_UCI_H
-
 	if (self == NULL) {
 		ERROR("_orange_load_users: Self is null!\n");
 		return -1;
@@ -252,7 +250,7 @@ static int _orange_load_users(struct orange * self) {
 	}
 
 	uci_free_context(uci);
-#endif
+
 	return 0;
 }
 
@@ -300,21 +298,6 @@ static int _orange_get_lockout(const struct orange_authentication_state * authen
 	return 0;
 }
 
-static struct orange_session * _find_session(const struct orange * self, const char * sid) {
-	if (sid == NULL || strlen(sid) == 0) {
-		return NULL;
-	}
-
-	struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
-
-	size_t session_idx = 0;
-	if (orange_hashmap_find(self->sessions, &sid_string, &session_idx) != 0) {
-		return NULL;
-	}
-
-	return ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, session_idx, struct orange_session);
-}
-
 static void _prune_sessions(const struct orange * self) {
 	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->sessions) {
 		struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, i, struct orange_session);
@@ -339,7 +322,7 @@ static void _prune_sessions(const struct orange * self) {
 	}
 }
 
-static int _get_password_hash(const char * username, const char * shadow_file_path, char ** out_hash) {
+static int _get_password_hash(const char * username, const char * shadow_file_path, char ** out_hash, enum orange_shadow_hash_type * out_type) {
 	if (username == NULL || shadow_file_path == NULL || out_hash == NULL) {
 		ERROR("_get_password_hash: Param is null!\n");
 		return -1;
@@ -354,7 +337,7 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 	char line[1024];
 	char * hash = NULL;
 
-	md5_explicit_bzero(line, sizeof(line));
+	sha256_explicit_bzero(line, sizeof(line));
 
 	while (fgets(line, sizeof(line), shadow_file) != NULL) {
 		line[strcspn(line, "\r\n")] = '\0';
@@ -374,7 +357,7 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 				hash = strdup(hash_token);
 			}
 
-			md5_explicit_bzero(line_copy, strlen(line_copy));
+			sha256_explicit_bzero(line_copy, strlen(line_copy));
 			free(line_copy);
 			line_copy = NULL;
 
@@ -382,97 +365,88 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 		}
 
 		if (line_copy != NULL) {
-			md5_explicit_bzero(line_copy, strlen(line_copy));
+			sha256_explicit_bzero(line_copy, strlen(line_copy));
 			free(line_copy);
 			line_copy = NULL;
 		}
 	}
 
+	fclose(shadow_file);
+	sha256_explicit_bzero(line, sizeof(line));
+
 	if (hash == NULL) {
 		ERROR("_get_password_hash: Failed to fetch password hash for user %s from %s!\n", username, shadow_file_path);
-
-		fclose(shadow_file);
-		md5_explicit_bzero(line, sizeof(line));
-
 		return -1;
 	}
 
-	const size_t hash_length = strlen(hash);
+	if (strncmp(hash, "$1$", 3) == 0) {
+		if (out_type != NULL) {
+			*out_type = ORANGE_SHADOW_HASH_TYPE_MD5CRYPT;
+		}
 
-	if (hash_length < UNIX_MD5CRYPT_MINIMUM_HASH_LENGTH || hash_length > UNIX_MD5CRYPT_MAXIMUM_HASH_LENGTH) {
-		ERROR("_get_password_hash: md5crypt hash length is invalid!\n");
+		*out_hash = hash;
 
-		md5_explicit_bzero(hash, hash_length);
-		free(hash);
-
-		fclose(shadow_file);
-		md5_explicit_bzero(line, sizeof(line));
-
-		return -1;
+		return 0;
 	}
 
-	if (strncmp(hash, "$1$", 3) != 0) {
-		ERROR("_get_password_hash: Password hash for user %s from %s is not in Unix md5crypt format (missing $1$)!\n", username, shadow_file_path);
+	if (strncmp(hash, "$6$", 3) == 0) {
+		if (out_type != NULL) {
+			*out_type = ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT;
+		}
 
-		md5_explicit_bzero(hash, hash_length);
-		free(hash);
+		*out_hash = hash;
 
-		fclose(shadow_file);
-		md5_explicit_bzero(line, sizeof(line));
-
-		return -1;
+		return 0;
 	}
 
-	fclose(shadow_file);
-	md5_explicit_bzero(line, sizeof(line));
+	sha256_explicit_bzero(hash, strlen(hash));
+	free(hash);
 
-	*out_hash = hash;
+	ERROR("_get_password_hash: Password hash for user %s from %s is not in Unix md5crypt or sha512crypt format (missing $1$ or $6$)!\n", username, shadow_file_path);
 
-	return 0;
+	return -1;
 }
 
-static int _get_md5crypt_salt(const char * hash, char * salt_buffer, const size_t salt_buffer_size) {
+static int _get_hash_salt(const char * hash, char * salt_buffer, const size_t salt_buffer_size) {
 	if (hash == NULL || salt_buffer == NULL) {
-		ERROR("_get_md5crypt_salt: Param was null!\n");
+		ERROR("_get_hash_salt: Param was null!\n");
 		return -1;
 	}
 
-	const size_t hash_length = strlen(hash);
-
-	if (hash_length < UNIX_MD5CRYPT_MINIMUM_HASH_LENGTH || hash_length > UNIX_MD5CRYPT_MAXIMUM_HASH_LENGTH) {
-		ERROR("_get_md5crypt_salt: Unix md5crypt hash length of %zu is invalid!\n", hash_length);
+	if (strncmp(hash, "$1$", 3) != 0 && strncmp(hash, "$6$", 3) != 0) {
+		ERROR("_get_hash_salt: Password hash not in Unix md5crypt or sha512crypt format (missing $1$ or $6$)!\n");
 		return -1;
 	}
 
-	if (strncmp(hash, "$1$", 3) != 0) {
-		ERROR("_get_md5crypt_salt: Password hash not in Unix md5crypt format (missing $1$)!\n");
+	const char * last_dollar = strrchr(hash, '$');
+	if (last_dollar == NULL) {
+		ERROR("_get_hash_salt: Last dollar sign not found in hash!\n");
 		return -1;
 	}
 
-	const char * second_dollar = hash + 2;
-	const char * salt_start = second_dollar + 1;
+	const char * second_last_dollar = NULL;
+	for (const char * p = last_dollar - 1; p >= hash; --p) {
+		if (*p == '$') {
+			second_last_dollar = p;
+			break;
+		}
+	}
 
-	const char * third_dollar = strchr(salt_start, '$');
-
-	if (third_dollar == NULL) {
-		ERROR("_get_md5crypt_salt: Third dollar sign not found in md5crypt hash string!\n");
+	if (second_last_dollar == NULL) {
+		ERROR("_get_hash_salt: Second last dollar sign not found in hash!\n");
 		return -1;
 	}
 
-	const size_t salt_len = (size_t)(third_dollar - salt_start);
+	const char * salt_start = second_last_dollar + 1;
+	const size_t salt_length = (size_t)(last_dollar - salt_start);
 
-	if (salt_len < UNIX_MD5CRYPT_MINIMUM_SALT_LENGTH || salt_len > UNIX_MD5CRYPT_MAXIMUM_SALT_LENGTH) {
-		ERROR("_get_md5crypt_salt: Unix md5crypt salt length of %zu is invalid!\n", salt_len);
+	if (salt_length >= salt_buffer_size) {
+		ERROR("_get_hash_salt: Salt length of %zu characters larger than output buffer size of %zu characters!\n", salt_length, salt_buffer_size);
 		return -1;
 	}
 
-	if (salt_len >= salt_buffer_size) {
-		ERROR("_get_md5crypt_salt: Salt length of %zu characters larger than output buffer size of %zu characters!\n", salt_len, salt_buffer_size);
-		return -1;
-	}
-
-	memcpy(salt_buffer, salt_start, salt_len);
-	salt_buffer[salt_len] = '\0';
+	memcpy(salt_buffer, salt_start, salt_length);
+	salt_buffer[salt_length] = '\0';
 
 	return 0;
 }
@@ -493,7 +467,7 @@ static int _try_auth_hmac_sha256(const char * username, const char * client_resp
 	}
 
 	char * hash = NULL;
-	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash) != 0) {
+	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, NULL) != 0) {
 		ERROR("_try_auth_hmac_sha256: Failed to fetch password hash for user %s from %s!\n");
 		return -1;
 	}
@@ -554,7 +528,7 @@ static int _try_auth_md5(const char * username, const char * client_response, co
 	}
 
 	char * hash = NULL;
-	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash) != 0) {
+	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, NULL) != 0) {
 		ERROR("_try_auth_md5: Failed to fetch password hash for user %s from %s!\n");
 		return -1;
 	}
@@ -621,7 +595,7 @@ static int _generate_server_challenge(char * server_challenge, const uint32_t ch
 	}
 	server_challenge[sizeof(buffer) * 2] = '\0';
 
-	md5_explicit_bzero(buffer, sizeof(buffer));
+	sha256_explicit_bzero(buffer, sizeof(buffer));
 
 	return 0;
 }
@@ -664,7 +638,7 @@ static int _orange_free_challenge(struct orange_challenge ** challenge) {
 		return -1;
 	}
 
-	md5_explicit_bzero(*challenge, sizeof(struct orange_challenge));
+	sha256_explicit_bzero(*challenge, sizeof(struct orange_challenge));
 	free(*challenge);
 	*challenge = NULL;
 
@@ -878,15 +852,7 @@ void orange_delete(struct orange ** _self) {
 	LOG("orange_delete: Successfully cleaned up orangerpcd state.\n");
 }
 
-bool orange_session_is_valid(struct orange *self, const char *sid){
-	pthread_mutex_lock(&self->lock);
-	struct orange_session *ses = _find_session(self, sid);
-	bool ret = !!ses;
-	pthread_mutex_unlock(&self->lock);
-	return ret;
-}
-
-int orange_get_salt(struct orange * self, const char * username, char * salt, const uint32_t salt_buf_size) {
+int orange_get_salt(struct orange * self, const char * username, char * salt, const uint32_t salt_buf_size, enum orange_shadow_hash_type * hash_type) {
 	if (self == NULL || username == NULL || salt == NULL || salt_buf_size == 0 || self->authentication_state == NULL) {
 		ERROR("orange_get_salt: Param is null!\n");
 		return -1;
@@ -907,7 +873,7 @@ int orange_get_salt(struct orange * self, const char * username, char * salt, co
 
 	char * hash = NULL;
 
-	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash) != 0) {
+	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, hash_type) != 0) {
 		ERROR("orange_get_salt: Failed to get password hash for user: %s\n", username);
 
 		pthread_mutex_unlock(&self->lock);
@@ -915,10 +881,10 @@ int orange_get_salt(struct orange * self, const char * username, char * salt, co
 		return -1;
 	}
 
-	const int result = _get_md5crypt_salt(hash, salt, salt_buf_size);
+	const int result = _get_hash_salt(hash, salt, salt_buf_size);
 
 	if (hash != NULL) {
-		md5_explicit_bzero(hash, strlen(hash));
+		sha256_explicit_bzero(hash, strlen(hash));
 		free(hash);
 		hash = NULL;
 	}
@@ -1178,7 +1144,6 @@ int orange_login(struct orange * self, const char * username, const char * clien
 	const bool is_md5 = response_length == MD5_HASH_SIZE * 2;
 
 	if (is_md5) {
-		DEBUG("orange_login: is md5\n");
 		if (_try_auth_md5(username, client_response, client_challenge, challenge->server_challenge, &auth_success) != 0) {
 			ERROR("orange_login: Failed to try MD5 authentication for user %s!\n", username);
 
@@ -1220,8 +1185,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 			return -1;
 		}
 
-		const struct orange_string sid = { .ptr = calloc(1, 33), .len = 32 };
-		if (sid.ptr == NULL || orange_session_generate_sid(&sid) != 0) {
+		const struct orange_string sid = { .ptr = calloc(1, 65), .len = 64 };
+		if (sid.ptr == NULL || orange_session_generate_sid(&sid, 65) != 0) {
 			ERROR("orange_login: Failed to create new session ID for user %s\n", username);
 
 			pthread_mutex_unlock(&self->lock);
@@ -1323,7 +1288,7 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * r
 
 	pthread_mutex_lock(&self->lock);
 
-	struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
+	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
 
 	size_t session_idx = 0;
 	if (orange_hashmap_find(self->sessions, &sid_string, &session_idx) != 0) {
@@ -1369,18 +1334,20 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	}
 
 	pthread_mutex_lock(&self->lock);
-	
-	struct orange_session * session = _find_session(self, sid);
-	if (session != NULL) {
-		TRACE("orange_call: Found session for request: %s\n", sid);
-	} else {
+
+	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
+
+	size_t session_idx = 0;
+	if (orange_hashmap_find(self->sessions, &sid_string, &session_idx) != 0) {
 		DEBUG("orange_call: Could not find session for request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_NOT_LOGGED_IN);
 
-		pthread_mutex_unlock(&self->lock); 
+		pthread_mutex_unlock(&self->lock);
 		return 0;
 	}
+
+	struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, session_idx, struct orange_session);
 
 	if (strcmp(object, "/juci/ping") == 0) {
 		orange_blob_put_string(response_buffer, "result");

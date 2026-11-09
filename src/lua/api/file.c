@@ -15,7 +15,7 @@
 
 #include "../../utils/internal.h"
 #include "../../utils/base64.h"
-#include "../../utils/md5.h"
+#include "../../utils/sha256.h"
 
 static int l_file_write_fragment(lua_State * L){
     int n = lua_gettop(L);
@@ -104,7 +104,7 @@ static int l_file_read(lua_State * L) {
         ERROR("l_file_read: Failed to format path!\n");
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -117,7 +117,7 @@ static int l_file_read(lua_State * L) {
         ERROR("l_file_read: Failed to open file: %s\n", path);
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -131,7 +131,7 @@ static int l_file_read(lua_State * L) {
         fclose(file);
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -146,7 +146,7 @@ static int l_file_read(lua_State * L) {
         fclose(file);
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -161,7 +161,7 @@ static int l_file_read(lua_State * L) {
         fclose(file);
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -176,7 +176,7 @@ static int l_file_read(lua_State * L) {
         fclose(file);
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -190,12 +190,12 @@ static int l_file_read(lua_State * L) {
         fclose(file);
 
         if (buffer != NULL) {
-            md5_explicit_bzero(buffer, size);
+            sha256_explicit_bzero(buffer, size);
             free(buffer);
         }
 
         if (path != NULL) {
-            md5_explicit_bzero(path, path_buf_size);
+            sha256_explicit_bzero(path, path_buf_size);
             free(path);
         }
 
@@ -209,12 +209,12 @@ static int l_file_read(lua_State * L) {
     fclose(file);
 
     if (buffer != NULL) {
-        md5_explicit_bzero(buffer, size);
+        sha256_explicit_bzero(buffer, size);
         free(buffer);
     }
 
     if (path != NULL) {
-        md5_explicit_bzero(path, path_buf_size);
+        sha256_explicit_bzero(path, path_buf_size);
         free(path);
     }
 

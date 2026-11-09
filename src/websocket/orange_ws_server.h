@@ -64,8 +64,9 @@ struct orange_srv_ws {
     uint64_t timeout;
 };
 
-// TODO: Revert
+//#define MAX_RX_WINDOW 120
 #define MAX_RX_WINDOW 999999999999
+//#define MAX_CLIENT_RX_WINDOW 60
 #define MAX_CLIENT_RX_WINDOW 9999999999999
 #define RX_WINDOW_RESET_INTERVAL 5
 
@@ -92,6 +93,8 @@ struct orange_srv_ws_client {
 
     pthread_mutex_t lock;
 };
+
+#define MAX_WS_CLIENTS 64
 
 #define CLIENT_RX_BUFFER_SIZE 16384
 #define CLIENT_RX_BUFFER_TAIL_PADDING 1024

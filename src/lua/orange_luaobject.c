@@ -34,6 +34,7 @@
 #include "orange_lua.h"
 
 #include "api/core.h"
+#include "api/exec.h"
 #include "api/file.h"
 #include "api/json.h"
 #include "api/session.h"
@@ -51,6 +52,7 @@ static lua_State * _luaobject_create_lua_state(void){
 	orange_lua_publish_core_api(L);
 	orange_lua_publish_ubus_api(L);
 	orange_lua_publish_uci_api(L);
+	orange_lua_publish_exec_api(L);
 
 	return L; 
 }

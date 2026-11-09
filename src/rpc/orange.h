@@ -87,19 +87,23 @@ struct orange {
 	struct orange_lua_worker * lua_worker;
 };
 
+enum orange_shadow_hash_type {
+	ORANGE_SHADOW_HASH_TYPE_MD5CRYPT = 0,
+	ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT = 1
+};
+
 struct orange* orange_new(const char * plugin_path, const char * pwfile, const char * acl_dir);
 void orange_delete(struct orange ** _self);
 
 int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);
 
-int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size);
+int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size, enum orange_shadow_hash_type * hash_type);
 int orange_create_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_challenge ** new_challenge);
 
 int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, uint64_t peer_id, struct orange_blob * response_buffer);
 int orange_logout(struct orange * self, const char * sid, struct orange_blob * response_buffer);
-bool orange_session_is_valid(struct orange * self, const char * sid);
-int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * out);
 
 int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_message * call_message, struct orange_jsonrpc_response * jsonrpc_response);
-  
+
+int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * out);
 

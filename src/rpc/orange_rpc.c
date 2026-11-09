@@ -516,8 +516,9 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 
 		if (_rpcmsg_parse_challenge(params, &username, &result->buf) == 0) {
 			char salt[32];
+			enum orange_shadow_hash_type hash_type = 0;
 
-			if (orange_get_salt(self->ctx, username, salt, sizeof(salt)) == 0) {
+			if (orange_get_salt(self->ctx, username, salt, sizeof(salt), &hash_type) == 0) {
 				struct orange_challenge * challenge = NULL;
 
 				if (orange_create_challenge(self->ctx, username, incoming_message->peer, &challenge) == 0) {
@@ -529,6 +530,14 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 
 					orange_blob_put_string(&result->buf, "salt");
 					orange_blob_put_string(&result->buf, salt);
+
+					orange_blob_put_string(&result->buf, "hash_type");
+
+					if (hash_type == ORANGE_SHADOW_HASH_TYPE_MD5CRYPT) {
+						orange_blob_put_string(&result->buf, "md5crypt");
+					} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT) {
+						orange_blob_put_string(&result->buf, "sha512crypt");
+					}
 
 					orange_blob_close_table(&result->buf, challenge_result_table);
 				} else {
@@ -555,7 +564,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 
 		if (_rpcmsg_parse_logout(params, &sid, &result->buf) == 0) {
 			if (orange_logout(self->ctx, sid, &result->buf) != 0) {
-				ERROR("_orange_rpc_process_requests: Logout returned error status code when attempting login!\n");
+				ERROR("_orange_rpc_process_requests: Logout returned error status code!\n");
 			}
 		}
 	} else {
@@ -570,7 +579,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 }
 
 int orange_rpc_process_requests(struct orange_rpc * self) {
-	usleep(1000000000);
+	usleep((__useconds_t)(-1));
 	
 	return 0;
 }

@@ -58,6 +58,17 @@ local function test_uci_delete(args)
         return { no = "bueno!" };
 end
 
+local function test_exec(args)
+        local params = {};
+        params[1] = "ping";
+        params[2] = "-c";
+        params[3] = "1";
+        params[4] = args.ping_host;
+
+        local status, stdout, stderr = EXEC.run("/bin/ping", params);
+        return { status = status, stdout = stdout, stderr = stderr };
+end
+
 return {
 	echo = _echo,
 	ping = ping,

@@ -248,9 +248,15 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			struct orange_srv_ws *self = (struct orange_srv_ws*)proto->user; 
 			pthread_mutex_lock(&self->qlock);
 
+			if (self->clients->size >= MAX_WS_CLIENTS) {
+				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Max clients reached!");
+				break;
+			}
+
 			size_t client_idx = 0;
 			if (orange_hashmap_emplace(self->clients, &peer_id, NULL, &client_idx) != 0) {
 				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Failed to add client to map!\n");
+				break;
 			}
 
 			struct orange_srv_ws_client * client = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, client_idx, struct orange_srv_ws_client);

@@ -12,12 +12,6 @@
 
 #define MD5_HASH_SIZE 16
 
-#define UNIX_MD5CRYPT_MINIMUM_HASH_LENGTH 27
-#define UNIX_MD5CRYPT_MAXIMUM_HASH_LENGTH 34
-
-#define UNIX_MD5CRYPT_MINIMUM_SALT_LENGTH 1
-#define UNIX_MD5CRYPT_MAXIMUM_SALT_LENGTH 8
-
 struct md5_context {
     uint32_t state[4];
     uint32_t count[2];

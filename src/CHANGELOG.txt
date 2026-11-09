@@ -99,4 +99,6 @@
     * Removed unnecessary memory allocation for every parsed JSON string when converting to blob.
     * See lua/DOCS.txt for more details about the new lua interface functionality.
 
-28. Updated login challenge-response to support HMAC-SHA-256 mutual authentication
+28. Updated login challenge-response to support HMAC-SHA-256 mutual authentication (commit fdadb7d)
+
+29. Added support for sha512crypt hashes in /etc/shadow. Added exec functionality to lua interface. Made session IDs 32 bytes instead of 16. (commit 5149226)

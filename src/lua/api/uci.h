@@ -8,6 +8,6 @@
 
 #include <lua.h>
 
-void orange_lua_publish_uci_api(lua_State * L) ;
+void orange_lua_publish_uci_api(lua_State * L);
 
 #endif //ORANGERPCD_UCI_H

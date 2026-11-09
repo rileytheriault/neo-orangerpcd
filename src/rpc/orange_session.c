@@ -48,11 +48,16 @@ struct orange_session_data {
 	struct orange_blob_field * attr;
 };
 
-int orange_session_generate_sid(const struct orange_string * sid) {
-	unsigned char buf[16] = { 0 };
+int orange_session_generate_sid(const struct orange_string * sid, const size_t sid_buf_size) {
+	unsigned char buf[32] = { 0 };
 
 	if (sid == NULL || sid->ptr == NULL) {
 		ERROR("_generate_sid: Session ID param is null!\n");
+		return -1;
+	}
+
+	if (sid_buf_size <= sizeof(buf) * 2) {
+		ERROR("_generate_sid: Session ID buffer too small!\n");
 		return -1;
 	}
 

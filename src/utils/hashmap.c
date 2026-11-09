@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "md5.h"
+#include "sha256.h"
 #include "internal.h"
 
 #include "string.h"
@@ -159,11 +159,12 @@ static int _do_rehash(struct orange_hashmap * self) {
 
     void * new_slots = calloc(new_capacity, item_size);
     if (new_slots == NULL) {
+        free(new_controls);
         return -1;
     }
 
     memset(new_controls, ORANGE_HASHMAP_EMPTY, new_capacity);
-    md5_explicit_bzero(new_slots, new_capacity * item_size);
+    sha256_explicit_bzero(new_slots, new_capacity * item_size);
 
     uint8_t * old_controls = self->controls;
     uint8_t * old_slots = (uint8_t *)(self->slots);
@@ -182,15 +183,11 @@ static int _do_rehash(struct orange_hashmap * self) {
         }
     }
 
-    if (old_controls != NULL) {
-        free(old_controls);
-        old_controls = NULL;
-    }
+    free(old_controls);
+    old_controls = NULL;
 
-    if (old_slots != NULL) {
-        free(old_slots);
-        old_slots = NULL;
-    }
+    free(old_slots);
+    old_slots = NULL;
 
     return 0;
 }
@@ -300,6 +297,7 @@ int orange_hashmap_find(const struct orange_hashmap * self, const void * key, si
 
 int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value, size_t * out_idx) {
     if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+        ERROR("orange_hashmap_emplace: Param is null!\n");
         return -1;
     }
 
@@ -328,11 +326,16 @@ int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const
     self->controls[*out_idx] = target_h2;
     self->size++;
 
+    if (out_h2 == ORANGE_HASHMAP_DELETED) {
+        self->tombstones--;
+    }
+
     return 0;
 }
 
 int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
-    if (self == NULL || key == NULL) {
+    if (self == NULL || key == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+        ERROR("orange_hashmap_remove: Param is null!\n");
         return -1;
     }
 
@@ -354,7 +357,7 @@ int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
         return 1;
     }
 
-    md5_explicit_bzero(ORANGE_HASHMAP_GET_INDEX_KEY(self, out_idx, void), self->key_size + self->value_size);
+    sha256_explicit_bzero(ORANGE_HASHMAP_GET_INDEX_KEY(self, out_idx, void), self->key_size + self->value_size);
 
     self->controls[out_idx] = ORANGE_HASHMAP_DELETED;
     self->size--;
@@ -364,12 +367,13 @@ int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
 }
 
 int orange_hashmap_erase(struct orange_hashmap * self) {
-    if (self == NULL) {
+    if (self == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+        ERROR("orange_hashmap_erase: Param is null!\n");
         return -1;
     }
 
     memset(self->controls, ORANGE_HASHMAP_EMPTY, self->capacity);
-    md5_explicit_bzero(self->slots, self->capacity * (self->key_size + self->value_size));
+    sha256_explicit_bzero(self->slots, self->capacity * (self->key_size + self->value_size));
 
     self->size = 0;
     self->tombstones = 0;
