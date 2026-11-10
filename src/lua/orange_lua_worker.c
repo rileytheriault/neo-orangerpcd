@@ -134,7 +134,7 @@ static void * _orange_lua_worker_thread(void * _self) {
                 orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&task->jsonrpc_response->message->buf)));
             }
 
-            orange_server_send(self->websocket_server, &task->jsonrpc_response->message);
+            orange_server_send(self->websocket_server, task->jsonrpc_response);
 
             if (_orange_lua_worker_delete_task(&task) != 0) {
                 ERROR("_orange_lua_worker_thread: Failed to delete task!\n");

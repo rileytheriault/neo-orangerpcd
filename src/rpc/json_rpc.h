@@ -1,5 +1,6 @@
 //
-// Created by riley on 10/24/26.
+// Created by Riley J. Theriault (she/her) on 10/24/26.
+// Email: rileyjtheriault@gmail.com
 //
 
 #ifndef ORANGERPCD_JSON_RPC_H
@@ -54,14 +55,18 @@
 #define JSONRPC_RESPONSE_STATUS_DELETED (uint8_t)(-1)
 #define JSONRPC_RESPONSE_STATUS_ERROR (uint8_t)(-2)
 
-#include "../blobpack/blobpack.h"
+#define JSONRPC_RESPONSE_FLAGS_NONE 0x00
+#define JSONRPC_RESPONSE_FLAGS_SENSITIVE 0x80
+
 #include "orange_message.h"
+#include "../blobpack/blobpack.h"
 
 struct orange_jsonrpc_response {
     struct list_head list;
     struct orange_message * message;
     orange_blob_offset_t response_table;
     uint8_t status;
+    uint8_t flags;
 };
 
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out);

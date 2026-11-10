@@ -101,6 +101,7 @@ struct orange_srv_ws_frame {
     uint8_t * buffer;
     size_t length;
     size_t sent_bytes;
+    uint8_t jsonrpc_flags;
 };
 
 #define MAX_WS_FRAME_SIZE 262144

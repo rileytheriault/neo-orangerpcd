@@ -32,8 +32,7 @@
 **/
 #pragma once
 
-#include <inttypes.h>
-#include "orange_message.h"
+#include "json_rpc.h"
 
 struct orange_server_api; 
 typedef const struct orange_server_api** orange_server_t;
@@ -42,10 +41,10 @@ struct orange_srv_ws_client;
 
 struct orange_server_api {
 	void 	(*destroy)(orange_server_t ptr); 
-	int 	(*listen)(orange_server_t ptr, const char *path);
-	int 	(*send)(orange_server_t ptr, struct orange_message ** msg);
+	int 	(*listen)(orange_server_t ptr, const char * path);
+	int 	(*send)(orange_server_t ptr, const struct orange_jsonrpc_response * response);
 	int64_t (*recv)(orange_server_t socket, uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
-	void*	(*userdata)(orange_server_t ptr, void *data);
+	void*	(*userdata)(orange_server_t ptr, void * data);
 };
 
 #define orange_server_delete(sock) {(*sock)->destroy(sock); sock = NULL;} 

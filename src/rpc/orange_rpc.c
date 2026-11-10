@@ -427,7 +427,7 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 
 #define DEFERRED_STATUS -2000
 
-static int _orange_rpc_process_request(const struct orange_rpc * self, struct orange_message * incoming_message, struct orange_jsonrpc_response ** outgoing_response) {
+static int _orange_rpc_process_request(const struct orange_rpc * self, const struct orange_message * incoming_message, struct orange_jsonrpc_response ** outgoing_response) {
 	struct timespec tss, tse;
 
 	if (self == NULL) {
@@ -535,6 +535,8 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 					}
 
 					orange_blob_close_table(&result->buf, challenge_result_table);
+
+					jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 				} else {
 					ERROR("_orange_rpc_process_request: Failed to create challenge for user %s!\n", username);
 
@@ -544,6 +546,8 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INVALID_PARAMS);
 			}
 		}
+
+		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
 	} else if (strcmp(rpc_method, "login") == 0) {
 		const char * username = NULL;
 		const char * client_response = NULL;
@@ -553,7 +557,11 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 			if (orange_login(self->ctx, username, client_response, client_challenge, incoming_message->peer, &result->buf) < 0) {
 				ERROR("_orange_rpc_process_request: Login returned error status code when attempting login!\n");
 			}
+
+			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
+
+		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
 	} else if (strcmp(rpc_method, "logout") == 0) {
 		const char * sid = NULL;
 
@@ -586,7 +594,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		return -1;
 	}
 
-	struct orange_rpc * self = (struct orange_rpc *)(_self);
+	const struct orange_rpc * self = (struct orange_rpc *)(_self);
 
 	struct orange_jsonrpc_response * outgoing_response = NULL;
 
@@ -604,10 +612,14 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 		pthread_mutex_unlock(&client->lock);
 
-		if (orange_server_send(self->server, &outgoing_response->message) != 0) {
+		if (orange_server_send(self->server, outgoing_response) != 0) {
 			ERROR("_orange_rpc_serve_client_callback: Failed to send response!\n");
 
 			pthread_mutex_lock(&client->lock);
+
+			if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
+				sha256_explicit_bzero(outgoing_response->message->buf.buf, outgoing_response->message->buf.memlen);
+			}
 
 			if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
 				ERROR("_orange_rpc_serve_client_callback: Failed to delete sent outgoing message!\n");
@@ -619,8 +631,12 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		pthread_mutex_lock(&client->lock);
 
 		if (orange_debug_level >= JUCI_DBG_TRACE){
-			DEBUG("_orange_rpc_serve_client_callback: Sending back: ");
+			TRACE("_orange_rpc_serve_client_callback: Sending back: ");
 			orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)));
+		}
+
+		if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
+			sha256_explicit_bzero(outgoing_response->message->buf.buf, outgoing_response->message->buf.memlen);
 		}
 
 		if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
@@ -719,34 +735,3 @@ void orange_rpc_delete(struct orange_rpc ** _self) {
 	free(self);
 	*_self = NULL;
 }
-
-void orange_rpc_broadcast_event(struct orange_rpc *self, const char *name, const struct orange_blob_field *data){
-	pthread_mutex_lock(&self->lock); 
-	// send broadcast message
-
-	struct orange_message * result = NULL;
-
-	if (orange_message_new(&result) != 0) {
-		ERROR("orange_rpc_broadcast_event: Failed to create new broadcast message!\n");
-
-		pthread_mutex_unlock(&self->lock);
-
-		return;
-	}
-
-	result->peer = 0; 
-
-	orange_blob_offset_t t = orange_blob_open_table(&result->buf);
-	orange_blob_put_string(&result->buf, "jsonrpc");
-	orange_blob_put_string(&result->buf, "2.0");
-	orange_blob_put_string(&result->buf, "method");
-	orange_blob_put_string(&result->buf, name);
-	orange_blob_put_string(&result->buf, "params");
-	orange_blob_put_attr(&result->buf, data);
-	orange_blob_close_table(&result->buf, t);
-
-	orange_server_send(self->server, &result); 
-
-	pthread_mutex_unlock(&self->lock); 
-}
-

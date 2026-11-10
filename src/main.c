@@ -75,21 +75,27 @@ int main(const int argc, char ** argv) {
 	openlog("neo-orangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
 
 	int c = 0;
-	while ((c = getopt(argc, argv, "a:l:p:v:")) != -1) {
+	while ((c = getopt(argc, argv, "a:l:p:v")) != -1) {
 		switch(c) {
-			case 'a':
+			case 'a': {
 				acl_dir = optarg;
 				break;
-			case 'l':
-				listen_socket = optarg; 
+			}
+			case 'l': {
+				listen_socket = optarg;
 				break;
-			case 'p':
-				plugin_dir = optarg; 
+			}
+			case 'p': {
+				plugin_dir = optarg;
 				break;
-			case 'v':
-				orange_debug_level++; 
+			}
+			case 'v': {
+				orange_debug_level++;
 				break;
-			default: break; 
+			}
+			default: {
+				break;
+			}
 		}
 	}
 	

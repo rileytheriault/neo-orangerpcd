@@ -33,6 +33,7 @@ int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
 
     response->response_table = 0;
     response->status = JSONRPC_RESPONSE_STATUS_UNINITIALIZED;
+    response->flags = JSONRPC_RESPONSE_FLAGS_NONE;
 
     *out = response;
 

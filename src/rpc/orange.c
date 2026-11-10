@@ -34,7 +34,6 @@
 #include <glob.h>
 #include <math.h>
 #include <stdio.h>
-#include <shadow.h>
 #include <unistd.h>
 #include <pthread.h>
 
@@ -56,8 +55,6 @@
 #define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
 
-int orange_debug_level = 0;
-
 static void _orange_user_load_acls(struct orange_user * self, const struct uci_section * section, const char * acl_directory) {
 	struct uci_element * element = NULL;
 
@@ -72,7 +69,7 @@ static void _orange_user_load_acls(struct orange_user * self, const struct uci_s
 			continue;
 		}
 
-		struct uci_element * list_item = NULL;
+		const struct uci_element * list_item = NULL;
 		uci_foreach_element(&option->v.list, list_item) {
 			INFO("_orange_user_load_acls: Loading acl '%s' for user %s\n", list_item->name, self->username->ptr);
 			orange_user_add_acl(self, list_item->name, strlen(acl_directory) > 0 ? acl_directory : JUCI_ACL_DIR_PATH);
@@ -160,7 +157,7 @@ static int _orange_load_users(struct orange * self) {
 	struct uci_package * p = NULL;
 	struct uci_section * s;
 	struct uci_element * e;
-	struct uci_ptr ptr = { .package = config_name };
+	const struct uci_ptr ptr = { .package = config_name };
 	struct uci_context * uci = uci_alloc_context();
 
 	uci_load(uci, ptr.package, &p);
@@ -514,6 +511,8 @@ static int _try_auth_hmac_sha256(const char * username, const char * client_resp
 		snprintf(&server_response[i * 2], 3, "%02x", digest[i]);
 	}
 
+	sha256_explicit_bzero(digest, sizeof(digest));
+
 	*auth_success = true;
 
 	return 0;
@@ -860,7 +859,7 @@ int orange_get_salt(struct orange * self, const char * username, char * salt, co
 
 	pthread_mutex_lock(&self->lock);
 
-	struct orange_string username_string = { .ptr = (char *)(username), .len = strlen(username) };
+	const struct orange_string username_string = { .ptr = (char *)(username), .len = strlen(username) };
 
 	size_t lockout_idx = 0;
 	if (orange_hashmap_find(self->authentication_state->lockouts, &username_string, &lockout_idx) != 0) {
@@ -1178,6 +1177,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		if (_orange_delete_challenge(self, challenge_id) != 0) {
 			ERROR("orange_login: Failed to delete pending challenge for user %s after successful login!\n", username);
 
+			sha256_explicit_bzero(server_response, sizeof(server_response));
+
 			pthread_mutex_unlock(&self->lock);
 
 			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
@@ -1188,6 +1189,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		const struct orange_string sid = { .ptr = calloc(1, 65), .len = 64 };
 		if (sid.ptr == NULL || orange_session_generate_sid(&sid, 65) != 0) {
 			ERROR("orange_login: Failed to create new session ID for user %s\n", username);
+
+			sha256_explicit_bzero(server_response, sizeof(server_response));
 
 			pthread_mutex_unlock(&self->lock);
 
@@ -1200,6 +1203,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		if (orange_hashmap_emplace(self->sessions, &sid, NULL, &session_idx) != 0) {
 			ERROR("orange_login: Failed to add new new session to map!\n", username);
 
+			sha256_explicit_bzero(server_response, sizeof(server_response));
+
 			pthread_mutex_unlock(&self->lock);
 
 			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
@@ -1211,6 +1216,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 		if (orange_session_new(user, ORANGE_SESSION_DEFAULT_TIMEOUT, session, &sid) != 0) {
 			ERROR("orange_login: Failed to create new session for user %s\n", username);
+
+			sha256_explicit_bzero(server_response, sizeof(server_response));
 
 			pthread_mutex_unlock(&self->lock);
 
@@ -1230,6 +1237,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 #endif
 			orange_blob_put_string(response_buffer, "server_response");
 			orange_blob_put_string(response_buffer, server_response);
+
+			sha256_explicit_bzero(response_buffer, sizeof(response_buffer));
 #if ORANGE_ALLOW_MD5_AUTHENTICATION
 		}
 #endif

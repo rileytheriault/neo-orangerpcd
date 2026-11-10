@@ -51,5 +51,3 @@ struct orange_rpc {
 
 int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, uint64_t timeout_us);
 void orange_rpc_delete(struct orange_rpc ** self);
-
-void orange_rpc_broadcast_event(struct orange_rpc * self, const char * name, const struct orange_blob_field * data);

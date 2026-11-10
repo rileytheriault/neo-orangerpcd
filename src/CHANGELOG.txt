@@ -60,30 +60,30 @@
 
 13. Added proper error responses for invalid JSON to comply with JSON-RPC 2.0 specification. (commit c3f3891)
 
-14. Added strict validation of ID request parameter type. (commit 86f6e8f)
+14. Added strict validation of ID request parameter type. (commit 73f1c43)
 
 15. Improved websocket server and lua RPC calls. Websocket clients now have their own rx queues. Added lua RPC call worker thread, significantly improving performance. (commit 181dee7)
 
 16. Added multithreading and added name and email to modified/new files. (commit bddf383)
 
-17. Reduced CPU usage when no clients are connected. (commit ae6be1b)
+17. Reduced CPU usage when no clients are connected. (commit b494422)
 
-18. Attempted to add batched responses, but this breaks the front-end. The front-end will need to be fixed for this performance improvement to be possible. Use previous stable commit (git checkout ae6be1b).
+18. Attempted to add batched responses, but this breaks the front-end. The front-end will need to be fixed for this performance improvement to be possible. Use previous stable commit (git checkout b494422).
 
-19. Added hashmap for O(1) lua plugin, lockout, and pending challenge lookups. This commit is stable and fully compatable with the front-end from SmartOS. (commit 8a6f2e0)
+19. Added hashmap for O(1) lua plugin, lockout, and pending challenge lookups. This commit is stable and fully compatable with the front-end from SmartOS. (commit 88d8771)
     * Previously, orange_call would fetch the orange_luaobject from the avl tree, then discard the result and load and unload the object for every call.
 
 20. Fixed memory leak in _orange_get_lockout, Moved code that fetches the user's lockout tracker above code that searches for the user in the avl tree in orange_login. (commit 2ea6efc)
 
-21. Organized project. Split lua interface code into seperate files. (commit bd35ba4)
+21. Organized project. Split lua interface code into seperate files. (commit 4716df8)
 
-22. Improved lua interface, tested by modifying the load method from /juci/smartrg.devices. This significantly improved performance, and also the fixed back-end being unable to keep up with the requests the front-end makes on the dashboard page. Also made important fixes to websocket server. (commit 430a560)
+22. Improved lua interface, tested by modifying the load method from /juci/smartrg.devices. This significantly improved performance, and also the fixed back-end being unable to keep up with the requests the front-end makes on the dashboard page. Also made important fixes to websocket server. (commit e26dffc)
 
 23. Slight improvements to lua functionality interface. (commit e75816f)
 
-24. Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 1b9c040)
+24. Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 298bc54)
 
-25. Fixed websocket server not properly handling partially buffered writes. Added UCI functionality to lua interface. Rewrote lua table <-> blob conversion code. (commit a763638)
+25. Fixed websocket server not properly handling partially buffered writes. Added UCI functionality to lua interface. Rewrote lua table <-> blob conversion code. (commit d74b709)
     * Fixed the websocket server not properly handling partially buffered writes, which led to crashes via memory corruption when the server quickly wrote a large amount of data to the kernel's TCP buffers.
     * Fixed bug where l_file_read from lua/api/file.c read 2 characters past the end of the directory string instead of reading the last character.
     * Rewrote lua table <-> blob conversion code
@@ -92,7 +92,7 @@
 
 26. Removed unnecessary formatting of peer id to string for challenge and login requests (commit a4a4800)
 
-27. Moved acl loading to startup. Significantly inproved lua ubus and uci functionality. Added on demand lua object loading. (commit 3eb67fb)
+27. Moved acl loading to startup. Significantly inproved lua ubus and uci functionality. Added on demand lua object loading. (commit 652f1af)
     * On-demand lua object loading is now supported. With 70 lua plugins, this reduces memory usage from 9.2 MiB to 3 MiB on my MIPS32 SmartRG SR905acv.
     * Note that with on-demand loading, lua plugins do not have persistent states. Therefore, it should only be enabled if persistent lua states aren't needed.
     * Renamed blobpack structs and functions to avoid naming conflicts with libubox blob structs and functions.
@@ -107,4 +107,6 @@
 
 31. Fixed improper check of fread() return value when generating session ID. (commit d36fa56)
 
-32. Fixed direct memory leak of 1877 bytes and indirect leak of 23448 bytes caused by missing frees during shutdown.
+32. Fixed direct memory leak of 1877 bytes and indirect leak of 23448 bytes caused by missing frees during shutdown. (commit d30149e)
+
+33. Fixed missing explicit bzero of digest buffer containing server response during HMAC-SHA-256 authentication. Added proper explicit bzeroing of message buffers for incoming and outgoing challenge and login messages. Fixed old commit hashes in change log that weren't updated properly.

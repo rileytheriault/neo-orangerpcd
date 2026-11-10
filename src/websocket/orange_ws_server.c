@@ -51,6 +51,7 @@
 #include "../blobpack/blobpack.h"
 
 #include "../rpc/json_rpc.h"
+#include "../utils/sha256.h"
 
 static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, struct orange_srv_ws_frame ** out) {
 	if (message == NULL) {
@@ -110,26 +111,25 @@ static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, st
 	return 0;
 }
 
-static int _orange_srv_ws_frame_delete(struct orange_srv_ws_frame ** self) {
-	if (self == NULL) {
-		ERROR("_orange_srv_ws_frame_delete: Param is null!\n");
-		return -1;
-	}
-
-	if (*self == NULL) {
+static int _orange_srv_ws_frame_delete(struct orange_srv_ws_frame ** _self) {
+	if (_self == NULL || *_self == NULL) {
 		ERROR("_orange_srv_ws_frame_delete: Websocket frame is null!\n");
 		return -1;
 	}
 
-	if ((*self)->buffer != NULL) {
-		free((*self)->buffer);
-		(*self)->buffer = NULL;
+	struct orange_srv_ws_frame * self = *_self;
+
+	if (self->jsonrpc_flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
+		if (self->buffer != NULL) {
+			sha256_explicit_bzero(self->buffer + LWS_SEND_BUFFER_PRE_PADDING, self->length);
+		}
 	}
 
-	if (*self != NULL) {
-		free(*self);
-		*self = NULL;
-	}
+	free(self->buffer);
+	self->buffer = NULL;
+
+	free(self);
+	*_self = NULL;
 
 	return 0;
 }
@@ -575,7 +575,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					break;
 				}
 
-				orange_server_send(&self->api, &error_response->message);
+				orange_server_send(&self->api, error_response);
 
 				if (orange_jsonrpc_response_delete(&error_response) != 0) {
 					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to delete parse error response!\n");
@@ -624,7 +624,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					break;
 				}
 
-				orange_server_send(&self->api, &error_response->message);
+				orange_server_send(&self->api, error_response);
 
 				if (orange_jsonrpc_response_delete(&error_response) != 0) {
 					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to delete parse error response!\n");
@@ -883,7 +883,12 @@ static void * _websocket_server_thread(void * _self) {
 	return NULL;
 }
 
-static int _websocket_send(orange_server_t socket, struct orange_message ** msg) {
+static int _websocket_send(orange_server_t socket, const struct orange_jsonrpc_response * response) {
+	if (socket == NULL || response == NULL) {
+		ERROR("_websocket_send: Param is null!\n");
+		return -1;
+	}
+
 	struct orange_srv_ws * self = container_of(socket, struct orange_srv_ws, api);
 
 	if (self->ctx == NULL) {
@@ -891,7 +896,9 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 		return -1;
 	}
 
-	if ((*msg)->peer == 0) {
+	struct orange_message * message = response->message;
+
+	if (message->peer == 0) {
 		pthread_mutex_lock(&self->lock); 
 		pthread_mutex_lock(&self->qlock);
 
@@ -917,7 +924,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 
 			struct orange_srv_ws_frame * frame = NULL;
 
-			if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&(*msg)->buf)), &frame) != 0) {
+			if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame) != 0) {
 				ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 				pthread_mutex_unlock(&self->qlock);
@@ -936,7 +943,7 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 		pthread_mutex_lock(&self->qlock);
 
 		size_t client_idx = 0;
-		if (orange_hashmap_find(self->clients, &(*msg)->peer, &client_idx) != 0) {
+		if (orange_hashmap_find(self->clients, &message->peer, &client_idx) != 0) {
 			ERROR("_websocket_send: Failed to find client for outgoing response!\n");
 
 			pthread_mutex_unlock(&self->qlock);
@@ -989,13 +996,15 @@ static int _websocket_send(orange_server_t socket, struct orange_message ** msg)
 
 		struct orange_srv_ws_frame * frame = NULL;
 
-		if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&(*msg)->buf)), &frame) != 0) {
+		if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame) != 0) {
 			ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 			pthread_mutex_unlock(&client->lock);
 
 			return -1;
 		}
+
+		frame->jsonrpc_flags = response->flags;
 
 		list_add_tail(&frame->list, &client->tx_queue);
 		client->tx_queue_size++;
