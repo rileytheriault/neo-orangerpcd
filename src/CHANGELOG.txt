@@ -105,4 +105,6 @@
 
 30. Cleaned up plugin loading code. Replaced pthread_cond_timedwait with pthread_cond_wait in two places to save CPU cycles. (commit a569f6c)
 
-31. Fixed improper check of fread() return value when generating session ID.
+31. Fixed improper check of fread() return value when generating session ID. (commit d36fa56)
+
+32. Fixed direct memory leak of 1877 bytes and indirect leak of 23448 bytes caused by missing frees during shutdown.

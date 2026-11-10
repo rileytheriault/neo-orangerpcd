@@ -65,6 +65,7 @@ struct orange_authentication_state {
  */
 #define ORANGE_ALLOW_MD5_AUTHENTICATION 1
 
+#define ORANGE_MIN_CLIENT_CHALLENGE_LENGTH 32
 #define ORANGE_MAX_CLIENT_CHALLENGE_LENGTH 64
 
 #define ORANGE_MAX_PENDING_CHALLENGES 128
@@ -92,7 +93,7 @@ enum orange_shadow_hash_type {
 	ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT = 1
 };
 
-struct orange* orange_new(const char * plugin_path, const char * pwfile, const char * acl_dir);
+struct orange* orange_new(const char * plugin_path, const char * acl_dir);
 void orange_delete(struct orange ** _self);
 
 int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);

@@ -52,14 +52,6 @@
 
 #include "../rpc/json_rpc.h"
 
-static bool url_scanf(const char *url, char *proto, char *host, int *port, char *page){
-    if (sscanf(url, "%99[^:]://%99[^:]:%i/%199[^\n]", proto, host, port, page) == 4) return true;
-    if (sscanf(url, "%99[^:]://%99[^/]/%199[^\n]", proto, host, page) == 3) return true;
-    if (sscanf(url, "%99[^:]://%99[^:]:%i[^\n]", proto, host, port) == 3) return true;
-    if (sscanf(url, "%99[^:]://%99[^\n]", proto, host) == 2) return true;
-    return false;                       
-}
-
 static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, struct orange_srv_ws_frame ** out) {
 	if (message == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Message is null!\n");
@@ -264,7 +256,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				break;
 			}
 
-			char hostname[255], ipaddr[255];
+			char hostname[NAME_MAX] = { 0 };
+			char ipaddr[NAME_MAX] = { 0 };
+
 			lws_get_peer_addresses(wsi, socket_fd, hostname, sizeof(hostname), ipaddr, sizeof(ipaddr));
 			DEBUG("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Connection established! %s %s %llu\n", hostname, ipaddr, peer_id);
 
@@ -671,8 +665,9 @@ static void _websocket_destroy(orange_server_t socket) {
 	LOG("_websocket_destroy: Joining worker thread..\n");
 	pthread_join(self->thread, NULL);
 
-	// For some reason, this causes a segfault. Not quite sure why.
-	//if(self->ctx) lws_context_destroy(self->ctx);
+	if (self->ctx != NULL) {
+		lws_context_destroy(self->ctx);
+	}
 
 	pthread_mutex_destroy(&self->qlock); 
 	pthread_mutex_destroy(&self->lock);
@@ -688,7 +683,7 @@ static void _websocket_destroy(orange_server_t socket) {
 		}
 
 		if (_orange_srv_ws_client_delete(client) != 0) {
-
+			ERROR("_websocket_destroy: Failed to delete websocket client!\n");
 		}
 	}
 
@@ -702,6 +697,14 @@ static void _websocket_destroy(orange_server_t socket) {
 	free(self);
 
 	LOG("_websocket_destroy: Websocket server successfully cleaned up.\n");
+}
+
+static bool _url_scanf(const char * url, char * proto, char * host, int * port, char * page){
+	if (sscanf(url, "%99[^:]://%99[^:]:%i/%199[^\n]", proto, host, port, page) == 4) return true;
+	if (sscanf(url, "%99[^:]://%99[^/]/%199[^\n]", proto, host, page) == 3) return true;
+	if (sscanf(url, "%99[^:]://%99[^:]:%i[^\n]", proto, host, port) == 3) return true;
+	if (sscanf(url, "%99[^:]://%99[^\n]", proto, host) == 2) return true;
+	return false;
 }
 
 #include <arpa/inet.h>
@@ -782,21 +785,20 @@ static int _find_interface_from_ip(const char * ip, char * ifname_buf, const siz
 	return -ENOENT; 
 }
 
-static int _websocket_listen(const orange_server_t socket, const char * path){
+static int _websocket_listen(const orange_server_t socket, const char * path) {
 	struct orange_srv_ws * self = container_of(socket, struct orange_srv_ws, api);
 	struct lws_context_creation_info info = { 0 };
 
-	char proto[NAME_MAX], ip[NAME_MAX], file[NAME_MAX], ifname[NAME_MAX];
+	char proto[NAME_MAX] = { 0 };
+	char ip[NAME_MAX] = { 0 };
+	char file[NAME_MAX] = { 0 };
+	char ifname[NAME_MAX] = { 0 };
+
 	int port = 5303;
 
-	if (!url_scanf(path, proto, ip, &port, file)) {
+	if (!_url_scanf(path, proto, ip, &port, file)) {
 		ERROR("_websocket_listen: Could not parse url: %s\n", path);
 		return -1; 
-	}
-
-	if (strlen(ifname) == 0) {
-		ERROR("_websocket_listen: Interface name length is 0!\n");
-		return -1;
 	}
 
 	if (_find_interface_from_ip(ip, ifname, sizeof(ifname)) != 0) {
@@ -804,21 +806,25 @@ static int _websocket_listen(const orange_server_t socket, const char * path){
 		return -1;
 	}
 
+	if (strlen(ifname) == 0) {
+		ERROR("_websocket_listen: Interface name length is 0!\n");
+		return -1;
+	}
+
 	LOG("_websocket_listen: Starting JSON-RPC websocket server on %s:%d\n", ifname, port);
 
 	info.port = port;
-	info.gid = -1; 
-	info.uid = -1; 
-	info.user = self; 
-	info.protocols = self->protocols; 
-	//info.extensions = lws_get_internal_extensions();
+	info.gid = -1;
+	info.uid = -1;
+	info.user = self;
+	info.protocols = self->protocols;
 	info.options = LWS_SERVER_OPTION_VALIDATE_UTF8;
 
-	pthread_mutex_lock(&self->lock); 
-	self->ctx = lws_create_context(&info); 
+	pthread_mutex_lock(&self->lock);
+	self->ctx = lws_create_context(&info);
 	pthread_mutex_unlock(&self->lock);
 
-	return 0; 
+	return 0;
 }
 
 static void * _websocket_server_thread(void * _self) {
@@ -829,7 +835,7 @@ static void * _websocket_server_thread(void * _self) {
 	pthread_mutex_lock(&self->lock);
 
 	while (!self->shutdown) {
-		if (self->ctx) {
+		if (self->ctx != NULL) {
 			pthread_mutex_unlock(&self->lock);
 			lws_service(self->ctx, 50);
 			pthread_mutex_lock(&self->lock);
@@ -866,7 +872,7 @@ static void * _websocket_server_thread(void * _self) {
 			pthread_mutex_unlock(&self->qlock);
 		} else {
 			pthread_mutex_unlock(&self->lock); 
-			usleep(50000);
+			usleep(5000);
 			pthread_mutex_lock(&self->lock); 
 		}
 	}
@@ -1122,29 +1128,43 @@ static uint64_t _hash_peer_id(const void * key) {
 	return noncryptographic_hash(key, sizeof(uint64_t));
 }
 
-orange_server_t orange_ws_server_new(const char *www_root){
-	struct orange_srv_ws *self = calloc(1, sizeof(struct orange_srv_ws)); 
-	assert(self); 
-	self->www_root = (www_root)?www_root:"/www/"; 
-	self->protocols = calloc(2, sizeof(struct lws_protocols)); 
-	assert(self->protocols); 
-	self->protocols[0] = (struct lws_protocols){
+orange_server_t orange_ws_server_new() {
+	struct orange_srv_ws * self = calloc(1, sizeof(struct orange_srv_ws));
+	if (self == NULL) {
+		ERROR("orange_ws_server_new: Failed to allocate new websocket server state!\n");
+		return NULL;
+	}
+
+	self->protocols = calloc(2, sizeof(struct lws_protocols));
+	if (self->protocols == NULL) {
+		ERROR("orange_ws_server_new: Failed to allocate lws protocols!\n");
+		free(self);
+		return NULL;
+	}
+
+	self->protocols[0] = (struct lws_protocols) {
 		.name = "rpc",
 		.callback = _orange_socket_callback,
 		.per_session_data_size = sizeof(struct orange_srv_ws_client*),
 		.user = self
 	};
+
 	self->rx_window_tracker = 0;
 	self->rx_window_tracker_last_reset = 0;
 	self->logged_overload = false;
 
 	if (orange_hashmap_new(&self->clients, sizeof(uint64_t), sizeof(struct orange_srv_ws_client), _cmp_peer_id, _hash_peer_id) != 0) {
 		ERROR("orange_ws_server_new: Failed to create new hashmap for clients!\n");
+
+		free(self->protocols);
+		free(self);
+
+		return NULL;
 	}
 
 	self->timeout = 50;
 
-	pthread_mutex_init(&self->lock, NULL); 
+	pthread_mutex_init(&self->lock, NULL);
 	pthread_mutex_init(&self->qlock, NULL);
 	pthread_mutex_init(&self->rx_window_lock, NULL);
 	pthread_cond_init(&self->rx_signal, NULL);
@@ -1155,9 +1175,12 @@ orange_server_t orange_ws_server_new(const char *www_root){
 		.send = _websocket_send, 
 		.recv = _websocket_recv, 
 		.userdata = _websocket_userdata
-	}; 
-	self->api = &api; 
-	self->jc = JSON_check_new(10); 
-	pthread_create(&self->thread, NULL, _websocket_server_thread, self); 
+	};
+
+	self->api = &api;
+	self->jc = JSON_check_new(10);
+
+	pthread_create(&self->thread, NULL, _websocket_server_thread, self);
+
 	return &self->api; 
 }

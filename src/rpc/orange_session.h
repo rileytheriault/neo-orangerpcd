@@ -32,6 +32,8 @@
 **/
 #pragma once
 
+#include <time.h>
+#include <pthread.h>
 #include <utype/avl.h>
 
 #include "orange_user.h"

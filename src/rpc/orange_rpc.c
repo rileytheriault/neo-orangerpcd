@@ -43,15 +43,7 @@
 #include "../utils/sha256.h"
 #include "../websocket/orange_ws_server.h"
 
-#define WORKER_TIMEOUT_US 10000000UL
-
-struct request_record {
-	struct avl_node avl; 
-	char *name; 
-	struct timespec ts_expired; 
-};
-
-static int _rpcmsg_parse_message(struct orange_blob * message, uint32_t * request_id, const char ** method_name, const struct orange_blob_field ** params, struct orange_blob * response_buffer) {
+static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * request_id, const char ** method_name, const struct orange_blob_field ** params, struct orange_blob * response_buffer) {
 	if (message == NULL) {
 		ERROR("_rpcmsg_parse_message: Incoming message is null!\n");
 		return -1;
@@ -375,8 +367,8 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 		return -1;
 	}
 
-	if (challenge_length > ORANGE_MAX_CLIENT_CHALLENGE_LENGTH) {
-		ERROR("_rpcmsg_parse_login: Client challenge too long!\n");
+	if (challenge_length < ORANGE_MIN_CLIENT_CHALLENGE_LENGTH || challenge_length > ORANGE_MAX_CLIENT_CHALLENGE_LENGTH) {
+		ERROR("_rpcmsg_parse_login: Invalid client challenge length: %zu!\n", challenge_length);
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
@@ -439,12 +431,13 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 	struct timespec tss, tse;
 
 	if (self == NULL) {
-		ERROR("_orange_rpc_process_requests: Self is null!\n");
+		ERROR("_orange_rpc_process_request: Self is null!\n");
 		return -1;
 	}
 
 	if (incoming_message == NULL || outgoing_response == NULL) {
-		return -EOF;
+		ERROR("_orange_rpc_process_request: Param is null!\n");
+		return -1;
 	}
 
 	if (incoming_message->buf.buf == NULL) {
@@ -452,26 +445,26 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 	}
 
 	if(orange_debug_level >= JUCI_DBG_DEBUG){
-		DEBUG("_orange_rpc_process_requests: Got message from %llu: ", incoming_message->peer);
+		DEBUG("_orange_rpc_process_request: Got message from %llu: ", incoming_message->peer);
 		orange_blob_dump_json(&incoming_message->buf);
 	}
 
 	struct orange_jsonrpc_response * jsonrpc_response = NULL;
 
 	if (orange_jsonrpc_response_new(&jsonrpc_response) != 0) {
-		ERROR("_orange_rpc_process_requests: Failed to create new JSON-RPC response!\n");
+		ERROR("_orange_rpc_process_request: Failed to create new JSON-RPC response!\n");
 		return -1;
 	}
 
 	struct orange_message * result = jsonrpc_response->message;
 
 	if (result == NULL) {
-		ERROR("_orange_rpc_process_requests: Failed to create new JSON-RPC response message!\n");
+		ERROR("_orange_rpc_process_request: Failed to create new JSON-RPC response message!\n");
 		return -1;
 	}
 
 	if (orange_jsonrpc_response_initialize(jsonrpc_response, incoming_message->peer) != 0) {
-		ERROR("_orange_rpc_process_requests: Failed to initialize JSON-RPC response!\n");
+		ERROR("_orange_rpc_process_request: Failed to initialize JSON-RPC response!\n");
 
 		orange_jsonrpc_response_delete(&jsonrpc_response);
 
@@ -537,11 +530,13 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 						orange_blob_put_string(&result->buf, "md5crypt");
 					} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT) {
 						orange_blob_put_string(&result->buf, "sha512crypt");
+					} else {
+						orange_blob_put_string(&result->buf, "unknown");
 					}
 
 					orange_blob_close_table(&result->buf, challenge_result_table);
 				} else {
-					ERROR("_orange_rpc_process_requests: Failed to create challenge for user %s!\n", username);
+					ERROR("_orange_rpc_process_request: Failed to create challenge for user %s!\n", username);
 
 					orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
 				}
@@ -556,7 +551,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &result->buf) == 0) {
 			if (orange_login(self->ctx, username, client_response, client_challenge, incoming_message->peer, &result->buf) < 0) {
-				ERROR("_orange_rpc_process_requests: Login returned error status code when attempting login!\n");
+				ERROR("_orange_rpc_process_request: Login returned error status code when attempting login!\n");
 			}
 		}
 	} else if (strcmp(rpc_method, "logout") == 0) {
@@ -564,7 +559,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 
 		if (_rpcmsg_parse_logout(params, &sid, &result->buf) == 0) {
 			if (orange_logout(self->ctx, sid, &result->buf) != 0) {
-				ERROR("_orange_rpc_process_requests: Logout returned error status code!\n");
+				ERROR("_orange_rpc_process_request: Logout returned error status code!\n");
 			}
 		}
 	} else {
@@ -575,12 +570,6 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 
 	*outgoing_response = jsonrpc_response;
 
-	return 0;
-}
-
-int orange_rpc_process_requests(struct orange_rpc * self) {
-	usleep((__useconds_t)(-1));
-	
 	return 0;
 }
 
@@ -601,11 +590,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 	struct orange_jsonrpc_response * outgoing_response = NULL;
 
-	pthread_mutex_lock(&self->lock);
-
 	const int status_code = _orange_rpc_process_request(self, incoming_message, &outgoing_response);
-
-	pthread_mutex_unlock(&self->lock);
 
 	if (orange_message_delete(&incoming_message) != 0) {
 		ERROR("_orange_rpc_serve_client_callback: Failed to delete incoming message!\n");
@@ -660,26 +645,38 @@ static void * _orange_rpc_worker_thread(void * _self) {
 		return NULL;
 	}
 
+	pthread_mutex_lock(&self->lock);
 	while (!self->shutdown) {
+		pthread_mutex_unlock(&self->lock);
+
 		const int64_t received_messages = orange_server_recv(self->server, self->timeout_us, self, _orange_rpc_serve_client_callback);
 		if (received_messages > 0) {
 			DEBUG("_orange_rpc_worker_thread: Processed %lli messages\n", received_messages);
 		}
+
+		pthread_mutex_lock(&self->lock);
 	}
+	pthread_mutex_unlock(&self->lock);
 
 	pthread_exit(NULL);
 	return NULL;
 }
 
-void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct orange * ctx, unsigned long long timeout_us, unsigned int num_workers) {
-	if (self == NULL) {
+int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, const uint64_t timeout_us) {
+	if (out == NULL) {
 		ERROR("orange_rpc_init: Self is null!\n");
-		return;
+		return -1;
 	}
 
 	if (ctx == NULL) {
 		ERROR("orange_rpc_init: Context is null!\n");
-		return;
+		return -1;
+	}
+
+	struct orange_rpc * self = calloc(1, sizeof(struct orange_rpc));
+	if (self == NULL) {
+		ERROR("orange_rpc_new: Failed to allocate new RPC context!\n");
+		return -1;
 	}
 
 	self->server = server; 
@@ -691,20 +688,36 @@ void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct or
 
 	if (orange_init_lua_worker(self->ctx, server) != 0) {
 		ERROR("orange_rpc_init: Failed to initialize lua worker!\n");
+		return -1;
 	}
 
 	pthread_t pthread;
 
 	pthread_create(&pthread, NULL, _orange_rpc_worker_thread, self);
 
+	*out = self;
+
 	LOG("orange_rpc_init: Initialized RPC server state.\n");
+
+	return 0;
 }
 
-void orange_rpc_deinit(struct orange_rpc *self){
-	pthread_mutex_lock(&self->lock); 
-	self->shutdown = 1; 
+void orange_rpc_delete(struct orange_rpc ** _self) {
+	if (_self == NULL || *_self == NULL) {
+		ERROR("_orange_rpc_delete: Self is null!\n");
+		return;
+	}
+
+	struct orange_rpc * self = *_self;
+
+	pthread_mutex_lock(&self->lock);
+	self->shutdown = 1;
 	pthread_mutex_unlock(&self->lock);
+
 	pthread_mutex_destroy(&self->lock);
+
+	free(self);
+	*_self = NULL;
 }
 
 void orange_rpc_broadcast_event(struct orange_rpc *self, const char *name, const struct orange_blob_field *data){

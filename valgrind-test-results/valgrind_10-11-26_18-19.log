@@ -1,0 +1,66 @@
+==3984== Memcheck, a memory error detector
+==3984== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==3984== Using Valgrind-3.26.0-218cee2feb-20251024 and LibVEX; rerun with -h for copyright info
+==3984== Command: /usr/bin/orangerpcd
+==3984== Parent PID: 2686
+==3984== 
+--3984-- 
+--3984-- Valgrind options:
+--3984--    --leak-check=full
+--3984--    --show-leak-kinds=all
+--3984--    --track-origins=yes
+--3984--    --verbose
+--3984--    --log-file=/tmp/valgrind.log
+--3984-- Contents of /proc/version:
+--3984--   Linux version 6.12.113 (riley@laptop) (x86_64-openwrt-linux-musl-gcc (OpenWrt GCC 14.3.0 r33339-2d44c5ae22) 14.3.0, GNU ld (GNU Binutils) 2.44) #0 SMP Sun Nov  1 12:34:51 2026
+--3984-- 
+--3984-- Arch and hwcaps: AMD64, LittleEndian, amd64-cx16-sse3
+--3984-- Page sizes: currently 4096, max supported 4096
+--3984-- Valgrind library directory: /usr/lib/valgrind
+--3984-- Reading syms from /usr/bin/orangerpcd
+--3984-- Reading syms from /lib/libc.so
+--3984-- Reading syms from /usr/lib/valgrind/memcheck-amd64-linux
+--3984--    object doesn't have a dynamic symbol table
+--3984-- Scheduler: using generic scheduler lock implementation.
+--3984-- warning: DiCfSI 0x4000000 .. 0x4000000 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x4000001 .. 0x4000009 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x400000a .. 0x40001d1 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x40001d2 .. 0x40001d2 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x40001d3 .. 0x40001d3 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x40001d4 .. 0x40001f0 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x4000000 .. 0x4000000 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x4000000 .. 0x4000000 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x4000001 .. 0x4000001 outside mapped rx segments (NONE)
+--3984-- warning: DiCfSI 0x4000002 .. 0x4000005 outside mapped rx segments (NONE)
+--3984-- Reading suppressions file: /usr/lib/valgrind/default.supp
+==3984== embedded gdbserver: reading from /tmp/vgdb-pipe-from-vgdb-to-3984-by-root-on-???
+==3984== embedded gdbserver: writing to   /tmp/vgdb-pipe-to-vgdb-from-3984-by-root-on-???
+==3984== embedded gdbserver: shared mem   /tmp/vgdb-pipe-shared-mem-vgdb-3984-by-root-on-???
+==3984== 
+==3984== TO CONTROL THIS PROCESS USING vgdb (which you probably
+==3984== don't want to do, unless you know exactly what you're doing,
+==3984== or are doing some strange experiment):
+==3984==   /usr/lib/valgrind/../../bin/vgdb --pid=3984 ...command...
+==3984== 
+==3984== TO DEBUG THIS PROCESS USING GDB: start GDB like this
+==3984==   /path/to/gdb /usr/bin/orangerpcd
+==3984== and then give GDB the following command
+==3984==   target remote | /usr/lib/valgrind/../../bin/vgdb --pid=3984
+==3984== --pid is optional if only one valgrind process is running
+==3984== 
+--3984-- Reading syms from /usr/lib/valgrind/vgpreload_core-amd64-linux.so
+--3984-- Reading syms from /usr/lib/valgrind/vgpreload_memcheck-amd64-linux.so
+--3984-- Reading syms from /usr/lib/liborange.so.1
+--3984-- Reading syms from /usr/lib/libwebsockets.so.12
+--3984-- REDIR: 0x4044d53 (NONE:malloc) redirected to 0x48915a9 (malloc)
+--3984-- REDIR: 0x4016940 (NONE:calloc) redirected to 0x4897474 (calloc)
+--3984-- REDIR: 0x4044d49 (NONE:free) redirected to 0x4893d6d (free)
+--3984-- REDIR: 0x4045bee (NONE:realloc) redirected to 0x4897624 (realloc)
+==3984== 
+==3984== HEAP SUMMARY:
+==3984==     in use at exit: 0 bytes in 0 blocks
+==3984==   total heap usage: 1,567,585 allocs, 1,567,585 frees, 183,286,305 bytes allocated
+==3984== 
+==3984== All heap blocks were freed -- no leaks are possible
+==3984== 
+==3984== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

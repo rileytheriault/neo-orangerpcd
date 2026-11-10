@@ -9,4 +9,6 @@ src/orangerpcd
 ./config.*
 aclocal.m4
 build-mips/
+build-x86_64/
+test-files/
 .idea/

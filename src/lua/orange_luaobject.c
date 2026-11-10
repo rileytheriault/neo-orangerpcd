@@ -1,4 +1,8 @@
 /** :ms-top-comment
+*
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
+*
 * FILE ............... src/orange_luaobject.c
 * AUTHOR ............. Martin K. Schröder
 * VERSION ............ Not tagged
@@ -43,9 +47,13 @@
 
 #define JUCI_LUA_LIB_PATH "/usr/lib/orange/lib/"
 
-static lua_State * _luaobject_create_lua_state(void){
-	lua_State *L = luaL_newstate(); 		
-	// export server api to the lua object
+static lua_State * _luaobject_create_lua_state() {
+	lua_State * L = luaL_newstate();
+	if (L == NULL) {
+		ERROR("_luaobject_create_lua_state: Failed to create new lua state!\n");
+		return NULL;
+	}
+
 	orange_lua_publish_json_api(L); 
 	orange_lua_publish_file_api(L); 
 	orange_lua_publish_session_api(L); 
@@ -57,71 +65,147 @@ static lua_State * _luaobject_create_lua_state(void){
 	return L; 
 }
 
-struct orange_luaobject* orange_luaobject_new(const char *name){
-	struct orange_luaobject *self = calloc(1, sizeof(struct orange_luaobject)); 
-	assert(self); 
-	self->lua = _luaobject_create_lua_state(); 
-	self->name = malloc(strlen(name) + 1); 
-	strcpy(self->name, name); 
-	self->avl.key = self->name; 
-	luaL_openlibs(self->lua); 
-	orange_blob_init(&self->signature, 0, 0); 
-
-	// add proper lua paths
-	lua_getglobal(self->lua, "package"); 
-	lua_getfield(self->lua, -1, "path"); 
-	char newpath[255];
-	const char *dirs[] = {
-		getenv("JUCI_LUA_LIB_PATH"),
-		"./lualib/",
-		JUCI_LUA_LIB_PATH,
-	}; 
-	const char *lua_libs = 0; 
-	for(int c = 0; c < 3; c++){
-		lua_libs = dirs[c]; 
-		if(!lua_libs) continue; 
-		DIR *dir = opendir(lua_libs); 
-		if(dir) { closedir(dir); break; }
+int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
+	if (self == NULL || name == NULL) {
+		ERROR("orange_luaobject_new: Param is null!\n");
+		return -1;
 	}
-	if(!lua_libs) lua_libs = "./"; 
-	snprintf(newpath, 255, "%s/?.lua;%s/orange/?.lua;%s;?.lua", lua_libs, lua_libs, lua_tostring(self->lua, -1)); 
-	//TRACE("LUA: using lua path: %s\n", newpath); 
-	lua_pop(self->lua, 1); 
-	lua_pushstring(self->lua, newpath); 
-	lua_setfield(self->lua, -2, "path"); 
-	lua_pop(self->lua, 1); 
 
-	pthread_mutex_init(&self->lock, NULL); 
+	self->lua = _luaobject_create_lua_state();
+	if (self->lua == NULL) {
+		ERROR("orange_luaobject_new: Failed to create new lua state!\n");
 
-	return self; 
+		free(self);
+
+		return -1;
+	}
+
+	self->name = strdup(name);
+	if (self->name == NULL) {
+		ERROR("orange_luaobject_new: Failed to strdup plugin name!\n");
+
+		orange_luaobject_free_state(self);
+		free(self);
+
+		return -1;
+	}
+
+	if (orange_blob_init(&self->signature, NULL, 0) != 0) {
+		ERROR("orange_luaobject_new: Failed to initialize signature blob!\n");
+
+		free(self->name);
+		self->name = NULL;
+		orange_luaobject_free_state(self);
+		free(self);
+
+		return -1;
+	}
+
+	luaL_openlibs(self->lua);
+
+	const char * dirs[] = {
+		getenv("JUCI_LUA_LIB_PATH"),
+		JUCI_LUA_LIB_PATH
+	};
+
+	const char * lua_libs_path = NULL;
+	for (size_t i = 0; i < 2; ++i) {
+		if (dirs[i] == NULL) {
+			continue;
+		}
+
+		DIR * lib_directory = opendir(dirs[i]);
+		if (lib_directory != NULL) {
+			closedir(lib_directory);
+
+			lua_libs_path = dirs[i];
+
+			break;
+		}
+	}
+
+	if (lua_libs_path != NULL) {
+		lua_getglobal(self->lua, "package");
+		lua_getfield(self->lua, -1, "path");
+
+		char new_path[PATH_MAX];
+		const int snprintf_ret = snprintf(new_path, sizeof(new_path), "%s/?.lua;%s/orange/?.lua;%s;?.lua", lua_libs_path, lua_libs_path, lua_tostring(self->lua, -1));
+
+		if (snprintf_ret < 0 || snprintf_ret > sizeof(new_path)) {
+			ERROR("orange_luaobject_new: Failed to format lua library path in buffer!\n");
+
+			orange_blob_free(&self->signature);
+			free(self->name);
+			self->name = NULL;
+			orange_luaobject_free_state(self);
+			free(self);
+
+			return -1;
+		}
+
+		lua_pop(self->lua, 1);
+		lua_pushstring(self->lua, new_path);
+		lua_setfield(self->lua, -2, "path");
+		lua_pop(self->lua, 1);
+	}
+
+	pthread_mutex_init(&self->lock, NULL);
+
+	return 0;
 }
 
-void orange_luaobject_free_state(struct orange_luaobject *self){
-	if(!self->lua) return; 
-	lua_close(self->lua); 
-	self->lua = 0; 
+int orange_luaobject_free_state(struct orange_luaobject * self) {
+	if (self == NULL) {
+		ERROR("orange_luaobject_free_state: Self is null!\n");
+		return -1;
+	}
+
+	if (self->lua == NULL) {
+		ERROR("orange_luaobject_free_state: Lua state is null!\n");
+		return -1;
+	}
+
+	lua_close(self->lua);
+	self->lua = NULL;
+
+	return 0;
 }
 
-void orange_luaobject_delete(struct orange_luaobject **self){
-	orange_luaobject_free_state(*self); 
-	orange_blob_free(&(*self)->signature); 
-	free((*self)->name); 
-	pthread_mutex_destroy(&(*self)->lock); 
-	free(*self); 
-	*self = NULL; 
+int orange_luaobject_delete(struct orange_luaobject * self){
+	if (self == NULL) {
+		ERROR("orange_luaobject_delete: Self is null!\n");
+		return -1;
+	}
+
+	if (orange_luaobject_free_state(self) != 0) {
+		ERROR("orange_luaobject_delete: Failed to free lua state!\n");
+	}
+
+	if (self->signature.buf != NULL) { // In case the plugin hasn't been loaded yet
+		orange_blob_free(&self->signature);
+	}
+
+	free(self->name);
+	self->name = NULL;
+
+	pthread_mutex_destroy(&self->lock);
+
+	return 0;
 }
 
 int orange_luaobject_load(struct orange_luaobject * self, const char * file, struct orange_blob * signatures) {
 	pthread_mutex_lock(&self->lock); 
 
-	if(!self->lua) self->lua = _luaobject_create_lua_state();  
-	if(luaL_loadfile(self->lua, file) != 0){
-		ERROR("could not load plugin: %s\n", lua_tostring(self->lua, -1)); 
+	if(!self->lua) self->lua = _luaobject_create_lua_state();
+
+	if (luaL_loadfile(self->lua, file) != 0) {
+		ERROR("orange_luaobject_load: Failed to load plugin: %s\n", lua_tostring(self->lua, -1));
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
 	}
+
 	if(lua_pcall(self->lua, 0, 1, 0) != 0){
-		ERROR("could not run plugin: %s\n", lua_tostring(self->lua, -1)); 
+		ERROR("orange_luaobject_load: Failed to run plugin: %s\n", lua_tostring(self->lua, -1));
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
 	}

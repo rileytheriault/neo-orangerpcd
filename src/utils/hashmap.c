@@ -12,8 +12,6 @@
 #include "sha256.h"
 #include "internal.h"
 
-#include "string.h"
-
 /*
  * Flip bias target: < 0.5%
  *

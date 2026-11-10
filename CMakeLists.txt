@@ -4,9 +4,9 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-option(BUILD_MIPS "Build for MIPS:BE:32" ON)
+option(BUILD_MIPS "Build for MIPS:BE:32" OFF)
 option(BUILD_ARM "Build for ARM:LE:32" OFF)
-option(BUILD_X86_64 "Build for x86_64" OFF)
+option(BUILD_X86_64 "Build for x86_64" ON)
 
 if (BUILD_MIPS)
     set(SDK_BASE "/home/riley/toolchains/mips-15.05/staging_dir")
@@ -66,18 +66,21 @@ target_link_libraries(orange PRIVATE
 
 install(TARGETS orange DESTINATION lib)
 
-#add_executable(orangerpcd src/main.c)
-#
-#target_link_libraries(orangerpcd PRIVATE
-#        orange
-#        ubus
-#        ubox
-#        blobmsg_json
-#        uci
-#        lua
-#        pthread
-#        dl
-#        websockets
-#)
-#
-#install(TARGETS orangerpcd DESTINATION bin)
+if (BUILD_X86_64)
+    add_executable(orangerpcd src/main.c)
+
+    target_link_libraries(orangerpcd PRIVATE
+            orange
+            blobmsg_json
+            ubox
+            ubus
+            uci
+            lua
+            pthread
+            dl
+            websockets
+    )
+
+    install(TARGETS orangerpcd DESTINATION bin)
+endif()
+

@@ -1,27 +1,7 @@
 /** :ms-top-comment
-* +-------------------------------------------------------------------------------+
-* |                      ____                  _ _     _                          |
-* |                     / ___|_      _____  __| (_)___| |__                       |
-* |                     \___ \ \ /\ / / _ \/ _` | / __| '_ \                      |
-* |                      ___) \ V  V /  __/ (_| | \__ \ | | |                     |
-* |                     |____/ \_/\_/ \___|\__,_|_|___/_| |_|                     |
-* |                                                                               |
-* |               _____           _              _     _          _               |
-* |              | ____|_ __ ___ | |__   ___  __| | __| | ___  __| |              |
-* |              |  _| | '_ ` _ \| '_ \ / _ \/ _` |/ _` |/ _ \/ _` |              |
-* |              | |___| | | | | | |_) |  __/ (_| | (_| |  __/ (_| |              |
-* |              |_____|_| |_| |_|_.__/ \___|\__,_|\__,_|\___|\__,_|              |
-* |                                                                               |
-* |                       We design hardware and program it                       |
-* |                                                                               |
-* |               If you have software that needs to be developed or              |
-* |                      hardware that needs to be designed,                      |
-* |                               then get in touch!                              |
-* |                                                                               |
-* |                            info@swedishembedded.com                           |
-* +-------------------------------------------------------------------------------+
 *
-*                       This file is part of TheBoss Project
+* REWRITTEN BY: Riley J. Theriault (she/her)
+* EMAIL: rileyjtheriault@gmail.com
 *
 * FILE ............... src/main.c
 * AUTHOR ............. Martin K. Schröder
@@ -50,6 +30,7 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
+
 #include <time.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -59,15 +40,15 @@
 #include "rpc/orange_rpc.h"
 #include "websocket/orange_ws_server.h"
 
-pthread_mutex_t runlock; 
-pthread_cond_t runcond; 
-sig_atomic_t running;
+static pthread_mutex_t runlock;
+static pthread_cond_t runcond;
+static sig_atomic_t running;
 
 #define VERSION "1.0.0"
 
 int orange_debug_level = 0;
 
-static void handle_sigint(int sig){
+static void handle_sigint(int sig) {
 	DEBUG("Interrupted!\n"); 
 	running = false; 
 	pthread_mutex_lock(&runlock); 
@@ -75,18 +56,15 @@ static void handle_sigint(int sig){
 	pthread_mutex_unlock(&runlock); 
 }
 
-int main(int argc, char **argv){
+int main(const int argc, char ** argv) {
 	running = true; 
 
 	pthread_mutex_init(&runlock, NULL); 
 	pthread_cond_init(&runcond, NULL); 
 
-  	const char *www_root = "/www"; 
-	const char *listen_socket = "ws://127.0.0.1:5303"; 
-	const char *plugin_dir = "/usr/lib/orange/api/"; 
-	const char *pw_file = "/etc/orange/shadow"; 
-	const char *acl_dir = "";
-	int num_workers = 10; 
+	const char * listen_socket = "ws://127.0.0.1:5303";
+	const char * plugin_dir = "/usr/lib/orange/api/";
+	const char * acl_dir = "/usr/lib/orange/acl/";
 
 	LOG("neo-orangerpcd v%s\n", VERSION);
 	LOG("Lua JSON-RPC over websocket server\n");
@@ -94,79 +72,69 @@ int main(int argc, char **argv){
 	LOG("Original Author: Martin Schröder <mkschreder.uk@gmail.com>\n");
 
 	setlogmask(LOG_UPTO(LOG_INFO)); 
-	openlog("neoorangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
+	openlog("neo-orangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
 
-	int c = 0; 	
-	while((c = getopt(argc, argv, "d:l:p:vx:a:w:")) != -1){
-		switch(c){
-			case 'd': 
-				www_root = optarg; 
-				break; 
-			case 'a': 
-				acl_dir = optarg; 
-				break; 
+	int c = 0;
+	while ((c = getopt(argc, argv, "a:l:p:v:")) != -1) {
+		switch(c) {
+			case 'a':
+				acl_dir = optarg;
+				break;
 			case 'l':
 				listen_socket = optarg; 
-				break; 
-			case 'p': 
+				break;
+			case 'p':
 				plugin_dir = optarg; 
-				break; 
-			case 'v': 
+				break;
+			case 'v':
 				orange_debug_level++; 
-				break; 
-			case 'x': 
-				pw_file = optarg; 
-				break; 
-			case 'w':
-				num_workers = abs(atoi(optarg)); 
-				if(num_workers > 100) 
-					printf("WARNING: using more than 100 workers may not make sense!\n"); 
-				break; 
+				break;
 			default: break; 
 		}
 	}
-
-	#if !defined(CONFIG_THREADS)
-	num_workers = 0; 
-	printf("Note: threading is disabled!\n"); 
-	#else
-	printf("Threading is enabled! Running with %d workers.\n", num_workers); 
-	#endif
 	
-    orange_server_t server = orange_ws_server_new(www_root); 
+    orange_server_t server = orange_ws_server_new();
+	if (server == NULL) {
+		ERROR("main: Failed to create new websocket server!\n");
+		return 1;
+	}
 
-    if(orange_server_listen(server, listen_socket) < 0){
-        fprintf(stderr, "server could not listen on specified socket!\n"); 
-        return -1;                       
+    if (orange_server_listen(server, listen_socket) != 0) {
+    	ERROR("main: Server could not listen on specified socket!\n");
+    	orange_server_delete(server);
+        return 1;
     }
 
 	signal(SIGINT, handle_sigint); 
 	signal(SIGUSR1, handle_sigint); 
 
-	struct orange *app = orange_new(plugin_dir, pw_file, acl_dir); 
-
-	struct orange_rpc rpc; 
-	orange_rpc_init(&rpc, server, app, 5000000UL, num_workers); 
-
-	LOG("neoorangerpcd jsonrpc server started (%d)", getpid());
-
-	#if CONFIG_THREADS
-	// wait for abort
-	pthread_mutex_lock(&runlock); 
-	pthread_cond_wait(&runcond, &runlock); 
-	pthread_mutex_unlock(&runlock); 
-	#else 
-	while(running){
-		orange_rpc_process_requests(&rpc); 
+	struct orange * app = orange_new(plugin_dir, acl_dir);
+	if (app == NULL) {
+		ERROR("main: Failed to create new RPC context!\n");
+		orange_server_delete(server);
+		return 1;
 	}
-	#endif
 
-	DEBUG("cleaning up\n"); 
-	orange_rpc_deinit(&rpc); 
-	orange_server_delete(server); 
-	orange_delete(&app); 
+	struct orange_rpc * rpc = NULL;
 
-	LOG("neoorangerpcd jsonrpc server exiting (%d)", getpid());
+	if (orange_rpc_new(&rpc, server, app, 5000000UL) != 0) {
+		ERROR("main: Failed to initialize RPC thread!\n");
+		orange_delete(&app);
+		orange_server_delete(server);
+		return 1;
+	}
+
+	LOG("main: neo-orangerpcd JSON-RPC over websocket server started (%d)\n", getpid());
+
+	pthread_mutex_lock(&runlock);
+	pthread_cond_wait(&runcond, &runlock);
+	pthread_mutex_unlock(&runlock);
+
+	orange_rpc_delete(&rpc);
+	orange_delete(&app);
+	orange_server_delete(server);
+
+	LOG("main: neo-orangerpcd JSON-RPC over websocket server exiting (%d)\n", getpid());
 
 	pthread_mutex_destroy(&runlock); 
 	pthread_cond_destroy(&runcond); 

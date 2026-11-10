@@ -38,22 +38,6 @@
 
 struct orange;
 
-struct orange_rpc_worker_thread {
-	struct list_head list;
-	struct orange_rpc * self;
-	pthread_t thread;
-	uint64_t tid;
-};
-
-struct orange_peer {
-	struct list_head list;
-
-	uint32_t peer_id;
-	struct list_head outgoing_response_list;
-
-	pthread_mutex_t lock;
-};
-
 struct orange_rpc {
 	orange_server_t server;
 
@@ -65,9 +49,7 @@ struct orange_rpc {
 	int shutdown;
 };
 
-void orange_rpc_init(struct orange_rpc * self, orange_server_t server, struct orange * ctx, unsigned long long timeout_us, unsigned int num_workers);
-void orange_rpc_deinit(struct orange_rpc * self);
+int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, uint64_t timeout_us);
+void orange_rpc_delete(struct orange_rpc ** self);
 
 void orange_rpc_broadcast_event(struct orange_rpc * self, const char * name, const struct orange_blob_field * data);
-
-int orange_rpc_process_requests(struct orange_rpc * self);

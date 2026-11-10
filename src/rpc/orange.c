@@ -645,7 +645,7 @@ static int _orange_free_challenge(struct orange_challenge ** challenge) {
 	return 0;
 }
 
-struct orange * orange_new(const char * plugin_path, const char * pwfile, const char * acl_path ) {
+struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 	if (plugin_path == NULL || acl_path == NULL) {
 		ERROR("orange_new: Param is null!\n");
 		return NULL;

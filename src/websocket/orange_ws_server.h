@@ -50,7 +50,6 @@ struct orange_srv_ws {
 
     pthread_cond_t rx_signal;
 
-    const char * www_root;
     void * user_data;
     JSON_check jc;
 
@@ -107,5 +106,5 @@ struct orange_srv_ws_frame {
 #define MAX_WS_FRAME_SIZE 262144
 #define WS_MTU_SIZE 1500
 
-orange_server_t orange_ws_server_new(const char * www_root);
+orange_server_t orange_ws_server_new();
 

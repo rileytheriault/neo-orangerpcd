@@ -55,7 +55,10 @@ static int blob_field_init(struct orange_blob_field * attr, const uint32_t id, u
 
 //! Attepts to reallocate the buffer to fit the new payload data
 bool orange_blob_resize(struct orange_blob * buf, const uint32_t minlen) {
-	assert(minlen > 0 && minlen < BLOB_MAX_SIZE);
+	if (minlen == 0 || minlen >= ORANGE_BLOB_MAX_SIZE) {
+		ERROR("orange_blob_resize: Blob too large!\n");
+		return false;
+	}
 
 	uint32_t newsize = ((minlen / 256) + 1) * 256;
 	uint32_t cur_size = orange_blob_size(buf); 

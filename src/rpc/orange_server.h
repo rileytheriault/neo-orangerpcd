@@ -50,7 +50,6 @@ struct orange_server_api {
 
 #define orange_server_delete(sock) {(*sock)->destroy(sock); sock = NULL;} 
 #define orange_server_listen(sock, path) (*sock)->listen(sock, path)
-#define orange_server_connect(sock, path) (*sock)->connect(sock, path) 
 #define orange_server_send(sock, msg) (*sock)->send(sock, msg)
 #define orange_server_recv(sock, timeout, rpc, rpc_callback) (*sock)->recv(sock, timeout, rpc, rpc_callback)
 #define orange_server_get_userdata(sock) (*sock)->userdata(sock, NULL)

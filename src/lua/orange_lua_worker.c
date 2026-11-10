@@ -95,17 +95,21 @@ static void * _orange_lua_worker_thread(void * _self) {
                 ERROR("_orange_lua_worker_thread: Plugin path too long!\n");
                 orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
             } else {
-                struct orange_luaobject * plugin = orange_luaobject_new(task->object_name);
+                struct orange_luaobject plugin = { 0 };
 
-                if (plugin != NULL) {
-                    if (orange_luaobject_load(plugin, plugin_path, NULL) == 0) {
-                        orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &task->jsonrpc_response->message->buf);
+                if (orange_luaobject_new(&plugin, task->object_name) == 0) {
+                    if (orange_luaobject_load(&plugin, plugin_path, NULL) == 0) {
+                        orange_luaobject_call(&plugin, &task->session, task->method_name, task->args, &task->jsonrpc_response->message->buf);
                     } else {
                         orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
                     }
 
-                    orange_luaobject_delete(&plugin);
+                    if (orange_luaobject_delete(&plugin) != 0) {
+                        ERROR("_orange_lua_worker: Failed to free on-demand loaded plugin: %s!\n", task->object_name);
+                    }
                 } else {
+                    ERROR("_orange_lua_worker: Failed to create new luaobject for plugin: %s!\n", task->object_name);
+
                     orange_blob_add_jsonrpc_error(&task->jsonrpc_response->message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
                 }
             }
@@ -160,14 +164,9 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
     }
 
     DIR * dir = opendir(path);
-    if (!dir) {
+    if (dir == NULL) {
         ERROR("_orange_load_plugins: Could not open directory %s\n", path);
         return -ENOENT;
-    }
-
-    if (orange_blob_init(&self->plugin_signatures, NULL, 0) != 0) {
-        ERROR("_orange_load_plugins: Failed to create blob for plugin signatures!\n");
-        return -1;
     }
 
     const orange_blob_offset_t signature_table = orange_blob_open_table(&self->plugin_signatures);
@@ -216,22 +215,37 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
             object_name->ptr[object_name->len - 4] = '\0';
             object_name->len -= 4;
 
-            struct orange_luaobject * obj = orange_luaobject_new(object_name->ptr);
-
-            if (orange_luaobject_load(obj, filename, &self->plugin_signatures) != 0) {
-                ERROR("_orange_load_plugins: Could not load plugin %s\n", filename);
-                orange_luaobject_delete(&obj);
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
+            size_t plugin_idx = 0;
+            if (orange_hashmap_emplace(self->plugins, object_name, NULL, &plugin_idx) != 0) {
+                ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
                 orange_string_delete(&object_name);
                 continue;
             }
 
-            INFO("_orange_load_plugins: Successfully loaded plugin %s of %s at base %s\n", object_name->ptr, filename, base_path);
+            struct orange_luaobject * plugin = ORANGE_HASHMAP_GET_INDEX_VALUE(self->plugins, plugin_idx, struct orange_luaobject);
+            if (orange_luaobject_new(plugin, object_name->ptr) != 0) {
+                ERROR("_orange_load_plugins: Failed to create new luaobject for plugin: %s!\n", filename);
 
-#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-            size_t plugin_idx = 0;
-            if (orange_hashmap_emplace(self->plugins, object_name, (void *)(obj), &plugin_idx) != 0) {
-                ERROR("_orange_load_plugins: Trying to load plugin for object that already exists in the directory!\n");
-                orange_luaobject_delete(&obj);
+                if (orange_hashmap_remove(self->plugins, object_name) != 0) {
+                    ERROR("_orange_load_plugins: Failed to remove plugin that failed to load from map!\n");
+                }
+
+                orange_string_delete(&object_name);
+                continue;
+            }
+
+            if (orange_luaobject_load(plugin, filename, &self->plugin_signatures) != 0) {
+                ERROR("_orange_load_plugins: Could not load plugin %s\n", filename);
+
+                if (orange_luaobject_delete(plugin) != 0) {
+                    ERROR("_orange_load_plugins: Failed to free state for that failed to load!\n");
+                }
+
+                if (orange_hashmap_remove(self->plugins, object_name) != 0) {
+                    ERROR("_orange_load_plugins: Failed to remove plugin that failed to load from map!\n");
+                }
+
                 orange_string_delete(&object_name);
                 continue;
             }
@@ -240,7 +254,28 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
                 ERROR("_orange_load_plugins: Failed to free temporary object name string wrapper!\n");
             }
 #else
-            orange_luaobject_delete(&obj);
+            struct orange_luaobject plugin = { 0 };
+            if (orange_luaobject_new(&plugin, object_name->ptr) != 0) {
+                ERROR("_orange_load_plugins: Failed to create new luaobject for plugin: %s!\n", filename);
+
+                orange_string_delete(&object_name);
+                continue;
+            }
+
+            if (orange_luaobject_load(&plugin, filename, &self->plugin_signatures) != 0) {
+                ERROR("_orange_load_plugins: Could not load plugin %s\n", filename);
+
+                if (orange_luaobject_delete(&plugin) != 0) {
+                    ERROR("_orange_load_plugins: Failed to free state for that failed to load!\n");
+                }
+
+                orange_string_delete(&object_name);
+                continue;
+            }
+
+            if (orange_luaobject_delete(&plugin) != 0) {
+                ERROR("_orange_load_plugins: Failed to free temporarily loaded plugin!\n");
+            }
 
             if (orange_string_delete(&object_name) != 0) {
                 ERROR("_orange_load_plugins: Failed to delete object name string!\n");
@@ -292,9 +327,7 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
     if (worker->plugin_path == NULL) {
         ERROR("orange_lua_worker_init: Failed to strdup lua plugin path!\n");
 
-        if (worker != NULL) {
-            free(worker);
-        }
+        free(worker);
 
         return -1;
     }
@@ -304,17 +337,17 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
                            _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
         ERROR("orange_lua_worker_init: Failed to create new hashmap for plugins!\n");
 
-        if (worker->plugin_path != NULL) {
-            free(worker->plugin_path);
-        }
-
-        if (worker != NULL) {
-            free(worker);
-        }
+        free(worker->plugin_path);
+        free(worker);
 
         return -1;
     }
 #endif
+
+    if (orange_blob_init(&worker->plugin_signatures, NULL, 0) != 0) {
+        ERROR("_orange_load_plugins: Failed to create blob for plugin signatures!\n");
+        return -1;
+    }
 
     _orange_load_plugins(worker, worker->plugin_path, NULL);
 
@@ -343,6 +376,8 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
 
     pthread_mutex_destroy(&worker->queue_lock);
 
+    orange_blob_free(&worker->plugin_signatures);
+
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
     ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(worker->plugins) {
         struct orange_string * key = ORANGE_HASHMAP_GET_INDEX_KEY(worker->plugins, i, struct orange_string);
@@ -353,20 +388,20 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
             key->ptr = NULL;
         }
 
-        orange_luaobject_free_state(value);
+        if (orange_luaobject_delete(value) != 0) {
+            ERROR("orange_lua_worker_delete: Failed to delete plugin!\n");
+        }
     }
 
     if (orange_hashmap_delete(&worker->plugins) != 0) {
         ERROR("orange_lua_worker_delete: Failed to delete plugin hashmap!\n");
-        return -1;
     }
 #endif
 
     list_del_init(&worker->pending_task_queue);
 
-    if (worker != NULL) {
-        free(worker);
-    }
+    free(worker->plugin_path);
+    free(worker);
 
     *self = NULL;
 
