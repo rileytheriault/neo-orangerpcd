@@ -75,7 +75,7 @@ static void sha256_transform(struct sha256_context * context, const uint8_t * bl
     uint32_t g = context->state[6];
     uint32_t h = context->state[7];
 
-    uint8_t aligned_block[64];
+    uint8_t aligned_block[SHA256_BLOCK_SIZE];
     memcpy(aligned_block, block, sizeof(aligned_block));
 
     uint32_t w[64];

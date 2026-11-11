@@ -314,11 +314,9 @@ int orange_user_new(struct orange_string * username, struct orange_user * self) 
 	}
 
 	self->username = username;
-
-	if (self->username == NULL) {
-		ERROR("orange_user_new: self->username is null!\n");
-		return -1;
-	}
+	self->has_totp = false;
+	self->totp_time_step = 0;
+	self->totp_secret = NULL;
 
 	avl_init(&self->acl_scopes, avl_strcmp, false, NULL);
 
@@ -358,6 +356,10 @@ int orange_user_delete(struct orange_user * self) {
 
 	orange_string_delete(&self->username);
 
+	if (self->totp_secret != NULL) {
+		orange_string_delete(&self->totp_secret);
+	}
+
 	return 0;
 }
 
@@ -365,4 +367,15 @@ int orange_user_add_acl(struct orange_user * self, const char * acl, const char 
 	return _load_user_acls(self, acl_directory, acl);
 }
 
+int orange_user_add_totp(struct orange_user * self, struct orange_string * totp_secret, const uint32_t time_step) {
+	if (self == NULL || totp_secret == NULL || time_step == 0) {
+		ERROR("orange_user_add_totp: Param is null!\n");
+		return -1;
+	}
 
+	self->has_totp = true;
+	self->totp_time_step = time_step;
+	self->totp_secret = totp_secret;
+
+	return 0;
+}

@@ -48,40 +48,6 @@ struct orange_session_data {
 	struct orange_blob_field * attr;
 };
 
-int orange_session_generate_sid(const struct orange_string * sid, const size_t sid_buf_size) {
-	unsigned char buf[32] = { 0 };
-
-	if (sid == NULL || sid->ptr == NULL) {
-		ERROR("_generate_sid: Session ID param is null!\n");
-		return -1;
-	}
-
-	if (sid_buf_size <= sizeof(buf) * 2) {
-		ERROR("_generate_sid: Session ID buffer too small!\n");
-		return -1;
-	}
-
-	FILE * urandom = fopen("/dev/urandom", "r");
-	if (urandom == NULL) {
-		ERROR("_generate_sid: Failed to open /dev/urandom!\n");
-		return -1;
-	}
-
-	const int ret = fread(buf, 1, sizeof(buf), urandom);
-	fclose(urandom);
-
-	if (ret != sizeof(buf)) {
-		ERROR("_generate_sid: fread returned error: %u\n", ret);
-		return ret;
-	}
-
-	for (uint32_t i = 0; i < sizeof(buf); ++i) {
-		snprintf(&sid->ptr[i * 2], 3, "%02x", buf[i]);
-	}
-
-	return 0;
-}
-
 int orange_session_new(struct orange_user * user, const uint64_t timeout_s, struct orange_session * self, const struct orange_string * sid) {
 	if (user == NULL || self == NULL || sid == NULL) {
 		ERROR("orange_session_new: Param is null!\n");

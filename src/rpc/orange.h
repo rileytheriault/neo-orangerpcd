@@ -101,10 +101,12 @@ int orange_init_lua_worker(struct orange * self, orange_server_t websocker_serve
 int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size, enum orange_shadow_hash_type * hash_type);
 int orange_create_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_challenge ** new_challenge);
 
-int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, uint64_t peer_id, struct orange_blob * response_buffer);
+int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge,
+	const char * totp_response, uint64_t peer_id, struct orange_blob * response_buffer);
 int orange_logout(struct orange * self, const char * sid, struct orange_blob * response_buffer);
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_message * call_message, struct orange_jsonrpc_response * jsonrpc_response);
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args,
+	struct orange_jsonrpc_response * jsonrpc_response);
 
 int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * out);
 

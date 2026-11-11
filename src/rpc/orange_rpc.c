@@ -164,7 +164,7 @@ static int _rpcmsg_parse_call(const struct orange_blob_field * params, const cha
 		{ .type = BLOB_FIELD_TABLE, .value = NULL } // args
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 4) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 4, true) != 0) {
 		ERROR("_rpcmsg_parse_call: Failed to parse incoming JSON-RPC call request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -215,7 +215,7 @@ static int _rpcmsg_parse_list(const struct orange_blob_field * params, const cha
 		{ .type = BLOB_FIELD_STRING, .value = NULL } // path
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 2) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 2, true) != 0) {
 		ERROR("_rpcmsg_parse_list: Failed to parse incoming JSON-RPC list request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -263,7 +263,7 @@ static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, cons
 		{ .type = BLOB_FIELD_STRING, .value = NULL } // username
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 1) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
 		ERROR("_rpcmsg_parse_challenge: Failed to parse incoming JSON-RPC challenge request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -292,7 +292,9 @@ static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, cons
 	return 0;
 }
 
-static int _rpcmsg_parse_login(const struct orange_blob_field * params, const char ** username, const char ** client_response, const char ** client_challenge, struct orange_blob * response_buffer) {
+static int _rpcmsg_parse_login(const struct orange_blob_field * params, const char ** username, const char ** client_response,
+	const char ** client_challenge, const char ** totp_response, struct orange_blob * response_buffer) {
+
 	if (response_buffer == NULL) {
 		ERROR("_rpcmsg_parse_login: Response buffer is null!\n");
 		return -1;
@@ -309,10 +311,11 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	struct orange_blob_policy policy[] = {
 		{ .type = BLOB_FIELD_STRING, .value = NULL }, // username
 		{ .type = BLOB_FIELD_STRING, .value = NULL }, // challenge response
-		{ .type = BLOB_FIELD_STRING, .value = NULL } // client challenge
+		{ .type = BLOB_FIELD_STRING, .value = NULL }, // client challenge
+		{ .type = BLOB_FIELD_STRING, .value = NULL } // totp response
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 3) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 4, false) != 0) {
 		ERROR("_rpcmsg_parse_login: Failed to parse incoming JSON-RPC login request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -364,6 +367,17 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 		return -1;
 	}
 
+	if (policy[3].value != NULL) {
+		*totp_response = orange_blob_field_get_string(policy[3].value);
+		if (*totp_response == NULL || strlen(*totp_response) != SHA256_HASH_SIZE * 2) {
+			ERROR("_rpcmsg_parse_login: Invalid TOTP response!\n");
+
+			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
+
+			return -1;
+		}
+	}
+
 	return 0;
 }
 
@@ -385,7 +399,7 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 1) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
 		ERROR("_rpcmsg_parse_logout: Failed to parse incoming JSON-RPC logout request!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
@@ -433,7 +447,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		return -1;
 	}
 
-	if(orange_debug_level >= JUCI_DBG_DEBUG){
+	if(orange_debug_level >= ORANGE_DBG_DEBUG){
 		DEBUG("_orange_rpc_process_request: Got message from %llu: ", incoming_message->peer);
 		orange_blob_dump_json(&incoming_message->buf);
 	}
@@ -482,7 +496,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		const struct orange_blob_field * request_arguments_list = NULL;
 
 		if (_rpcmsg_parse_call(params, &sid, &object, &method, &request_arguments_list, &result->buf) == 0) {
-			if (orange_call(self->ctx, sid, object, method, incoming_message, jsonrpc_response) == 1) {
+			if (orange_call(self->ctx, sid, object, method, request_arguments_list, jsonrpc_response) == 1) {
 				return DEFERRED_STATUS; // lua worker thread frees jsonrpc response
 			}
 		}
@@ -551,8 +565,9 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		const char * username = NULL;
 		const char * client_response = NULL;
 		const char * client_challenge = NULL;
+		const char * totp_response = NULL;
 
-		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &result->buf) == 0) {
+		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &totp_response, &result->buf) == 0) {
 			char * ip_address = NULL;
 			if (orange_server_get_client_ip(self->server, incoming_message->peer, &ip_address) != 0) {
 				ERROR("_orange_rpc_process_request (login): Failed to get client ip address!\n");
@@ -562,7 +577,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 				LOG("_orange_rpc_process_request (login): Login attempt for user %s received from ip: %s\n", username, ip_address);
 				free(ip_address);
 
-				if (orange_login(self->ctx, username, client_response, client_challenge, incoming_message->peer, &result->buf) < 0) {
+				if (orange_login(self->ctx, username, client_response, client_challenge, totp_response, incoming_message->peer, &result->buf) < 0) {
 					ERROR("_orange_rpc_process_request (login): Login returned error status code when attempting login!\n");
 				}
 
@@ -639,7 +654,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 		pthread_mutex_lock(&client->lock);
 
-		if (orange_debug_level >= JUCI_DBG_TRACE){
+		if (orange_debug_level >= ORANGE_DBG_TRACE){
 			TRACE("_orange_rpc_serve_client_callback: Sending back: ");
 			orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)));
 		}

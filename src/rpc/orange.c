@@ -51,30 +51,68 @@
 #include "../lua/orange_lua.h"
 #include "../lua/orange_luaobject.h"
 #include "../lua/orange_lua_worker.h"
+#include "../utils/random.h"
+#include "../utils/totp.h"
 
 #define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
 
-static void _orange_user_load_acls(struct orange_user * self, const struct uci_section * section, const char * acl_directory) {
+static int _orange_user_load_config(struct orange_user * self, const struct uci_section * section, const char * acl_directory) {
 	struct uci_element * element = NULL;
+
+	bool totp_enabled = false;
+	uint32_t totp_time_step = 0;
+	struct orange_string * totp_secret = NULL;
 
 	uci_foreach_element(&section->options, element) {
 		const struct uci_option * option = uci_to_option(element);
 
-		if (option->type != UCI_TYPE_LIST) {
-			continue;
+		if (option->type == UCI_TYPE_LIST && strcmp(option->e.name, "acls") == 0) {
+			const struct uci_element * list_item = NULL;
+			uci_foreach_element(&option->v.list, list_item) {
+				INFO("_orange_user_load_acls: Loading acl '%s' for user %s\n", list_item->name, self->username->ptr);
+				orange_user_add_acl(self, list_item->name, strlen(acl_directory) > 0 ? acl_directory : JUCI_ACL_DIR_PATH);
+			}
 		}
 
-		if (strcmp(option->e.name, "acls") != 0) {
-			continue;
-		}
+		if (option->type == UCI_TYPE_STRING) {
+			if (strcmp(option->e.name, "totp_enabled") == 0 && strcmp(option->v.string, "1") == 0) {
+				totp_enabled = true;
+			} else if (strcmp(option->e.name, "totp_time_step") == 0) {
+				errno = 0;
+				const long int val = strtol(option->v.string, NULL, 10);
 
-		const struct uci_element * list_item = NULL;
-		uci_foreach_element(&option->v.list, list_item) {
-			INFO("_orange_user_load_acls: Loading acl '%s' for user %s\n", list_item->name, self->username->ptr);
-			orange_user_add_acl(self, list_item->name, strlen(acl_directory) > 0 ? acl_directory : JUCI_ACL_DIR_PATH);
+				if (val == 0 || (errno == ERANGE && (val == LONG_MAX || val == LONG_MIN))) {
+					ERROR("_orange_user_load_acls: Failed to load TOTP time step from UCI config!\n");
+					return -1;
+				}
+
+				totp_time_step = val;
+			} else if (strcmp(option->e.name, "totp_secret") == 0) {
+				if (orange_string_new(&totp_secret, option->v.string)) {
+					ERROR("_orange_user_load_acls: Failed to allocate string for TOTP secret!\n");
+					return -1;
+				}
+			}
 		}
 	}
+
+	if (totp_enabled) {
+		if (totp_secret == NULL) {
+			ERROR("_orange_user_load_acls: TOTP secret missing from UCI config!\n");
+			return -1;
+		}
+
+		if (totp_time_step == 0) {
+			ERROR("_orange_user_load_acls: TOTP time step missing from UCI config!\n");
+			orange_string_delete(&totp_secret);
+			return -1;
+		}
+
+		orange_user_add_totp(self, totp_secret, totp_time_step);
+	}
+
+	return 0;
 }
 
 static bool _cmp_string(const void * left, const void * right) {
@@ -133,7 +171,7 @@ static int _orange_free_lockouts(const struct orange * self) {
 	return 0;
 }
 
-static int _orange_load_users(struct orange * self) {
+static int _orange_load_users(const struct orange * self) {
 	if (self == NULL) {
 		ERROR("_orange_load_users: Self is null!\n");
 		return -1;
@@ -236,12 +274,20 @@ static int _orange_load_users(struct orange * self) {
 		if (orange_user_new(username_string, user) != 0) {
 			ERROR("_orange_load_users: Failed to create new orange_user for account %s\n", username);
 
+			orange_hashmap_remove(self->users, username_string);
 			uci_free_context(uci);
 
 			return -1;
 		}
 
-		_orange_user_load_acls(user, s, self->acl_path);
+		if (_orange_user_load_config(user, s, self->acl_path) != 0) {
+			ERROR("_orange_load_users: Failed to load config for user: %s!\n", username);
+
+			orange_hashmap_remove(self->users, username_string);
+			uci_free_context(uci);
+
+			return -1;
+		}
 
 		LOG("_orange_load_users: Loaded user %s from UCI config.\n", username);
 	}
@@ -331,7 +377,7 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 		return -1;
 	}
 
-	char line[1024];
+	char line[2048];
 	char * hash = NULL;
 
 	sha256_explicit_bzero(line, sizeof(line));
@@ -561,40 +607,59 @@ static int _try_auth_md5(const char * username, const char * client_response, co
 }
 #endif
 
-static int _generate_server_challenge(char * server_challenge, const uint32_t challenge_buf_size) {
-	uint8_t buffer[32] = { 0 };
-
-	if (server_challenge == NULL) {
-		ERROR("_generate_server_challenge: Server challenge buffer is null!\n");
+static int _try_auth_totp(const struct orange_user * user, const char * totp_response, const char * server_challenge, bool * auth_success) {
+	if (user == NULL || server_challenge == NULL || auth_success == NULL) {
+		ERROR("_try_auth_totp: Param is null!\n");
 		return -1;
 	}
 
-	if (challenge_buf_size <= (sizeof(buffer) * 2)) {
-		ERROR("_generate_server_challenge: Server challenge buffer is too small!\n");
+	if (!user->has_totp) {
+		*auth_success = true;
+		return 0;
+	}
+
+	if (totp_response == NULL) {
+		*auth_success = false;
+		return 0;
+	}
+
+	uint8_t secret_bytes[256];
+	size_t secret_size = sizeof(secret_bytes);
+	if (totp_base32_to_bytes(user->totp_secret->ptr, secret_bytes, &secret_size) != 0) {
+		ERROR("_try_auth_totp: Failed to convert TOTP secret to raw bytes!\n");
+		sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
 		return -1;
 	}
 
-	FILE * urandom = fopen("/dev/urandom", "r");
-
-	if (urandom == NULL) {
-		ERROR("_generate_server_challenge: Failed to open /dev/urandom to create server challenge.\n");
+	char expected_totp[32];
+	if (totp_generate_hmac_sha1(secret_bytes, secret_size, user->totp_time_step, 6, expected_totp, sizeof(expected_totp)) != 0) {
+		ERROR("_try_auth_totp: Failed to generate expected TOTP!\n");
+		sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
 		return -1;
 	}
 
-	if (fread(buffer, 1, sizeof(buffer), urandom) != sizeof(buffer)) {
-		ERROR("_generate_server_challenge: Failed to read from /dev/urandom to create server challenge.\n");
-		fclose(urandom);
-		return -1;
+	struct hmac_sha256_context context;
+	hmac_sha256_init(&context, expected_totp, strlen(expected_totp));
+	hmac_sha256_update(&context, server_challenge, strlen(server_challenge));
+
+	uint8_t digest[SHA256_HASH_SIZE];
+	hmac_sha256_digest(&context, digest);
+
+	DEBUG("expected totp: %s\n", expected_totp);
+
+	sha256_explicit_bzero(expected_totp, sizeof(expected_totp));
+
+	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
+	for (uint32_t i = 0; i < sizeof(digest); ++i) {
+		snprintf(expected_response + (i << 1), 3, "%02x", digest[i]);
 	}
 
-	fclose(urandom);
+	sha256_explicit_bzero(digest, sizeof(digest));
 
-	for (uint32_t i = 0; i < sizeof(buffer); ++i) {
-		snprintf(&server_challenge[i * 2], 3, "%02x", buffer[i]);
-	}
-	server_challenge[sizeof(buffer) * 2] = '\0';
+	DEBUG("expected response: %s\n", expected_response);
 
-	sha256_explicit_bzero(buffer, sizeof(buffer));
+	*auth_success = strncmp(expected_response, totp_response, SHA256_HASH_SIZE * 2) == 0;
+	sha256_explicit_bzero(expected_response, sizeof(expected_response));
 
 	return 0;
 }
@@ -948,7 +1013,7 @@ int orange_create_challenge(struct orange * self, const char * username, const u
 		return -1;
 	}
 
-	if (_generate_server_challenge(challenge->server_challenge, sizeof(challenge->server_challenge)) != 0) {
+	if (generate_random_hex(challenge->server_challenge, 32, sizeof(challenge->server_challenge)) != 0) {
 		ERROR("orange_create_challenge: Failed to generate server challenge!\n");
 		pthread_mutex_unlock(&self->lock);
 		return -1;
@@ -1039,7 +1104,9 @@ static int _orange_get_challenge(const struct orange * self, const uint64_t chal
 	return 0;
 }
 
-int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge, const uint64_t peer_id, struct orange_blob * response_buffer) {
+int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge,
+	const char * totp_response, const uint64_t peer_id, struct orange_blob * response_buffer) {
+
 	if (response_buffer == NULL) {
 		ERROR("orange_login: Response buffer is null!\n");
 		return -1;
@@ -1087,8 +1154,6 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 		return -1;
 	}
-
-	_prune_sessions(self);
 
 	const struct orange_string username_string = { .ptr = (char *)(username), .len = strlen(username) };
 
@@ -1168,26 +1233,39 @@ int orange_login(struct orange * self, const char * username, const char * clien
 	}
 #endif
 
-	if (auth_success) {
+	bool totp_success = false;
+	if (_try_auth_totp(user, totp_response, challenge->server_challenge, &totp_success) != 0) {
+		ERROR("orange_login: Failed to try TOTP authentication for user %s!\n", username);
+
+		pthread_mutex_unlock(&self->lock);
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		return -1;
+	}
+
+	if (_orange_delete_challenge(self, challenge_id) != 0) {
+		ERROR("orange_login: Failed to delete pending challenge for user %s!\n", username);
+
+		sha256_explicit_bzero(server_response, sizeof(server_response));
+
+		pthread_mutex_unlock(&self->lock);
+
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
+
+		return -1;
+	}
+
+	if (auth_success && totp_success) {
 		LOG("orange_login: Login success for user %s\n", username);
 
 		lockout->failed_attempts = 0;
 		lockout->lockout_count = 0;
 
-		if (_orange_delete_challenge(self, challenge_id) != 0) {
-			ERROR("orange_login: Failed to delete pending challenge for user %s after successful login!\n", username);
-
-			sha256_explicit_bzero(server_response, sizeof(server_response));
-
-			pthread_mutex_unlock(&self->lock);
-
-			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-			return -1;
-		}
+		_prune_sessions(self);
 
 		const struct orange_string sid = { .ptr = calloc(1, 65), .len = 64 };
-		if (sid.ptr == NULL || orange_session_generate_sid(&sid, 65) != 0) {
+		if (sid.ptr == NULL || generate_random_hex(sid.ptr, 32, 65)) {
 			ERROR("orange_login: Failed to create new session ID for user %s\n", username);
 
 			sha256_explicit_bzero(server_response, sizeof(server_response));
@@ -1326,7 +1404,7 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * r
 	return 0; 
 }
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_message * call_message, struct orange_jsonrpc_response * jsonrpc_response) {
+int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args, struct orange_jsonrpc_response * jsonrpc_response) {
 	if (jsonrpc_response == NULL || jsonrpc_response->message == NULL) {
 		ERROR("orange_call: Response buffer is null!\n");
 		return -1;
@@ -1334,7 +1412,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 
 	struct orange_blob * response_buffer = &jsonrpc_response->message->buf;
 
-	if (self == NULL || sid == NULL || object == NULL || method == NULL || call_message == NULL) {
+	if (self == NULL || sid == NULL || object == NULL || method == NULL || args == NULL) {
 		ERROR("orange_call: Param is null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
@@ -1404,99 +1482,28 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		return 0;
 	}
 
-	/* NOTE: 
-		some libraries in openwrt are nutoriously hard to use correctly in lua
-		when you have multiple lua contexts present in your application.  LUA
-		itself is designed to be fully encapsulated, but openwrt libraries are
-		completely the opposite. 
-		- Example: iwinfo. If you use iwinfo in two lua contexts in the same
-		  application, you get wrong information at best - crash at worst. 
-		- Proper solution: write libraries so they don't have these issues
-		- Plausable solution: do not load any openwrt .so lua plugins in lua
-		  scripts and call external processes instead (ubus does it this way)
-		- Hackery solution: add a new permission 's' that specifies that this
-		  call is 'special' and should run inside the default lua context that
-		  was created when the plugin for it was loaded. 
-	*/
-
 	pthread_mutex_unlock(&self->lock);
 
-	struct orange_message * lua_message = NULL;
-
-	if (orange_message_clone(call_message, &lua_message) != 0) {
-		ERROR("orange_call: Failed to clone call message!\n");
+	struct orange_blob * args_blob = calloc(1, sizeof(struct orange_blob));
+	if (args_blob == NULL) {
+		ERROR("orange_call: Failed to allocate new blob for call arguments!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
 		return -1;
 	}
 
-	struct orange_blob_policy message_policy[] = {
-		{ .name = "params", .type = BLOB_FIELD_ARRAY, .value = NULL }
-	};
-
-	const struct orange_blob_field * blob = orange_blob_field_first_child(orange_blob_head(&lua_message->buf));
-
-	if (orange_blob_field_parse_table_values(blob, message_policy, 1) != 0) {
-		ERROR("orange_call: Failed to parse cloned message!\n");
+	if (orange_blob_init(args_blob, NULL, 0) != 0) {
+		ERROR("orange_call: Failed to initialize new blob for call arguments!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		if (orange_message_delete(&lua_message) != 0) {
-			ERROR("orange_call: Failed to delete cloned message!\n");
-		}
 
 		return -1;
 	}
 
-	if (message_policy[0].value == NULL) {
-		ERROR("orange_call: Failed to parse cloned message!\n");
+	const struct orange_blob_field * lua_args = orange_blob_put_attr(args_blob, args);
 
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		if (orange_message_delete(&lua_message) != 0) {
-			ERROR("orange_call: Failed to delete cloned message!\n");
-		}
-
-		return -1;
-	}
-
-	const struct orange_blob_field * params = message_policy[0].value;
-
-	struct orange_blob_policy call_policy[] = {
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // object
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // method
-		{ .type = BLOB_FIELD_TABLE, .value = NULL } // args
-	};
-
-	if (orange_blob_field_parse_array_values(params, call_policy, 4) != 0) {
-		ERROR("orange_call: Failed to parse cloned message!\n");
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		if (orange_message_delete(&lua_message) != 0) {
-			ERROR("orange_call: Failed to delete cloned message!\n");
-		}
-
-		return -1;
-	}
-
-	if (call_policy[0].value == NULL || call_policy[1].value == NULL || call_policy[2].value == NULL || call_policy[3].value == NULL) {
-		ERROR("orange_call: Failed to parse cloned message!\n");
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		if (orange_message_delete(&lua_message) != 0) {
-			ERROR("orange_call: Failed to delete cloned message!\n");
-		}
-
-		return -1;
-	}
-
-	const struct orange_blob_field * args = call_policy[3].value;
-
-	if (orange_lua_worker_create_task(&self->lua_worker, session, object, method, lua_message, args, jsonrpc_response) != 0) {
+	if (orange_lua_worker_create_task(&self->lua_worker, session, object, method, args_blob, lua_args, jsonrpc_response) != 0) {
 		ERROR("orange_call: Failed to create new deferred lua task!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);

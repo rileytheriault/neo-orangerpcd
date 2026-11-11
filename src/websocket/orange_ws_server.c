@@ -52,7 +52,7 @@
 #include "../rpc/json_rpc.h"
 #include "../utils/sha256.h"
 
-static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, struct orange_srv_ws_frame ** out) {
+static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, struct orange_srv_ws_frame ** out, const uint8_t jsonrpc_flags) {
 	if (message == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Message is null!\n");
 		return -1;
@@ -72,6 +72,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, st
 	char * json = orange_blob_field_to_json(message);
 	if (json == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Failed to convert binary blob to JSON!\n");
+		free(self);
 		return -1;
 	}
 
@@ -81,10 +82,8 @@ static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, st
 	if (frame_size > MAX_WS_FRAME_SIZE) {
 		ERROR("_orange_srv_ws_frame_new: Frame size exceeds limit! Discarding!\n");
 
-		if (json != NULL) {
-			free(json);
-			json = NULL;
-		}
+		free(json);
+		free(self);
 
 		return -1;
 	}
@@ -94,14 +93,20 @@ static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, st
 
 	if (self->buffer == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Failed to allocate buffer for response frame!\n");
+
+		free(json);
+		free(self);
+
 		return -1;
 	}
 
 	memcpy(self->buffer + LWS_SEND_BUFFER_PRE_PADDING, json, self->length);
-	if (json != NULL) {
-		free(json);
-		json = NULL;
+
+	if (jsonrpc_flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
+		sha256_explicit_bzero(json, json_length);
 	}
+
+	free(json);
 
 	self->sent_bytes = 0;
 
@@ -936,7 +941,7 @@ static int _websocket_send(orange_server_t socket, const struct orange_jsonrpc_r
 
 			struct orange_srv_ws_frame * frame = NULL;
 
-			if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame) != 0) {
+			if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame, response->flags) != 0) {
 				ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 				pthread_mutex_unlock(&self->qlock);
@@ -1008,7 +1013,7 @@ static int _websocket_send(orange_server_t socket, const struct orange_jsonrpc_r
 
 		struct orange_srv_ws_frame * frame = NULL;
 
-		if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame) != 0) {
+		if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame, response->flags) != 0) {
 			ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 			pthread_mutex_unlock(&client->lock);

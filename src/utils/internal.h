@@ -40,10 +40,10 @@
 #error "Lua headers not found!"
 #endif
 
-#define JUCI_DBG_NONE 0
-#define JUCI_DBG_INFO 1
-#define JUCI_DBG_DEBUG 2
-#define JUCI_DBG_TRACE 3
+#define ORANGE_DBG_NONE 0
+#define ORANGE_DBG_INFO 1
+#define ORANGE_DBG_DEBUG 2
+#define ORANGE_DBG_TRACE 3
 
 #define ORANGE_LOGGING_ENABLED 1
 
@@ -117,39 +117,39 @@ static void _orange_syslog_verbose(const int32_t priority, const char * file, co
 #if ORANGE_LOGGING_ENABLED
 #define TRACE(...) \
 	do { \
-		if (orange_debug_level >= JUCI_DBG_TRACE) { \
+		if (orange_debug_level >= ORANGE_DBG_TRACE) { \
 			_orange_log_verbose(stdout, __FILE_NAME__, __LINE__, "TRACE", __VA_ARGS__); \
 			_orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __LINE__, __VA_ARGS__); \
 		} \
-	} while (false)
+	} while (0)
 
 #define DEBUG(...) \
 	do { \
-		if (orange_debug_level >= JUCI_DBG_DEBUG) { \
+		if (orange_debug_level >= ORANGE_DBG_DEBUG) { \
 			_orange_log_verbose(stdout, __FILE_NAME__, __LINE__, "DEBUG", __VA_ARGS__); \
 			_orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __LINE__, __VA_ARGS__); \
 		} \
-	} while (false)
+	} while (0)
 
 #define INFO(...) \
 	do { \
-		if (orange_debug_level >= JUCI_DBG_INFO) { \
+		if (orange_debug_level >= ORANGE_DBG_INFO) { \
 			_orange_log_verbose(stdout, __FILE_NAME__, __LINE__, "INFO", __VA_ARGS__); \
 			_orange_syslog_verbose(LOG_INFO, __FILE_NAME__, __LINE__, __VA_ARGS__); \
 		} \
-	} while (false)
+	} while (0)
 
 #define ERROR(...) \
 	do { \
 		_orange_log_verbose(stderr, __FILE_NAME__, __LINE__, "ERROR", __VA_ARGS__); \
 		_orange_syslog_verbose(LOG_ERR, __FILE_NAME__, __LINE__, __VA_ARGS__); \
-	} while (false)
+	} while (0)
 
 #define LOG(...) \
 	do { \
 		_orange_log(stdout, "LOG", __VA_ARGS__); \
 		syslog(LOG_NOTICE, __VA_ARGS__); \
-	} while (false)
+	} while (0)
 #else
 #define TRACE(...) do { } while (false)
 #define DEBUG(...) do { } while (false)

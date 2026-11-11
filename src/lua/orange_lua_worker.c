@@ -25,21 +25,11 @@ static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
         ERROR("_orange_lua_worker_thread: Failed to delete sent JSON-RPC response!\n");
     }
 
-    if (orange_message_delete(&task->call_message) != 0) {
-        ERROR("_orange_lua_worker_thread: Failed to delete call message!\n");
-    }
+    orange_blob_free(task->args_blob);
 
-    if (task->method_name != NULL) {
-        free(task->method_name);
-    }
-
-    if (task->object_name != NULL) {
-        free(task->object_name);
-    }
-
-    if (task != NULL) {
-        free(task);
-    }
+    free(task->method_name);
+    free(task->object_name);
+    free(task);
 
     *self = NULL;
 
@@ -129,7 +119,7 @@ static void * _orange_lua_worker_thread(void * _self) {
                 continue;
             }
 
-            if (orange_debug_level >= JUCI_DBG_TRACE) {
+            if (orange_debug_level >= ORANGE_DBG_TRACE) {
                 TRACE("_orange_lua_worker_thread: Sending back: ");
                 orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&task->jsonrpc_response->message->buf)));
             }
@@ -409,7 +399,7 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
 }
 
 int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,
-    struct orange_message * call_message, const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
+    struct orange_blob * args_blob, const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
 
     if (self == NULL || object_name == NULL || session == NULL || method_name == NULL || args == NULL) {
         ERROR("orange_lua_worker_create_task: Param is null!\n");
@@ -426,6 +416,15 @@ int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct
     struct orange_lua_task * task = calloc(1, sizeof(struct orange_lua_task));
     if (task == NULL) {
         ERROR("orange_lua_worker_create_task: Failed to allocate task!\n");
+
+        orange_blob_free(args_blob);
+
+        response->status = JSONRPC_RESPONSE_STATUS_ERROR;
+
+        if (orange_jsonrpc_response_delete(&response) != 0) {
+            ERROR("orange_lua_worker_create_task: Failed to delete JSON-RPC response!\n");
+        }
+
         return -1;
     }
 
@@ -445,9 +444,7 @@ int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct
             free(task->method_name);
         }
 
-        if (task != NULL) {
-            free(task);
-        }
+        free(task);
 
         response->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -455,14 +452,10 @@ int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct
             ERROR("orange_lua_worker_create_task: Failed to delete JSON-RPC response!\n");
         }
 
-        if (orange_message_delete(&call_message) != 0) {
-            ERROR("orange_lua_worker_create_task: Failed to delete calling message!\n");
-        }
-
         return -1;
     }
 
-    task->call_message = call_message;
+    task->args_blob = args_blob;
     task->args = args;
     task->jsonrpc_response = response;
 

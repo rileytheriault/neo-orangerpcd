@@ -84,7 +84,7 @@
 24. Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 298bc54)
 
 25. Fixed websocket server not properly handling partially buffered writes. Added UCI functionality to lua interface. Rewrote lua table <-> blob conversion code. (commit d74b709)
-    * Fixed the websocket server not properly handling partially buffered writes, which led to crashes via memory corruption when the server quickly wrote a large amount of data to the kernel's TCP buffers.
+    * Fixed the websocket server not properly handling partially buffered writes, which led to crashes via memory corruption when the server quickly wrote a large amount of data to the LWS send buffers.
     * Fixed bug where l_file_read from lua/api/file.c read 2 characters past the end of the directory string instead of reading the last character.
     * Rewrote lua table <-> blob conversion code
     * Improved server CPU efficency
@@ -111,4 +111,7 @@
 
 33. Fixed missing explicit bzero of digest buffer containing server response during HMAC-SHA-256 authentication. Added proper explicit bzeroing of message buffers for incoming and outgoing challenge and login messages. Fixed old commit hashes in change log that weren't updated properly. (commit 104cbaf)
 
-34. Added logging of client ip address for challenge and login requests.
+34. Added logging of client ip address for challenge and login requests. (commit e401bff)
+
+35. Added HMAC-SHA-1 TOTP two-factor authentication.
+    * Also fixed missing explicit bzeroing of temporary JSON buffer for sensitive messages.

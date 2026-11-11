@@ -113,7 +113,7 @@ bool orange_blob_field_parse(const struct orange_blob_field * attr, const char *
 struct orange_blob_policy;
 
 int orange_blob_field_parse_table_values(const struct orange_blob_field * table, struct orange_blob_policy * policy, size_t policy_size);
-int orange_blob_field_parse_array_values(const struct orange_blob_field * array, struct orange_blob_policy * policy, size_t policy_size);
+int orange_blob_field_parse_array_values(const struct orange_blob_field * array, struct orange_blob_policy * policy, size_t policy_size, bool match_all_required);
 
 bool orange_blob_field_parse_values(const struct orange_blob_field * field, struct orange_blob_policy * policy, int policy_size);
 

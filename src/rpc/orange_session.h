@@ -52,8 +52,6 @@ struct orange_session {
 	struct orange_user * user;
 };
 
-int orange_session_generate_sid(const struct orange_string * sid, size_t sid_buf_size);
-
 int orange_session_new(struct orange_user * user, uint64_t timeout_s, struct orange_session * out, const struct orange_string * sid);
 int orange_session_delete(struct orange_session * self);
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result);

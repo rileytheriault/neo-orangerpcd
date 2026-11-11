@@ -32,7 +32,7 @@ static int l_json_parse(lua_State * L) {
         orange_blob_close_table(&tmp, b);
     }
 
-    if(orange_debug_level >= JUCI_DBG_TRACE){
+    if(orange_debug_level >= ORANGE_DBG_TRACE){
         TRACE("l_json_parse: Lua blob: ");
         orange_blob_dump_json(&tmp);
     }
