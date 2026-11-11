@@ -33,17 +33,16 @@
 
 #include "orange_ws_server.h"
 
-#include <utype/list.h>
-#include <utype/avl.h>
-#include <utype/utils.h>
-#include <libwebsockets.h>
-#include <pthread.h>
-#include <assert.h>
-#include <sys/prctl.h>
-
-#include <sys/socket.h>
-#include <sys/uio.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+
+#include <utype/avl.h>
+#include <utype/list.h>
+#include <utype/utils.h>
+
+#include <libwebsockets.h>
 
 #include "../rpc/orange.h"
 #include "../utils/internal.h"
@@ -190,10 +189,11 @@ static int _orange_srv_ws_client_delete(struct orange_srv_ws_client * client){
 	}
 	list_del_init(&client->rx_queue);
 
-	if (client->rx_buffer != NULL) {
-		free(client->rx_buffer);
-		client->rx_buffer = NULL;
-	}
+	free(client->rx_buffer);
+	client->rx_buffer = NULL;
+
+	free(client->ip_address);
+	client->ip_address = NULL;
 
 	pthread_mutex_unlock(&client->lock);
 	
@@ -203,7 +203,7 @@ static int _orange_srv_ws_client_delete(struct orange_srv_ws_client * client){
 }
 
 static uint64_t _generate_peer_id() {
-	uint8_t buffer[8];
+	uint8_t buffer[8] = { 0 };
 	FILE * urandom = fopen("/dev/urandom", "r");
 
 	if (urandom == NULL) {
@@ -217,10 +217,10 @@ static uint64_t _generate_peer_id() {
 		return -1;
 	}
 
+	fclose(urandom);
+
 	uint64_t peer_id = 0;
 	memcpy(&peer_id, buffer, sizeof(peer_id));
-
-	fclose(urandom);
 
 	return peer_id;
 }
@@ -253,6 +253,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			if (_orange_srv_ws_client_new(client) != 0) {
 				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Failed to create new websocket client!\n");
+
+				orange_hashmap_remove(self->clients, &peer_id);
+
 				break;
 			}
 
@@ -264,6 +267,15 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			client->wsi = wsi;
 			client->peer_id = peer_id;
+			client->ip_address = strdup(ipaddr);
+			if (client->ip_address == NULL) {
+				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Failed to strdup client ip address!\n");
+
+				_orange_srv_ws_client_delete(client);
+				orange_hashmap_remove(self->clients, &peer_id);
+
+				break;
+			}
 
 			*user = client;
 
@@ -274,7 +286,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			break; 
 		}
 		case LWS_CALLBACK_CLIENT_CONNECTION_ERROR: {
-			LOG("_orange_socket_callback (LWS_CALLBACK_CLIENT_CONNECTION_ERROR): Client error\n");
+			INFO("_orange_socket_callback (LWS_CALLBACK_CLIENT_CONNECTION_ERROR): Client error\n");
 			break;
 		}
 		case LWS_CALLBACK_CLOSED: {
@@ -1017,11 +1029,11 @@ static int _websocket_send(orange_server_t socket, const struct orange_jsonrpc_r
 	return 0; 
 }
 
-static void *_websocket_userdata(orange_server_t socket, void *ptr){
-	struct orange_srv_ws *self = container_of(socket, struct orange_srv_ws, api); 
+static void * _websocket_userdata(orange_server_t socket, void * ptr) {
+	struct orange_srv_ws * self = container_of(socket, struct orange_srv_ws, api);
 	pthread_mutex_lock(&self->lock); 
 	if(!ptr) {
-		void *ret = self->user_data; 
+		void * ret = self->user_data;
 		pthread_mutex_unlock(&self->lock); 
 		return ret; 
 	}
@@ -1129,6 +1141,35 @@ static int64_t _websocket_recv(orange_server_t socket, const uint64_t timeout_us
 	return received_messages;
 }
 
+static int _websocket_get_client_ip(orange_server_t socket, const uint64_t peer_id, char ** out) {
+	struct orange_srv_ws * self = container_of(socket, struct orange_srv_ws, api);
+
+	pthread_mutex_lock(&self->qlock);
+
+	size_t client_idx = 0;
+	if (orange_hashmap_find(self->clients, &peer_id, &client_idx) != 0) {
+		ERROR("_websocket_get_client_ip: Failed to get ip for peer: %ull!\n", peer_id);
+
+		pthread_mutex_unlock(&self->qlock);
+
+		return -1;
+	}
+
+	const struct orange_srv_ws_client * client = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, client_idx, struct orange_srv_ws_client);
+
+	char * client_ip = strdup(client->ip_address);
+	pthread_mutex_unlock(&self->qlock);
+
+	if (client_ip == NULL) {
+		ERROR("_websocket_get_client_ip: Failed to strdup client ip for peer: %ull!\n", peer_id);
+		return -1;
+	}
+
+	*out = client_ip;
+
+	return 0;
+}
+
 static bool _cmp_peer_id(const void * left, const void * right) {
 	return *(uint64_t *)(left) == *(uint64_t *)(right);
 }
@@ -1179,11 +1220,12 @@ orange_server_t orange_ws_server_new() {
 	pthread_cond_init(&self->rx_signal, NULL);
 
 	static const struct orange_server_api api = {
-		.destroy = _websocket_destroy, 
+		.destroy = _websocket_destroy,
 		.listen = _websocket_listen,
-		.send = _websocket_send, 
-		.recv = _websocket_recv, 
-		.userdata = _websocket_userdata
+		.send = _websocket_send,
+		.recv = _websocket_recv,
+		.userdata = _websocket_userdata,
+		.get_client_ip = _websocket_get_client_ip
 	};
 
 	self->api = &api;

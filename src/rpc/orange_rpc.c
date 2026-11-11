@@ -120,19 +120,8 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 		return -1;
 	}
 
-	const size_t client_jsonrpc_version_length = strlen(client_jsonrpc_version);
-	const size_t server_jsonrpc_version_length = strlen(SERVER_JSONRPC_VERSION);
-
-	if (client_jsonrpc_version_length != server_jsonrpc_version_length) {
-		ERROR("_rpcmsg_parse_message: Invalid JSON-RPC %s version length!\n", SERVER_JSONRPC_VERSION);
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
-
-		return -1;
-	}
-
-	if (strncmp(client_jsonrpc_version, SERVER_JSONRPC_VERSION, server_jsonrpc_version_length) != 0) {
-		ERROR("_rpcmsg_parse_message: Client JSON-RPC version incompatable with server!\n");
+	if (strcmp(client_jsonrpc_version, SERVER_JSONRPC_VERSION) != 0) {
+		ERROR("_rpcmsg_parse_message: Client JSON-RPC version incompatable with server JSON-RPC version %s!\n", SERVER_JSONRPC_VERSION);
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
@@ -508,42 +497,52 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		const char * username = NULL;
 
 		if (_rpcmsg_parse_challenge(params, &username, &result->buf) == 0) {
-			char salt[32];
-			enum orange_shadow_hash_type hash_type = 0;
+			char * ip_address = NULL;
+			if (orange_server_get_client_ip(self->server, incoming_message->peer, &ip_address) != 0) {
+				ERROR("_orange_rpc_process_request (challenge): Failed to get client ip address!\n");
 
-			if (orange_get_salt(self->ctx, username, salt, sizeof(salt), &hash_type) == 0) {
-				struct orange_challenge * challenge = NULL;
-
-				if (orange_create_challenge(self->ctx, username, incoming_message->peer, &challenge) == 0) {
-					orange_blob_put_string(&result->buf, "result");
-					const orange_blob_offset_t challenge_result_table = orange_blob_open_table(&result->buf);
-
-					orange_blob_put_string(&result->buf, "token");
-					orange_blob_put_string(&result->buf, challenge->server_challenge);
-
-					orange_blob_put_string(&result->buf, "salt");
-					orange_blob_put_string(&result->buf, salt);
-
-					orange_blob_put_string(&result->buf, "hash_type");
-
-					if (hash_type == ORANGE_SHADOW_HASH_TYPE_MD5CRYPT) {
-						orange_blob_put_string(&result->buf, "md5crypt");
-					} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT) {
-						orange_blob_put_string(&result->buf, "sha512crypt");
-					} else {
-						orange_blob_put_string(&result->buf, "unknown");
-					}
-
-					orange_blob_close_table(&result->buf, challenge_result_table);
-
-					jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
-				} else {
-					ERROR("_orange_rpc_process_request: Failed to create challenge for user %s!\n", username);
-
-					orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
-				}
+				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
 			} else {
-				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INVALID_PARAMS);
+				LOG("_orange_rpc_process_request (challenge): Received login challenge & salt request for user %s from ip: %s\n", username, ip_address);
+				free(ip_address);
+
+				char salt[32];
+				enum orange_shadow_hash_type hash_type = 0;
+
+				if (orange_get_salt(self->ctx, username, salt, sizeof(salt), &hash_type) == 0) {
+					struct orange_challenge * challenge = NULL;
+
+					if (orange_create_challenge(self->ctx, username, incoming_message->peer, &challenge) == 0) {
+						orange_blob_put_string(&result->buf, "result");
+						const orange_blob_offset_t challenge_result_table = orange_blob_open_table(&result->buf);
+
+						orange_blob_put_string(&result->buf, "token");
+						orange_blob_put_string(&result->buf, challenge->server_challenge);
+
+						orange_blob_put_string(&result->buf, "salt");
+						orange_blob_put_string(&result->buf, salt);
+
+						orange_blob_put_string(&result->buf, "hash_type");
+
+						if (hash_type == ORANGE_SHADOW_HASH_TYPE_MD5CRYPT) {
+							orange_blob_put_string(&result->buf, "md5crypt");
+						} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT) {
+							orange_blob_put_string(&result->buf, "sha512crypt");
+						} else {
+							orange_blob_put_string(&result->buf, "unknown");
+						}
+
+						orange_blob_close_table(&result->buf, challenge_result_table);
+
+						jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
+					} else {
+						ERROR("_orange_rpc_process_request (challenge): Failed to create challenge for user %s!\n", username);
+
+						orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
+					}
+				} else {
+					orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INVALID_PARAMS);
+				}
 			}
 		}
 
@@ -554,11 +553,21 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		const char * client_challenge = NULL;
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &result->buf) == 0) {
-			if (orange_login(self->ctx, username, client_response, client_challenge, incoming_message->peer, &result->buf) < 0) {
-				ERROR("_orange_rpc_process_request: Login returned error status code when attempting login!\n");
-			}
+			char * ip_address = NULL;
+			if (orange_server_get_client_ip(self->server, incoming_message->peer, &ip_address) != 0) {
+				ERROR("_orange_rpc_process_request (login): Failed to get client ip address!\n");
 
-			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
+				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
+			} else {
+				LOG("_orange_rpc_process_request (login): Login attempt for user %s received from ip: %s\n", username, ip_address);
+				free(ip_address);
+
+				if (orange_login(self->ctx, username, client_response, client_challenge, incoming_message->peer, &result->buf) < 0) {
+					ERROR("_orange_rpc_process_request (login): Login returned error status code when attempting login!\n");
+				}
+
+				jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
+			}
 		}
 
 		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
@@ -567,7 +576,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 		if (_rpcmsg_parse_logout(params, &sid, &result->buf) == 0) {
 			if (orange_logout(self->ctx, sid, &result->buf) != 0) {
-				ERROR("_orange_rpc_process_request: Logout returned error status code!\n");
+				ERROR("_orange_rpc_process_request (logout): Logout returned error status code!\n");
 			}
 		}
 	} else {

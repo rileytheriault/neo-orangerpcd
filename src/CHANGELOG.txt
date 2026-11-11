@@ -92,7 +92,7 @@
 
 26. Removed unnecessary formatting of peer id to string for challenge and login requests (commit a4a4800)
 
-27. Moved acl loading to startup. Significantly inproved lua ubus and uci functionality. Added on demand lua object loading. (commit 652f1af)
+27. Moved acl loading to startup. Significantly improved lua ubus and uci functionality. Added on demand lua object loading. (commit 652f1af)
     * On-demand lua object loading is now supported. With 70 lua plugins, this reduces memory usage from 9.2 MiB to 3 MiB on my MIPS32 SmartRG SR905acv.
     * Note that with on-demand loading, lua plugins do not have persistent states. Therefore, it should only be enabled if persistent lua states aren't needed.
     * Renamed blobpack structs and functions to avoid naming conflicts with libubox blob structs and functions.
@@ -109,4 +109,6 @@
 
 32. Fixed direct memory leak of 1877 bytes and indirect leak of 23448 bytes caused by missing frees during shutdown. (commit d30149e)
 
-33. Fixed missing explicit bzero of digest buffer containing server response during HMAC-SHA-256 authentication. Added proper explicit bzeroing of message buffers for incoming and outgoing challenge and login messages. Fixed old commit hashes in change log that weren't updated properly.
+33. Fixed missing explicit bzero of digest buffer containing server response during HMAC-SHA-256 authentication. Added proper explicit bzeroing of message buffers for incoming and outgoing challenge and login messages. Fixed old commit hashes in change log that weren't updated properly. (commit 104cbaf)
+
+34. Added logging of client ip address for challenge and login requests.

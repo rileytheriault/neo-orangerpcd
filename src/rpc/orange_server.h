@@ -45,6 +45,7 @@ struct orange_server_api {
 	int 	(*send)(orange_server_t ptr, const struct orange_jsonrpc_response * response);
 	int64_t (*recv)(orange_server_t socket, uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
 	void*	(*userdata)(orange_server_t ptr, void * data);
+	int		(*get_client_ip)(orange_server_t ptr, uint64_t peer_id, char ** out);
 };
 
 #define orange_server_delete(sock) {(*sock)->destroy(sock); sock = NULL;} 
@@ -53,3 +54,4 @@ struct orange_server_api {
 #define orange_server_recv(sock, timeout, rpc, rpc_callback) (*sock)->recv(sock, timeout, rpc, rpc_callback)
 #define orange_server_get_userdata(sock) (*sock)->userdata(sock, NULL)
 #define orange_server_set_userdata(sock, ptr) (*sock)->userdata(sock, ptr)
+#define orange_server_get_client_ip(sock, peer_id, out) (*sock)->get_client_ip(sock, peer_id, out)
