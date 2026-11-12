@@ -136,13 +136,8 @@ static int _spawn(const char * path, char * const argv[], char * const envp[],
 }
 
 static int l_exec(lua_State * L) {
-    const char * path = lua_tostring(L, 1);
-    if (path == NULL) {
-        ERROR("l_exec: Path is null!\n");
-
-        lua_pushnil(L);
-        return 1;
-    }
+    const char * path = luaL_checkstring(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
 
     struct orange_blob argv_blob = { 0 };
     if (orange_blob_init(&argv_blob, NULL, 0) != 0) {

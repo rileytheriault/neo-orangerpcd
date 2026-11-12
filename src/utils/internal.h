@@ -19,10 +19,10 @@
 
 #pragma once
 
+#include <time.h>
 #include <stdint.h>
 #include <syslog.h>
 #include <sys/time.h>
-#include <time.h>
 
 #if defined(HAVE_LUA5_2_LUA_H)
 #include <lua5.2/lua.h>

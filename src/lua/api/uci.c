@@ -505,13 +505,7 @@ static int l_uci_configs(lua_State * L) {
 }
 
 static int l_uci_get(lua_State * L) {
-    const char * config_name = lua_tostring(L, 1);
-
-    if (config_name == NULL) {
-        ERROR("l_uci_get: Config name is null!\n");
-        lua_pushnil(L);
-        return 1;
-    }
+    const char * config_name = luaL_checkstring(L, 1);
 
     struct orange_blob buf = { 0 };
     if (orange_blob_init(&buf, NULL, 0) != 0) {
@@ -539,14 +533,8 @@ static int l_uci_get(lua_State * L) {
 }
 
 static int l_uci_set(lua_State * L) {
-    const char * config_name = lua_tostring(L, 1);
-
-    if (config_name == NULL) {
-        ERROR("l_uci_set: Config name is null!\n");
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
+    const char * config_name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
 
     struct orange_blob modified_config_blob = { 0 };
     if (_orange_uci_get_modified_config(L, &modified_config_blob) != 0) {
@@ -589,15 +577,10 @@ static int l_uci_set(lua_State * L) {
 }
 
 static int l_uci_add(lua_State * L) {
-    const char * config_name = lua_tostring(L, 1);
+    const char * config_name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 2, LUA_TBOOLEAN);
     const bool exist_ok = (bool)(lua_toboolean(L, 2));
-
-    if (config_name == NULL) {
-        ERROR("l_uci_add: Config name is null!\n");
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
+    luaL_checktype(L, 3, LUA_TTABLE);
 
     struct orange_blob modified_config_blob = { 0 };
     if (_orange_uci_get_modified_config(L, &modified_config_blob) != 0) {
@@ -640,15 +623,9 @@ static int l_uci_add(lua_State * L) {
 }
 
 static int l_uci_commit(lua_State * L) {
-    const char * config_name = lua_tostring(L, 1);
+    const char * config_name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 2, LUA_TBOOLEAN);
     const bool overwrite = (bool)(lua_toboolean(L, 2));
-
-    if (config_name == NULL) {
-        ERROR("l_uci_commit: Config name is null!\n");
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
 
     struct uci_context * context = uci_alloc_context();
     if (context == NULL) {
@@ -697,7 +674,8 @@ static int l_uci_commit(lua_State * L) {
 }
 
 static int l_uci_delete(lua_State * L) {
-    const char * config_name = lua_tostring(L, 1);
+    const char * config_name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
 
     if (config_name == NULL) {
         ERROR("l_uci_delete: Config name is null!\n");

@@ -103,10 +103,8 @@ static int l_file_read(lua_State * L) {
     if (snprintf_ret < 0 || snprintf_ret > path_size) {
         ERROR("l_file_read: Failed to format path!\n");
 
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
+        sha256_explicit_bzero(path, path_buf_size);
+        free(path);
 
         lua_pushnil(L);
         return 1;
@@ -116,24 +114,20 @@ static int l_file_read(lua_State * L) {
     if (file == NULL) {
         ERROR("l_file_read: Failed to open file: %s\n", path);
 
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
+        sha256_explicit_bzero(path, path_buf_size);
+        free(path);
 
         lua_pushnil(L);
         return 1;
     }
 
+    sha256_explicit_bzero(path, path_buf_size);
+    free(path);
+
     if (fseek(file, 0l, SEEK_END) != 0) {
         ERROR("l_file_read: Failed to seek file: %s\n", path);
 
         fclose(file);
-
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
 
         lua_pushnil(L);
         return 1;
@@ -145,11 +139,6 @@ static int l_file_read(lua_State * L) {
 
         fclose(file);
 
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
-
         lua_pushnil(L);
         return 1;
     }
@@ -159,11 +148,6 @@ static int l_file_read(lua_State * L) {
         ERROR("l_file_read: Failed to rewind file: %s\n", path);
 
         fclose(file);
-
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
 
         lua_pushnil(L);
         return 1;
@@ -175,11 +159,6 @@ static int l_file_read(lua_State * L) {
 
         fclose(file);
 
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
-
         lua_pushnil(L);
         return 1;
     }
@@ -187,17 +166,11 @@ static int l_file_read(lua_State * L) {
     const size_t read_bytes = fread(buffer, 1, size, file);
     if (read_bytes != size) {
         ERROR("l_file_read: Failed to read complete file: %s\n", path);
+
         fclose(file);
 
-        if (buffer != NULL) {
-            sha256_explicit_bzero(buffer, size);
-            free(buffer);
-        }
-
-        if (path != NULL) {
-            sha256_explicit_bzero(path, path_buf_size);
-            free(path);
-        }
+        sha256_explicit_bzero(buffer, size);
+        free(buffer);
 
         lua_pushnil(L);
         return 1;
@@ -208,15 +181,11 @@ static int l_file_read(lua_State * L) {
 
     fclose(file);
 
-    if (buffer != NULL) {
-        sha256_explicit_bzero(buffer, size);
-        free(buffer);
-    }
+    sha256_explicit_bzero(buffer, size);
+    free(buffer);
 
-    if (path != NULL) {
-        sha256_explicit_bzero(path, path_buf_size);
-        free(path);
-    }
+    sha256_explicit_bzero(path, path_buf_size);
+    free(path);
 
     return 1;
 }

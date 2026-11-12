@@ -38,6 +38,7 @@
 
 #include "rpc/orange.h"
 #include "rpc/orange_rpc.h"
+#include "utils/internal.h"
 #include "websocket/orange_ws_server.h"
 
 static pthread_mutex_t runlock;
@@ -46,7 +47,7 @@ static sig_atomic_t running;
 
 #define VERSION "1.0.0"
 
-int orange_debug_level = 0;
+int orange_debug_level = 4;
 
 static void handle_sigint(int sig) {
 	DEBUG("Interrupted!\n"); 
@@ -73,6 +74,8 @@ int main(const int argc, char ** argv) {
 
 	setlogmask(LOG_UPTO(LOG_INFO)); 
 	openlog("neo-orangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
+
+
 
 	int c = 0;
 	while ((c = getopt(argc, argv, "a:l:p:v")) != -1) {

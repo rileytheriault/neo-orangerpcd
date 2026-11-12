@@ -113,5 +113,7 @@
 
 34. Added logging of client ip address for challenge and login requests. (commit e401bff)
 
-35. Added HMAC-SHA-1 TOTP two-factor authentication.
+35. Added HMAC-SHA-1 TOTP two-factor authentication. (commit 69b77d5)
     * Also fixed missing explicit bzeroing of temporary JSON buffer for sensitive messages.
+
+36. Added hashing functions to lua api. Fixed argument checking in lua api

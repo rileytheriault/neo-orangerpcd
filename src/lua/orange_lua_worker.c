@@ -12,6 +12,7 @@
 #include "../rpc/json_rpc.h"
 #include "../rpc/orange_server.h"
 #include "../utils/string.h"
+#include "../utils/internal.h"
 
 static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
     if (self == NULL || *self == NULL) {

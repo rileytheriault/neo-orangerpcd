@@ -47,9 +47,9 @@
 #include "../utils/md5.h"
 #include "../utils/string.h"
 #include "../utils/hmac_sha256.h"
+#include "../utils/internal.h"
 
 #include "../lua/orange_lua.h"
-#include "../lua/orange_luaobject.h"
 #include "../lua/orange_lua_worker.h"
 #include "../utils/random.h"
 #include "../utils/totp.h"
@@ -645,8 +645,6 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 	uint8_t digest[SHA256_HASH_SIZE];
 	hmac_sha256_digest(&context, digest);
 
-	DEBUG("expected totp: %s\n", expected_totp);
-
 	sha256_explicit_bzero(expected_totp, sizeof(expected_totp));
 
 	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
@@ -655,8 +653,6 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 	}
 
 	sha256_explicit_bzero(digest, sizeof(digest));
-
-	DEBUG("expected response: %s\n", expected_response);
 
 	*auth_success = strncmp(expected_response, totp_response, SHA256_HASH_SIZE * 2) == 0;
 	sha256_explicit_bzero(expected_response, sizeof(expected_response));
@@ -1184,8 +1180,6 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	const uint64_t challenge_id = _orange_connection_hash(username, peer_id);
 
-	TRACE("orange_login: Generated challenge id. Attempting to fetch challenge\n");
-
 	struct orange_challenge * challenge = NULL;
 
 	if (_orange_get_challenge(self, challenge_id, &challenge) != 0) {
@@ -1197,8 +1191,6 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 		return 0;
 	}
-
-	TRACE("orange_login: Found challenge for user %s: %s\n", username, challenge->server_challenge);
 
 	bool auth_success = false;
 	char server_response[SHA256_HASH_SIZE * 2 + 1] = { 0 };
@@ -1334,7 +1326,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		lockout->failed_attempts = 0;
 		lockout->lockout_count += 1;
 
-		if (lockout->lockout_count < 1000) {
+		if (lockout->lockout_count < 100) {
 			const uint64_t lockout_time = ORANGE_LOCKOUT_BASE_TIME * pow(lockout->lockout_count, 2);
 			lockout->lockout_until = current_timestamp + lockout_time;
 
@@ -1473,7 +1465,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	}
 
 	if (!session_has_rpc_execute && !session_has_ubus_execute) {
-		ERROR("orange_call: User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username, object, method);
+		ERROR("orange_call: User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username->ptr, object, method);
 
 		pthread_mutex_unlock(&self->lock);
 

@@ -36,7 +36,7 @@
 
 #include "../blobpack/blob.h"
 
-#define LUA_STACK_PADDING 10
+#define LUA_STACK_PADDING 32
 
 int orange_lua_blob_table_to_table(lua_State * L, const struct orange_blob_field * table);
 int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field * array);

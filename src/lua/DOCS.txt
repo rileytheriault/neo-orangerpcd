@@ -37,4 +37,14 @@ This is the documentation for the lua functionality interface.
     - UCI.commit(string config, bool overwrite)
     - UCI.delete(string config, table deleted_config)
 
-TODO: Add exec functionality
+4. EXEC
+    - EXEC.run(string executable_path, table args)
+
+5. HASH
+    - HASH.md5(string input)
+    - HASH.sha1(string input)
+    - HASH.sha256(string input)
+
+6. HMAC
+    - HMAC.sha1(string key, string message)
+    - HMAC.sha256(string key, string message)
