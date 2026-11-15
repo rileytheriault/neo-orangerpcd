@@ -24,9 +24,7 @@ int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
     if (orange_message_new(&response->message) != 0) {
         ERROR("orange_jsonrpc_response_new: Failed to create new response message!\n");
 
-        if (response != NULL) {
-            free(response);
-        }
+        free(response);
 
         return -1;
     }
@@ -152,8 +150,8 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
         return -1;
     }
 
-    struct orange_message * message = self->message;
-    if (message == NULL) {
+    const struct orange_message * message = self->message;
+    if (message == NULL || message->buf.buf == NULL) {
         ERROR("orange_jsonrpc_response_complete: Underlying message is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;

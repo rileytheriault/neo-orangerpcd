@@ -50,10 +50,35 @@ int generate_random_hex(char * buffer, const size_t bytes, const size_t buffer_s
     for (uint32_t i = 0; i < bytes; ++i) {
         snprintf(buffer + (i << 1), 3, "%02x", temp_buffer[i]);
     }
-    temp_buffer[bytes << 1] = '\0';
+    buffer[bytes << 1] = '\0';
 
     sha256_explicit_bzero(temp_buffer, bytes);
     free(temp_buffer);
+
+    return 0;
+}
+
+int generate_random_bytes(uint8_t * buffer, const size_t bytes) {
+    if (buffer == NULL) {
+        ERROR("generate_random_bytes: Buffer is null!\n");
+        return -1;
+    }
+
+    FILE * urandom = fopen("/dev/urandom", "r");
+    if (urandom == NULL) {
+        ERROR("generate_random_bytes: Failed to open /dev/urandom!\n");
+        return -1;
+    }
+
+    if (fread(buffer, 1, bytes, urandom) != bytes) {
+        ERROR("generate_random_hex: Failed to read from /dev/urandom!\n");
+
+        fclose(urandom);
+
+        return -1;
+    }
+
+    fclose(urandom);
 
     return 0;
 }

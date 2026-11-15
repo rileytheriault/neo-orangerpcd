@@ -506,8 +506,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 				pthread_mutex_unlock(&self->rx_window_lock);
 
-				usleep(5000);
-
 				break;
 			}
 
@@ -1216,6 +1214,17 @@ orange_server_t orange_ws_server_new() {
 
 		return NULL;
 	}
+
+	if (orange_hashmap_resize(self->clients, MAX_WS_CLIENTS) != 0) {
+		ERROR("orange_ws_server_new: Failed to resize hashmap for clients!\n");
+
+		free(self->protocols);
+		free(self);
+
+		return NULL;
+	}
+
+	self->clients->dynamic = false;
 
 	self->timeout = 50;
 

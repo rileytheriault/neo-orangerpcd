@@ -21,6 +21,8 @@ struct orange_hashmap {
     size_t key_size;
     size_t value_size;
 
+    bool dynamic;
+
     bool     (*equ)(const void * left, const void * right);
     uint64_t (*hash)(const void * key);
 };
@@ -29,7 +31,6 @@ struct orange_hashmap {
 #define ORANGE_HASHMAP_STARTING_SIZE 32
 
 #define ORANGE_HASHMAP_EMPTY 0x80
-#define ORANGE_HASHMAP_NOT_FOUND 0xaa
 #define ORANGE_HASHMAP_DELETED 0xff
 
 #ifndef NULLABLE
@@ -41,10 +42,14 @@ uint64_t noncryptographic_hash(const void * ptr, size_t size);
 int orange_hashmap_new(struct orange_hashmap ** self, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
 int orange_hashmap_delete(struct orange_hashmap ** self);
 
+int orange_hashmap_resize(struct orange_hashmap * self, size_t new_capacity);
+
 int orange_hashmap_find(const struct orange_hashmap * self, const void * key, size_t * out_idx);
 int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value, size_t * out_idx);
 int orange_hashmap_remove(struct orange_hashmap * self, const void * key);
 int orange_hashmap_erase(struct orange_hashmap * self);
+
+int orange_hashmap_remove_index(struct orange_hashmap * self, size_t idx);
 
 #define ORANGE_HASHMAP_GET_INDEX_KEY(hashmap, index, key_type) (key_type *)((uint8_t *)(hashmap->slots) + (index  * (hashmap->key_size + hashmap->value_size)))
 #define ORANGE_HASHMAP_GET_INDEX_VALUE(hashmap, index, value_type) (value_type *)((uint8_t *)(hashmap->slots) + (index * (hashmap->key_size + hashmap->value_size)) + hashmap->key_size)

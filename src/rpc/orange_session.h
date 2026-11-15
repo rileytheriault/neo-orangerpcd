@@ -32,7 +32,6 @@
 **/
 #pragma once
 
-#include <time.h>
 #include <pthread.h>
 #include <utype/avl.h>
 
@@ -43,10 +42,10 @@
 
 struct orange_session {
 	struct orange_string sid;
-	struct avl_tree data; 
 	struct avl_tree acl_scopes; 
-	struct timespec ts_expired; 
-	uint64_t timeout_s;
+
+	uint64_t expires_at;
+	uint64_t timeout;
 
 	pthread_mutex_t lock; 
 	struct orange_user * user;

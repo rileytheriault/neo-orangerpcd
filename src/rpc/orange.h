@@ -34,11 +34,8 @@
 
 #include <pthread.h>
 
-#include <utype/avl.h>
-
 #include "orange_session.h"
 #include "../lua/orange_lua_worker.h"
-#include "../utils/string.h"
 
 struct orange_challenge {
 	char server_challenge[72];
@@ -46,7 +43,6 @@ struct orange_challenge {
 };
 
 struct orange_lockout {
-	struct orange_string * username;
 	uint32_t failed_attempts;
 	uint64_t lockout_count;
 	uint64_t lockout_until;
@@ -55,7 +51,11 @@ struct orange_lockout {
 struct orange_authentication_state {
 	struct orange_hashmap * challenges;
 	struct orange_hashmap * lockouts;
+	uint8_t server_seed[16];
 };
+
+#define ORANGE_MIN_USERNAME_LENGTH 1
+#define ORANGE_MAX_USERNAME_LENGTH 32
 
 #define ORANGE_SHADOW_FILE "/etc/shadow"
 
@@ -67,6 +67,8 @@ struct orange_authentication_state {
 
 #define ORANGE_MIN_CLIENT_CHALLENGE_LENGTH 32
 #define ORANGE_MAX_CLIENT_CHALLENGE_LENGTH 64
+
+#define ORANGE_SERVER_CHALLENGE_LENGTH 64
 
 #define ORANGE_MAX_PENDING_CHALLENGES 128
 #define ORANGE_CHALLENGE_EXPIRATION_TIME 5
@@ -90,7 +92,8 @@ struct orange {
 
 enum orange_shadow_hash_type {
 	ORANGE_SHADOW_HASH_TYPE_MD5CRYPT = 0,
-	ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT = 1
+	ORANGE_SHADOW_HASH_TYPE_SHA256CRYPT = 1,
+	ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT = 2
 };
 
 struct orange* orange_new(const char * plugin_path, const char * acl_dir);
@@ -98,8 +101,7 @@ void orange_delete(struct orange ** _self);
 
 int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);
 
-int orange_get_salt(struct orange * self, const char * username, char * salt, uint32_t salt_buf_size, enum orange_shadow_hash_type * hash_type);
-int orange_create_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_challenge ** new_challenge);
+int orange_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_blob * response_buffer);
 
 int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge,
 	const char * totp_response, uint64_t peer_id, struct orange_blob * response_buffer);
@@ -108,5 +110,5 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * r
 int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args,
 	struct orange_jsonrpc_response * jsonrpc_response);
 
-int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * out);
+int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * response_buffer);
 

@@ -72,40 +72,12 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 	const struct orange_blob_field * blob = orange_blob_field_first_child(orange_blob_head(message));
 
 	if (orange_blob_field_parse_table_values(blob, policy, 4) != 0) {
-		ERROR("_rpcmsg_parse_message: Failed to parse incoming JSON-RPC message!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
 	}
 
-	if (policy[0].value == NULL) {
-		ERROR("_rpcmsg_parse_message: JSON-RPC version missing from incoming JSON-RPC message!\n");
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
-
-		return -1;
-	}
-
-	if (policy[1].value == NULL) {
-		ERROR("_rpcmsg_parse_message: Request ID missing from incoming JSON-RPC message!\n");
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
-
-		return -1;
-	}
-
-	if (policy[2].value == NULL) {
-		ERROR("_rpcmsg_parse_message: Method name missing from incoming JSON-RPC message!\n");
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
-
-		return -1;
-	}
-
-	if (policy[3].value == NULL) {
-		ERROR("_rpcmsg_parse_message: Parameters missing from incoming JSON-RPC message!\n");
-
+	if (policy[0].value == NULL || policy[1].value == NULL || policy[2].value == NULL || policy[3].value == NULL) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
@@ -113,16 +85,12 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 
 	const char * client_jsonrpc_version = orange_blob_field_get_string(policy[0].value);
 	if (client_jsonrpc_version == NULL) {
-		ERROR("_rpcmsg_parse_message: JSON-RPC version missing from incoming JSON-RPC message!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
 	}
 
 	if (strcmp(client_jsonrpc_version, SERVER_JSONRPC_VERSION) != 0) {
-		ERROR("_rpcmsg_parse_message: Client JSON-RPC version incompatable with server JSON-RPC version %s!\n", SERVER_JSONRPC_VERSION);
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
@@ -133,8 +101,6 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 	*params = policy[3].value;
 
 	if (*method_name == NULL || *params == NULL) {
-		ERROR("_rpcmsg_parse_message: Failed to parse incoming JSON-RPC message!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
@@ -165,16 +131,12 @@ static int _rpcmsg_parse_call(const struct orange_blob_field * params, const cha
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 4, true) != 0) {
-		ERROR("_rpcmsg_parse_call: Failed to parse incoming JSON-RPC call request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
 	if (policy[0].value == NULL || policy[1].value == NULL || policy[2].value == NULL || policy[3].value == NULL) {
-		ERROR("_rpcmsg_parse_call: Failed to parse incoming JSON-RPC call request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -186,8 +148,6 @@ static int _rpcmsg_parse_call(const struct orange_blob_field * params, const cha
 	*args = policy[3].value;
 
 	if (*sid == NULL || *object == NULL || *method == NULL) {
-		ERROR("_rpcmsg_parse_call: Failed to parse incoming JSON-RPC call request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -216,16 +176,12 @@ static int _rpcmsg_parse_list(const struct orange_blob_field * params, const cha
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 2, true) != 0) {
-		ERROR("_rpcmsg_parse_list: Failed to parse incoming JSON-RPC list request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
 	if (policy[0].value == NULL || policy[1].value == NULL) {
-		ERROR("_rpcmsg_parse_list: Failed to parse incoming JSON-RPC list request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -235,8 +191,6 @@ static int _rpcmsg_parse_list(const struct orange_blob_field * params, const cha
 	*path = orange_blob_field_get_string(policy[1].value);
 
 	if (*sid == NULL || *path == NULL) {
-		ERROR("_rpcmsg_parse_list: Failed to parse incoming JSON-RPC list request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -264,16 +218,12 @@ static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, cons
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
-		ERROR("_rpcmsg_parse_challenge: Failed to parse incoming JSON-RPC challenge request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
 	if (policy[0].value == NULL) {
-		ERROR("_rpcmsg_parse_challenge: Failed to parse incoming JSON-RPC challenge request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -282,8 +232,12 @@ static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, cons
 	*username = orange_blob_field_get_string(policy[0].value);
 
 	if (*username == NULL) {
-		ERROR("_rpcmsg_parse_challenge: Failed to parse incoming JSON-RPC challenge request!\n");
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
+		return -1;
+	}
+
+	if (strlen(*username) > ORANGE_MAX_USERNAME_LENGTH) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -316,16 +270,12 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 4, false) != 0) {
-		ERROR("_rpcmsg_parse_login: Failed to parse incoming JSON-RPC login request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
 	if (policy[0].value == NULL || policy[1].value == NULL || policy[2].value == NULL) {
-		ERROR("_rpcmsg_parse_login: Failed to parse incoming JSON-RPC login request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -336,15 +286,26 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	*client_challenge = orange_blob_field_get_string(policy[2].value);
 
 	if (*username == NULL || *client_response == NULL || *client_challenge == NULL) {
-		ERROR("_rpcmsg_parse_login: Failed to parse incoming JSON-RPC login request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
+	if (strlen(*username) > ORANGE_MAX_USERNAME_LENGTH) {
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
+
+		return -1;
+	}
+
+	const size_t username_length = strlen(*username);
 	const size_t response_length = strlen(*client_response);
 	const size_t challenge_length = strlen(*client_challenge);
+
+	if (username_length < ORANGE_MIN_USERNAME_LENGTH || username_length > ORANGE_MAX_USERNAME_LENGTH) {
+		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
+
+		return -1;
+	}
 
 #if ORANGE_ALLOW_MD5_AUTHENTICATION
 	if (response_length != MD5_HASH_SIZE * 2 && response_length != SHA256_HASH_SIZE * 2) {
@@ -352,16 +313,12 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	if (response_length != SHA256_HASH_SIZE * 2) {
 #endif
 
-		ERROR("_rpcmsg_parse_login: Invalid login challenge response length!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
 	if (challenge_length < ORANGE_MIN_CLIENT_CHALLENGE_LENGTH || challenge_length > ORANGE_MAX_CLIENT_CHALLENGE_LENGTH) {
-		ERROR("_rpcmsg_parse_login: Invalid client challenge length: %zu!\n", challenge_length);
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -370,8 +327,6 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	if (policy[3].value != NULL) {
 		*totp_response = orange_blob_field_get_string(policy[3].value);
 		if (*totp_response == NULL || strlen(*totp_response) != SHA256_HASH_SIZE * 2) {
-			ERROR("_rpcmsg_parse_login: Invalid TOTP response!\n");
-
 			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 			return -1;
@@ -400,16 +355,12 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
-		ERROR("_rpcmsg_parse_logout: Failed to parse incoming JSON-RPC logout request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
 	}
 
 	if (policy[0].value == NULL) {
-		ERROR("_rpcmsg_parse_logout: Failed to parse incoming JSON-RPC logout request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -418,8 +369,6 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 	*sid = orange_blob_field_get_string(policy[0].value);
 
 	if (*sid == NULL) {
-		ERROR("_rpcmsg_parse_logout: Failed to parse incoming JSON-RPC logout request!\n");
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -433,17 +382,8 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 static int _orange_rpc_process_request(const struct orange_rpc * self, const struct orange_message * incoming_message, struct orange_jsonrpc_response ** outgoing_response) {
 	struct timespec tss, tse;
 
-	if (self == NULL) {
-		ERROR("_orange_rpc_process_request: Self is null!\n");
-		return -1;
-	}
-
-	if (incoming_message == NULL || outgoing_response == NULL) {
+	if (self == NULL || incoming_message == NULL || outgoing_response == NULL) {
 		ERROR("_orange_rpc_process_request: Param is null!\n");
-		return -1;
-	}
-
-	if (incoming_message->buf.buf == NULL) {
 		return -1;
 	}
 
@@ -497,7 +437,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 		if (_rpcmsg_parse_call(params, &sid, &object, &method, &request_arguments_list, &result->buf) == 0) {
 			if (orange_call(self->ctx, sid, object, method, request_arguments_list, jsonrpc_response) == 1) {
-				return DEFERRED_STATUS; // lua worker thread frees jsonrpc response
+				return DEFERRED_STATUS; // lua worker thread is given ownership of jsonrpc_response
 			}
 		}
 	} else if (strcmp(rpc_method, "list") == 0) {
@@ -517,46 +457,12 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
 			} else {
-				LOG("_orange_rpc_process_request (challenge): Received login challenge & salt request for user %s from ip: %s\n", username, ip_address);
+				LOG("_orange_rpc_process_request (challenge): Received login challenge & salt request from ip: %s\n", ip_address);
 				free(ip_address);
 
-				char salt[32];
-				enum orange_shadow_hash_type hash_type = 0;
+				orange_challenge(self->ctx, username, incoming_message->peer, &result->buf);
 
-				if (orange_get_salt(self->ctx, username, salt, sizeof(salt), &hash_type) == 0) {
-					struct orange_challenge * challenge = NULL;
-
-					if (orange_create_challenge(self->ctx, username, incoming_message->peer, &challenge) == 0) {
-						orange_blob_put_string(&result->buf, "result");
-						const orange_blob_offset_t challenge_result_table = orange_blob_open_table(&result->buf);
-
-						orange_blob_put_string(&result->buf, "token");
-						orange_blob_put_string(&result->buf, challenge->server_challenge);
-
-						orange_blob_put_string(&result->buf, "salt");
-						orange_blob_put_string(&result->buf, salt);
-
-						orange_blob_put_string(&result->buf, "hash_type");
-
-						if (hash_type == ORANGE_SHADOW_HASH_TYPE_MD5CRYPT) {
-							orange_blob_put_string(&result->buf, "md5crypt");
-						} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT) {
-							orange_blob_put_string(&result->buf, "sha512crypt");
-						} else {
-							orange_blob_put_string(&result->buf, "unknown");
-						}
-
-						orange_blob_close_table(&result->buf, challenge_result_table);
-
-						jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
-					} else {
-						ERROR("_orange_rpc_process_request (challenge): Failed to create challenge for user %s!\n", username);
-
-						orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
-					}
-				} else {
-					orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INVALID_PARAMS);
-				}
+				jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 			}
 		}
 
@@ -574,7 +480,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
 			} else {
-				LOG("_orange_rpc_process_request (login): Login attempt for user %s received from ip: %s\n", username, ip_address);
+				LOG("_orange_rpc_process_request (login): Received login request from ip: %s\n", ip_address);
 				free(ip_address);
 
 				if (orange_login(self->ctx, username, client_response, client_challenge, totp_response, incoming_message->peer, &result->buf) < 0) {
@@ -606,7 +512,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 }
 
 static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_client * client, struct orange_message * incoming_message) {
-	if (_self == NULL || client == NULL) {
+	if (_self == NULL || client == NULL || incoming_message == NULL) {
 		ERROR("_orange_rpc_serve_client_callback: Param is null!\n");
 		return -1;
 	}

@@ -55,13 +55,12 @@ int orange_session_new(struct orange_user * user, const uint64_t timeout_s, stru
 	}
 
 	memcpy(&self->acl_scopes, &user->acl_scopes, sizeof(struct avl_tree));
-	avl_init(&self->data, avl_strcmp, false, NULL);
 
 	self->user = user;
 	memcpy(&self->sid, sid, sizeof(struct orange_string));
 
-	timespec_from_now_us(&self->ts_expired, timeout_s * 1000000UL); 
-	self->timeout_s = timeout_s;
+	self->expires_at = (uint64_t)(time(NULL)) + timeout_s;
+	self->timeout = timeout_s;
 
 	pthread_mutex_init(&self->lock, NULL);
 
@@ -74,19 +73,8 @@ int orange_session_delete(struct orange_session * self) {
 		return -1;
 	}
 
-    struct orange_session_data * data = NULL;
-	struct orange_session_data * ndata = NULL;
-
-    avl_remove_all_elements(&self->data, data, avl, ndata) {
-	    if (data != NULL) {
-		    free(data);
-	    }
-    }
-
-	if (self->sid.ptr != NULL) {
-		free(self->sid.ptr);
-		self->sid.ptr = NULL;
-	}
+	free(self->sid.ptr);
+	self->sid.ptr = NULL;
 
 	pthread_mutex_destroy(&self->lock);
 
@@ -112,8 +100,7 @@ int orange_session_access(struct orange_session * self, const char * scope, cons
 
 	pthread_mutex_lock(&self->lock);
 
-	// update the timeout
-	timespec_from_now_us(&self->ts_expired, self->timeout_s * 1000000ull);
+	self->expires_at = (uint64_t)(time(NULL)) + self->timeout;
 
 	struct orange_acl * acl = NULL;
 	struct orange_acl_scope * acl_scope = NULL;
@@ -194,12 +181,10 @@ int orange_session_expired(struct orange_session * self, bool * result) {
 		return -1;
 	}
 
-	struct timespec ts_now; 
-	timespec_now(&ts_now);
-
 	pthread_mutex_lock(&self->lock);
 
-	*result = timespec_before(&self->ts_expired, &ts_now);
+	const uint64_t current_timestamp = (uint64_t)(time(NULL));
+	*result = current_timestamp >= self->expires_at;
 
 	pthread_mutex_unlock(&self->lock);
 

@@ -12,22 +12,6 @@
 #include "sha256.h"
 #include "internal.h"
 
-/*
- * Flip bias target: < 0.5%
- *
- * [ TOP 10 WORST BIAS PAIRS ]
- * In   85 -> Out   5:  0.0122% bias (499939204/1000000000 flips)
- * In   45 -> Out  47:  0.0117% bias (500058679/1000000000 flips)
- * In   67 -> Out  60:  0.0115% bias (499942326/1000000000 flips)
- * In  115 -> Out  36:  0.0113% bias (500056372/1000000000 flips)
- * In   33 -> Out   2:  0.0112% bias (499944237/1000000000 flips)
- * In  220 -> Out   5:  0.0110% bias (499945012/1000000000 flips)
- * In   30 -> Out  20:  0.0110% bias (500054809/1000000000 flips)
- * In   95 -> Out  38:  0.0110% bias (499945197/1000000000 flips)
- * In  137 -> Out  18:  0.0108% bias (499946088/1000000000 flips)
- * In   76 -> Out  27:  0.0107% bias (499946338/1000000000 flips)
-*/
-
 uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
     if (ptr == NULL) {
         return 0;
@@ -40,6 +24,19 @@ uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
     for (; bytes_hashed + sizeof(uint64_t) <= size; bytes_hashed += sizeof(uint64_t)) {
         uint64_t chunk = 0;
         memcpy(&chunk, input + bytes_hashed, sizeof(uint64_t));
+
+        hash ^= chunk;
+        hash *= 0x9e3779b97f4a7c15ull;
+        hash ^= (hash << 33) | (hash >> 31);
+        hash *= 0xff51afd7ed558ccdull;
+        hash ^= (hash << 29) | (hash >> 35);
+        hash *= 0xc949d7c7509e6557ull;
+        hash ^= (hash << 33) | (hash >> 31);
+    }
+
+    for (; bytes_hashed + sizeof(uint32_t) <= size; bytes_hashed += sizeof(uint32_t)) {
+        uint32_t chunk = 0;
+        memcpy(&chunk, input + bytes_hashed, sizeof(uint32_t));
 
         hash ^= chunk;
         hash *= 0x9e3779b97f4a7c15ull;
@@ -138,12 +135,11 @@ static int _emplace_internal(struct orange_hashmap * self, const void * key, con
     return 0;
 }
 
-static int _do_rehash(struct orange_hashmap * self) {
+static int _do_rehash(struct orange_hashmap * self, const size_t new_capacity) {
     if (self == NULL || self->controls == NULL || self->slots == NULL) {
         return -1;
     }
 
-    const size_t new_capacity = self->capacity * ORANGE_HASHMAP_RESIZE_FACTOR;
     if (new_capacity == 0) {
         return -1;
     }
@@ -162,7 +158,6 @@ static int _do_rehash(struct orange_hashmap * self) {
     }
 
     memset(new_controls, ORANGE_HASHMAP_EMPTY, new_capacity);
-    sha256_explicit_bzero(new_slots, new_capacity * item_size);
 
     uint8_t * old_controls = self->controls;
     uint8_t * old_slots = (uint8_t *)(self->slots);
@@ -181,9 +176,11 @@ static int _do_rehash(struct orange_hashmap * self) {
         }
     }
 
+    memset(old_controls, ORANGE_HASHMAP_EMPTY, old_capacity);;
     free(old_controls);
     old_controls = NULL;
 
+    sha256_explicit_bzero(old_slots, old_capacity * item_size);
     free(old_slots);
     old_slots = NULL;
 
@@ -195,8 +192,12 @@ static int _check_rehash(struct orange_hashmap * self) {
         return -1;
     }
 
+    if (!self->dynamic) {
+        return 0;
+    }
+
     if (self->size + self->tombstones >= (self->capacity - (self->capacity >> 3))) {
-        return _do_rehash(self);
+        return _do_rehash(self, self->capacity * ORANGE_HASHMAP_RESIZE_FACTOR);
     }
 
     return 0;
@@ -233,6 +234,7 @@ int orange_hashmap_new(struct orange_hashmap ** self, const size_t key_size, con
     hashmap->value_size = value_size;
     hashmap->equ = equ;
     hashmap->hash = hash;
+    hashmap->dynamic = true;
 
     *self = hashmap;
 
@@ -269,6 +271,10 @@ int orange_hashmap_delete(struct orange_hashmap ** self) {
     return 0;
 }
 
+int orange_hashmap_resize(struct orange_hashmap * self, const size_t new_capacity) {
+    return _do_rehash(self, new_capacity);
+}
+
 int orange_hashmap_find(const struct orange_hashmap * self, const void * key, size_t * out_idx) {
     if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
         return -1;
@@ -280,13 +286,13 @@ int orange_hashmap_find(const struct orange_hashmap * self, const void * key, si
     const size_t mask = self->capacity - 1;
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
-    uint8_t out_h2 = ORANGE_HASHMAP_NOT_FOUND;
+    uint8_t out_h2 = 0xfe;
 
     if (_probe(self, key, idx, target_h2, out_idx, &out_h2) == 0) {
         return 0;
     }
 
-    if (out_h2 == ORANGE_HASHMAP_EMPTY) {
+    if (out_h2 == ORANGE_HASHMAP_EMPTY || out_h2 == ORANGE_HASHMAP_DELETED) {
         return 1;
     }
 
@@ -310,7 +316,7 @@ int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const
     const size_t mask = self->capacity - 1;
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
-    uint8_t out_h2 = ORANGE_HASHMAP_NOT_FOUND;
+    uint8_t out_h2 = 0xfe;
 
     if (_probe(self, key, idx, target_h2, out_idx, &out_h2) != 1) {
         return 1;
@@ -349,7 +355,7 @@ int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
     size_t out_idx = 0;
-    uint8_t out_h2 = ORANGE_HASHMAP_NOT_FOUND;
+    uint8_t out_h2 = 0xfe;
 
     if (_probe(self, key, idx, target_h2, &out_idx, &out_h2) != 0) {
         return 1;
@@ -375,6 +381,21 @@ int orange_hashmap_erase(struct orange_hashmap * self) {
 
     self->size = 0;
     self->tombstones = 0;
+
+    return 0;
+}
+
+int orange_hashmap_remove_index(struct orange_hashmap * self, const size_t idx) {
+    if (self == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+        ERROR("orange_hashmap_remove: Param is null!\n");
+        return -1;
+    }
+
+    sha256_explicit_bzero(ORANGE_HASHMAP_GET_INDEX_KEY(self, idx, void), self->key_size + self->value_size);
+
+    self->controls[idx] = ORANGE_HASHMAP_DELETED;
+    self->size--;
+    self->tombstones++;
 
     return 0;
 }

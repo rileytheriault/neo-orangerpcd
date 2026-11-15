@@ -44,17 +44,12 @@ int orange_string_delete(struct orange_string ** self) {
 
     struct orange_string * string = *self;
 
-    if (string->ptr != NULL) {
-        free(string->ptr);
-        string->ptr = NULL;
-    }
+    free(string->ptr);
+    string->ptr = NULL;
 
     string->len = 0;
 
-    if (string != NULL) {
-        free(string);
-    }
-
+    free(string);
     *self = NULL;
 
     return 0;
@@ -65,10 +60,8 @@ int orange_string_free_wrapper(struct orange_string ** self) {
         return -1;
     }
 
-    if (*self != NULL) {
-        free(*self);
-        *self = NULL;
-    }
+    free(*self);
+    *self = NULL;
 
     return 0;
 }

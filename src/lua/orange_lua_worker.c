@@ -27,6 +27,7 @@ static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
     }
 
     orange_blob_free(task->args_blob);
+    free(task->args_blob);
 
     free(task->method_name);
     free(task->object_name);
@@ -167,7 +168,7 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
 
     const bool base_path_has_trailing_slash = base_path[base_path_length - 1] == '/';
 
-    struct dirent * ent = 0;
+    struct dirent * ent = NULL;
     while ((ent = readdir(dir))) {
         if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
             continue;
@@ -374,10 +375,8 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
         struct orange_string * key = ORANGE_HASHMAP_GET_INDEX_KEY(worker->plugins, i, struct orange_string);
         struct orange_luaobject * value = ORANGE_HASHMAP_GET_INDEX_VALUE(worker->plugins, i, struct orange_luaobject);
 
-        if (key->ptr != NULL) {
-            free(key->ptr);
-            key->ptr = NULL;
-        }
+        free(key->ptr);
+        key->ptr = NULL;
 
         if (orange_luaobject_delete(value) != 0) {
             ERROR("orange_lua_worker_delete: Failed to delete plugin!\n");
