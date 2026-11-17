@@ -38,10 +38,10 @@
 
 #include "orange.h"
 #include "json_rpc.h"
-#include "../utils/internal.h"
-#include "../utils/md5.h"
-#include "../utils/sha256.h"
-#include "../websocket/orange_ws_server.h"
+#include "utils/internal.h"
+#include "utils/crypto/md5.h"
+#include "utils/crypto/sha256.h"
+#include "websocket/orange_ws_server.h"
 
 static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * request_id, const char ** method_name, const struct orange_blob_field ** params, struct orange_blob * response_buffer) {
 	if (message == NULL) {

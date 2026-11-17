@@ -5,6 +5,8 @@
 
 #include "core.h"
 
+#ifdef ORANGE_WITH_DEPRECATED_LUA_API
+
 #include <lauxlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -13,8 +15,8 @@
 #include <signal.h>
 #include <bits/signum.h>
 
-#include "../../utils/internal.h"
-#include "../../utils/base64.h"
+#include "utils/base64.h"
+#include "utils/internal.h"
 
 static int l_core_fork_shell(lua_State *L){
 	const char *cmd = luaL_checkstring(L, 1);
@@ -34,8 +36,8 @@ static int l_core_fork_shell(lua_State *L){
 
 // ++ DEFERRED SHELL IMPLEMENTATION
 #include <pthread.h>
-#include <utype/avl.h>
-#include <utype/avl-cmp.h>
+#include "utils/utype/avl.h"
+#include "utils/utype/avl-cmp.h"
 #include <sys/prctl.h>
 
 #include "../../utils/util.h"
@@ -255,3 +257,5 @@ void orange_lua_publish_core_api(lua_State *L){
 	lua_pushstring(L, "__interrupt"); lua_pushcfunction(L, l_core_interrupt); lua_settable(L, -3);
 	lua_setglobal(L, "CORE");
 }
+
+#endif //ORANGE_WITH_DEPRECATED_LUA_API

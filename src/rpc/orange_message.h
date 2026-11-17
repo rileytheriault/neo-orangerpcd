@@ -19,8 +19,8 @@
 #define __UBUSMSG_H
 
 #include <stdint.h>
-#include "../blobpack/blobpack.h"
-#include <utype/list.h>
+#include "utils/utype/list.h"
+#include "blobpack/blobpack.h"
 
 enum orange_msg_type {
 	// initial server message

@@ -3,8 +3,11 @@
 // Email: rileyjtheriault@gmail.com
 //
 
+
 #ifndef ORANGERPCD_UBUS_H
 #define ORANGERPCD_UBUS_H
+
+#ifdef ORANGE_WITH_UBUS
 
 #define UBUS_TIMEOUT 5000
 
@@ -12,4 +15,7 @@
 
 void orange_lua_publish_ubus_api(lua_State * L);
 
+#endif //ORANGE_WITH_UBUS
+
 #endif //ORANGERPCD_UBUS_H
+

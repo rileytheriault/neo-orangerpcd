@@ -33,9 +33,10 @@
 
 #pragma once
 
-#include "../blobpack/blobpack.h"
+#include "blobpack/blobpack.h"
 
 #include <lua.h>
+#include <pthread.h>
 
 struct orange_session; 
 

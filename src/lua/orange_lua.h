@@ -34,7 +34,7 @@
 
 #include <lua.h>
 
-#include "../blobpack/blob.h"
+#include "blobpack/blob.h"
 
 #define LUA_STACK_PADDING 32
 

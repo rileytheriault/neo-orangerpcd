@@ -30,12 +30,14 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
+
+#include "orange_luaobject.h"
+
+#include <lualib.h>
+#include <lauxlib.h>
+
 #include <dirent.h>
 #include <pthread.h>
-
-#include "../utils/internal.h"
-#include "orange_luaobject.h"
-#include "orange_lua.h"
 
 #include "api/core.h"
 #include "api/exec.h"
@@ -45,6 +47,9 @@
 #include "api/session.h"
 #include "api/ubus.h"
 #include "api/uci.h"
+
+#include "utils/internal.h"
+#include "orange_lua.h"
 
 #define JUCI_LUA_LIB_PATH "/usr/lib/orange/lib/"
 
@@ -58,8 +63,12 @@ static lua_State * _luaobject_create_lua_state() {
 	orange_lua_publish_json_api(L);
 	orange_lua_publish_file_api(L);
 	orange_lua_publish_session_api(L);
+#ifdef ORANGE_WITH_DEPRECATED_LUA_API
 	orange_lua_publish_core_api(L);
+#endif
+#ifdef ORANGE_WITH_UBUS
 	orange_lua_publish_ubus_api(L);
+#endif
 	orange_lua_publish_uci_api(L);
 	orange_lua_publish_exec_api(L);
 	orange_lua_publish_hash_api(L);

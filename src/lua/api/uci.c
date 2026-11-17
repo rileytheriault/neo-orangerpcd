@@ -8,9 +8,9 @@
 #include <uci.h>
 #include <lauxlib.h>
 
-#include "../orange_lua.h"
-#include "../../blobpack/blob.h"
-#include "../../utils/internal.h"
+#include "blobpack/blob.h"
+#include "utils/internal.h"
+#include "lua/orange_lua.h"
 
 static void _orange_uci_option_to_blob(const struct uci_option * option, struct orange_blob * buf) {
     switch (option->type) {

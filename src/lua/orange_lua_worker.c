@@ -7,12 +7,14 @@
 
 #include <dirent.h>
 #include <unistd.h>
-#include <utype/list.h>
 
-#include "../rpc/json_rpc.h"
-#include "../rpc/orange_server.h"
-#include "../utils/string.h"
-#include "../utils/internal.h"
+#include "utils/string.h"
+#include "utils/internal.h"
+#include "utils/utype/list.h"
+
+#include "rpc/json_rpc.h"
+#include "orange_luaobject.h"
+#include "websocket/orange_server.h"
 
 static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
     if (self == NULL || *self == NULL) {

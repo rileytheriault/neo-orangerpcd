@@ -35,7 +35,7 @@
 #include <pthread.h>
 
 #include "orange_session.h"
-#include "../lua/orange_lua_worker.h"
+#include "lua/orange_lua_worker.h"
 
 struct orange_challenge {
 	char server_challenge[72];

@@ -31,6 +31,8 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
+#define _GNU_SOURCE
+
 #include <time.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -40,6 +42,10 @@
 #include "rpc/orange_rpc.h"
 #include "utils/internal.h"
 #include "websocket/orange_ws_server.h"
+
+#ifdef ORANGE_BUILD_STATIC
+#include "utils/platform/dl_stubs.h"
+#endif
 
 static pthread_mutex_t runlock;
 static pthread_cond_t runcond;
@@ -66,6 +72,8 @@ int main(const int argc, char ** argv) {
 	const char * listen_socket = "ws://127.0.0.1:5303";
 	const char * plugin_dir = "/usr/lib/orange/api/";
 	const char * acl_dir = "/usr/lib/orange/acl/";
+	const char * www_root = "/www";
+	const char * index_file = "index.html";
 
 	LOG("neo-orangerpcd v%s\n", VERSION);
 	LOG("Lua JSON-RPC over websocket server\n");

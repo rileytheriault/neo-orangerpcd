@@ -8,11 +8,11 @@
 #include <lauxlib.h>
 #include <string.h>
 
-#include "../../utils/md5.h"
-#include "../../utils/sha1.h"
-#include "../../utils/sha256.h"
-#include "../../utils/hmac_sha1.h"
-#include "../../utils/hmac_sha256.h"
+#include "utils/crypto/md5.h"
+#include "utils/crypto/sha1.h"
+#include "utils/crypto/sha256.h"
+#include "utils/crypto/hmac_sha1.h"
+#include "utils/crypto/hmac_sha256.h"
 
 static int l_hash_md5(lua_State * L) {
     const char * input = luaL_checkstring(L, 1);

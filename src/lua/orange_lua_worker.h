@@ -6,13 +6,13 @@
 #ifndef ORANGERPCD_ORANGE_LUA_WORKER_H
 #define ORANGERPCD_ORANGE_LUA_WORKER_H
 
-#include <utype/list.h>
 
 #include <pthread.h>
-#include "orange_luaobject.h"
-#include "../rpc/orange_server.h"
-#include "../rpc/orange_session.h"
-#include "../utils/hashmap.h"
+
+#include "utils/hashmap.h"
+#include "utils/utype/list.h"
+#include "rpc/orange_session.h"
+#include "websocket/orange_server.h"
 
 struct orange_lua_task {
     struct list_head list;

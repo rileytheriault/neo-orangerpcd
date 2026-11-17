@@ -34,8 +34,21 @@
 
 #include <pthread.h>
 
-#include "../rpc/orange_server.h"
-#include "../utils/json_check.h"
+#include "orange_server.h"
+#include "utils/json_check.h"
+
+#define ORANGE_WS_MAX_RX_WINDOW 120
+#define ORANGE_WS_MAX_CLIENT_RX_WINDOW 60
+#define ORANGE_WS_RX_WINDOW_RESET_INTERVAL 5
+
+#define ORANGE_WS_RX_QUEUE_SIZE_LIMIT 128
+#define ORANGE_WS_TX_QUEUE_SIZE_LIMIT 128
+
+#define ORANGE_WS_MAX_CLIENTS 64
+#define ORANGE_WS_CLIENT_RX_BUFFER_SIZE 16384
+
+#define ORANGE_WS_MAX_WS_FRAME_SIZE 262144
+#define ORANGE_WS_WS_MTU_SIZE 1500
 
 struct lws_context;
 struct orange_srv_ws {
@@ -63,13 +76,6 @@ struct orange_srv_ws {
     uint64_t timeout;
 };
 
-#define MAX_RX_WINDOW 120
-#define MAX_CLIENT_RX_WINDOW 60
-#define RX_WINDOW_RESET_INTERVAL 5
-
-#define RX_QUEUE_SIZE_LIMIT 128
-#define TX_QUEUE_SIZE_LIMIT 128
-
 struct orange_srv_ws_client {
     uint64_t peer_id;
     char * ip_address;
@@ -93,10 +99,9 @@ struct orange_srv_ws_client {
     pthread_mutex_t lock;
 };
 
-#define MAX_WS_CLIENTS 64
-
-#define CLIENT_RX_BUFFER_SIZE 16384
-#define CLIENT_RX_BUFFER_TAIL_PADDING 1024
+struct __attribute__((aligned(8))) orange_srv_ws_client_ptr {
+    struct orange_srv_ws_client * client;
+};
 
 struct orange_srv_ws_frame {
     struct list_head list;
@@ -105,9 +110,6 @@ struct orange_srv_ws_frame {
     size_t sent_bytes;
     uint8_t jsonrpc_flags;
 };
-
-#define MAX_WS_FRAME_SIZE 262144
-#define WS_MTU_SIZE 1500
 
 orange_server_t orange_ws_server_new();
 

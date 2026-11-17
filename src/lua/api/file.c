@@ -5,17 +5,17 @@
 
 #include "file.h"
 
+#include <lauxlib.h>
+
 #include <assert.h>
 #include <fcntl.h>
-#include <lauxlib.h>
-#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#include "../../utils/internal.h"
-#include "../../utils/base64.h"
-#include "../../utils/sha256.h"
+#include "utils/base64.h"
+#include "utils/internal.h"
+#include "utils/crypto/sha256.h"
 
 static int l_file_write_fragment(lua_State * L){
     int n = lua_gettop(L);

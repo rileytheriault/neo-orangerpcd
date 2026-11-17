@@ -5,12 +5,9 @@
 
 #include "json.h"
 
-#include <stdbool.h>
-
-#include "../orange_lua.h"
-#include "../../blobpack/blobpack.h"
-
-#include "../../utils/internal.h"
+#include "lua/orange_lua.h"
+#include "utils/internal.h"
+#include "blobpack/blobpack.h"
 
 static int l_json_parse(lua_State * L) {
     const char * json = lua_tostring(L, 1);

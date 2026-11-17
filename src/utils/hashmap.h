@@ -21,8 +21,6 @@ struct orange_hashmap {
     size_t key_size;
     size_t value_size;
 
-    bool dynamic;
-
     bool     (*equ)(const void * left, const void * right);
     uint64_t (*hash)(const void * key);
 };

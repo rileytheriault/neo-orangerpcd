@@ -1,7 +1,5 @@
 /*
- * ulog - simple logging functions
- *
- * Copyright (C) 2015 Jo-Philipp Wich <jow@openwrt.org>
+ * Copyright (C) 2012 Felix Fietkau <nbd@openwrt.org>
  *
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -15,28 +13,20 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
+#include <string.h>
+#include <inttypes.h>
+#include "avl-cmp.h"
 
-#ifndef __LIBUBOX_ULOG_H
-#define __LIBUBOX_ULOG_H
+int
+avl_strcmp(const void *k1, const void *k2, void *ptr)
+{
+	return strcmp(k1, k2);
+}
 
-#include <syslog.h>
+int avl_intcmp(const void *k1, const void *k2, void *ptr){
+	const uint32_t *id1 = (const uint32_t*)k1; 
+	const uint32_t *id2 = (const uint32_t*)k2; 
 
-enum {
-	ULOG_KMSG   = (1 << 0),
-	ULOG_SYSLOG = (1 << 1),
-	ULOG_STDIO  = (1 << 2)
-};
-
-void ulog_open(int channels, int facility, const char *ident);
-void ulog_close(void);
-
-void ulog_threshold(int threshold);
-
-void ulog(int priority, const char *fmt, ...);
-
-#define ULOG_INFO(fmt, ...) ulog(LOG_INFO, fmt, ## __VA_ARGS__)
-#define ULOG_NOTE(fmt, ...) ulog(LOG_NOTICE, fmt, ## __VA_ARGS__)
-#define ULOG_WARN(fmt, ...) ulog(LOG_WARNING, fmt, ## __VA_ARGS__)
-#define ULOG_ERR(fmt, ...) ulog(LOG_ERR, fmt, ## __VA_ARGS__)
-
-#endif
+	if(*id1 < *id2) return -1; 
+	return *id1 > *id2; 
+}

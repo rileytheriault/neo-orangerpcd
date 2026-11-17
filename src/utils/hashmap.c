@@ -5,12 +5,12 @@
 
 #include "hashmap.h"
 
-#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
-#include "sha256.h"
 #include "internal.h"
+#include "crypto/sha256.h"
 
 uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
     if (ptr == NULL) {
@@ -64,7 +64,7 @@ uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
 }
 
 static uint8_t _get_h2(const uint64_t hash) {
-    return (uint8_t)(hash >> (64 - 7));
+    return (uint8_t)((hash >> (64 - 7)) & 0xff);
 }
 
 static int _probe(const struct orange_hashmap * self, const void * key, size_t idx, const uint8_t target_h2, size_t * out_idx, uint8_t * out_h2) {
@@ -192,10 +192,6 @@ static int _check_rehash(struct orange_hashmap * self) {
         return -1;
     }
 
-    if (!self->dynamic) {
-        return 0;
-    }
-
     if (self->size + self->tombstones >= (self->capacity - (self->capacity >> 3))) {
         return _do_rehash(self, self->capacity * ORANGE_HASHMAP_RESIZE_FACTOR);
     }
@@ -234,7 +230,6 @@ int orange_hashmap_new(struct orange_hashmap ** self, const size_t key_size, con
     hashmap->value_size = value_size;
     hashmap->equ = equ;
     hashmap->hash = hash;
-    hashmap->dynamic = true;
 
     *self = hashmap;
 

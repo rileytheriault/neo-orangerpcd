@@ -33,14 +33,14 @@
 
 #include "orange_lua.h"
 
-#include <stdlib.h>
+#include <lauxlib.h>
+
 #include <math.h>
 #include <float.h>
 #include <sys/types.h>
 
-#include "../blobpack/blobpack.h"
-
-#include "../utils/internal.h"
+#include "utils/internal.h"
+#include "blobpack/blobpack.h"
 
 static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * value) {
 	switch (orange_blob_field_get_type(value)) {

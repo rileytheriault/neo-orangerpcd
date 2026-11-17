@@ -5,15 +5,17 @@
 
 #include "exec.h"
 
-#include <stdbool.h>
-#include <unistd.h>
-#include <poll.h>
-#include <sys/wait.h>
-#include <errno.h>
+#include <lauxlib.h>
 
-#include "../orange_lua.h"
-#include "../../utils/internal.h"
-#include "../../blobpack/blob.h"
+#include <poll.h>
+#include <errno.h>
+#include <unistd.h>
+#include <stdbool.h>
+#include <sys/wait.h>
+
+#include "blobpack/blob.h"
+#include "lua/orange_lua.h"
+#include "utils/internal.h"
 
 static int _spawn(const char * path, char * const argv[], char * const envp[],
                   char * stdout_buf, const size_t stdout_buf_size, char * stderr_buf, const size_t stderr_buf_size) {

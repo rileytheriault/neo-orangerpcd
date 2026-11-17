@@ -31,17 +31,16 @@
 #include <pthread.h>
 #include <sys/types.h>
 
-#include <utype/list.h>
-#include <utype/utils.h>
-#include <utype/avl-cmp.h>
-#include "../blobpack/blobpack.h"
+#include "utils/utype/list.h"
+#include "utils/utype/utils.h"
+
+#include "blobpack/blobpack.h"
 
 #include "orange_acl.h"
 #include "orange_session.h"
 
-#include "../utils/util.h"
-#include "../utils/string.h"
-#include "../utils/internal.h"
+#include "utils/string.h"
+#include "utils/internal.h"
 
 struct orange_session_data {
 	struct avl_node avl;

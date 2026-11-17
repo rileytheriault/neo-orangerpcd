@@ -7,7 +7,7 @@
 
 #include <stdlib.h>
 
-#include "sha256.h"
+#include "crypto/sha256.h"
 #include "internal.h"
 
 int generate_random_hex(char * buffer, const size_t bytes, const size_t buffer_size) {

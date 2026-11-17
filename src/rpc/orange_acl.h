@@ -6,7 +6,7 @@
 #ifndef ORANGERPCD_ORANGE_ACL_H
 #define ORANGERPCD_ORANGE_ACL_H
 
-#include <utype/avl.h>
+#include "utils/utype/avl.h"
 
 /*
  * Keys in the AVL tree contain all pattern characters up to the first wildcard.

@@ -38,21 +38,22 @@
 #include <pthread.h>
 
 #include <uci.h>
-#include "../blobpack/blobpack.h"
+#include "blobpack/blobpack.h"
 
 #include "orange.h"
 #include "json_rpc.h"
 #include "orange_user.h"
 
-#include "../utils/md5.h"
-#include "../utils/string.h"
-#include "../utils/hmac_sha256.h"
-#include "../utils/internal.h"
+#include "utils/string.h"
+#include "utils/internal.h"
+#include "utils/crypto/md5.h"
+#include "utils/crypto/totp.h"
+#include "utils/crypto/crypto.h"
+#include "utils/crypto/hmac_sha256.h"
 
-#include "../lua/orange_lua.h"
-#include "../lua/orange_lua_worker.h"
-#include "../utils/random.h"
-#include "../utils/totp.h"
+#include "lua/orange_lua.h"
+#include "lua/orange_lua_worker.h"
+#include "utils/random.h"
 
 #define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
@@ -287,16 +288,10 @@ static int _orange_get_lockout(const struct orange_authentication_state * authen
 
 	size_t lockout_idx = 0;
 	if (orange_hashmap_find(authentication_state->lockouts, &username_string, &lockout_idx) != 0) {
-		ERROR("_orange_get_lockout: Failed to find lockout tracker for user in lockout tracker map!\n");
-		return -1;
+		return 1;
 	}
 
 	struct orange_lockout * lockout = ORANGE_HASHMAP_GET_INDEX_VALUE(authentication_state->lockouts, lockout_idx, struct orange_lockout);
-
-	if (lockout == NULL) {
-		ERROR("_orange_get_lockout: Failed to find lockout tracker for user in lockout tracker map!\n");
-		return -1;
-	}
 
 	*out_lockout = lockout;
 
@@ -475,8 +470,6 @@ static int _orange_get_salt(struct orange * self, const char * username, char * 
 
 	size_t lockout_idx = 0;
 	if (orange_hashmap_find(self->authentication_state->lockouts, &username_string, &lockout_idx) != 0) {
-		LOG("_orange_get_salt: Received login challenge request for user that doesn't exist!\n");
-
 		pthread_mutex_unlock(&self->lock);
 
 		return 1;
@@ -612,8 +605,7 @@ static int _orange_get_challenge(const struct orange * self, const uint64_t chal
 
 	const uint64_t current_timestamp = (uint64_t)(time(NULL));
 	if (challenge->timestamp + ORANGE_CHALLENGE_EXPIRATION_TIME <= current_timestamp) {
-		LOG("_orange_get_challenge: Login attempted with expired challenge!\n");
-
+		INFO("_orange_get_challenge: Login attempted with expired challenge!\n");
 
 		if (orange_hashmap_remove_index(challenges, challenge_idx) != 0) {
 			ERROR("_orange_get_challenge: Failed to delete expired challenge!\n");
@@ -665,7 +657,7 @@ static int _try_auth_hmac_sha256(const char * username, const char * client_resp
 	}
 	sha256_explicit_bzero(digest, sizeof(digest));
 
-	*auth_success = strncmp(expected_response, client_response, SHA256_HASH_SIZE * 2) == 0;
+	*auth_success = crypto_memcmp(expected_response, client_response, SHA256_HASH_SIZE * 2) == 0;
 	sha256_explicit_bzero(expected_response, sizeof(expected_response));
 
 	hmac_sha256_init(&context, hash, hash_length);
@@ -720,7 +712,7 @@ static int _try_auth_md5(const char * username, const char * client_response, co
 
 	md5_explicit_bzero(digest, sizeof(digest));
 
-	*auth_success = strncmp(expected_response, client_response, MD5_HASH_SIZE * 2) == 0;
+	*auth_success = crypto_memcmp(expected_response, client_response, MD5_HASH_SIZE * 2) == 0;
 	md5_explicit_bzero(expected_response, sizeof(expected_response));
 
 	return 0;
@@ -774,7 +766,7 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 
 		sha256_explicit_bzero(digest, sizeof(digest));
 
-		*auth_success = strncmp(expected_response, totp_response, SHA256_HASH_SIZE * 2) == 0;
+		*auth_success = crypto_memcmp(expected_response, totp_response, SHA256_HASH_SIZE * 2) == 0;
 		sha256_explicit_bzero(expected_response, sizeof(expected_response));
 
 		return 0;
@@ -799,7 +791,7 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 
 	sha256_explicit_bzero(digest, sizeof(digest));
 
-	expected_response[0] = strncmp(expected_response, garbage, SHA256_HASH_SIZE * 2);
+	expected_response[0] = crypto_memcmp(expected_response, garbage, SHA256_HASH_SIZE * 2) == 0;
 	sha256_explicit_bzero(expected_response, sizeof(expected_response));
 
 	*auth_success = !user->has_totp;
@@ -853,7 +845,7 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 		}
 		md5_explicit_bzero(digest, MD5_HASH_SIZE);
 
-		expected_response[0] = strncmp(expected_response, client_response, MD5_HASH_SIZE * 2);
+		expected_response[0] = crypto_memcmp(expected_response, client_response, MD5_HASH_SIZE * 2) == 0;
 		md5_explicit_bzero(expected_response, MD5_HASH_SIZE * 2 + 1);
 	} else {
 #endif
@@ -867,7 +859,7 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 		}
 		sha256_explicit_bzero(digest, SHA256_HASH_SIZE);
 
-		expected_response[0] = strncmp(expected_response, client_response, SHA256_HASH_SIZE * 2);
+		expected_response[0] = crypto_memcmp(expected_response, client_response, SHA256_HASH_SIZE * 2) == 0;
 		sha256_explicit_bzero(expected_response, SHA256_HASH_SIZE * 2 + 1);
 #if ORANGE_ALLOW_MD5_AUTHENTICATION
 	}
@@ -894,7 +886,7 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 	}
 	sha256_explicit_bzero(digest, SHA256_HASH_SIZE);
 
-	expected_response[0] = strncmp(expected_response, garbage, SHA256_HASH_SIZE * 2);
+	expected_response[0] = crypto_memcmp(expected_response, totp_response, SHA256_HASH_SIZE * 2) == 0;
 	sha256_explicit_bzero(expected_response, SHA256_HASH_SIZE * 2 + 1);
 
 	return 0;
@@ -1323,8 +1315,6 @@ int orange_login(struct orange * self, const char * username, const char * clien
 	struct orange_challenge * challenge = NULL;
 
 	if (_orange_get_challenge(self, challenge_id, &challenge) != 0) {
-		ERROR("orange_login: Failed to find pending challenge for user %s\n", username);
-
 		_fake_try_auth(self, username_digest, client_response, client_challenge, totp_response);
 
 		pthread_mutex_unlock(&self->lock);
@@ -1401,6 +1391,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		const struct orange_string sid = { .ptr = calloc(1, 65), .len = 64 };
 		if (sid.ptr == NULL || generate_random_hex(sid.ptr, 32, 65)) {
 			ERROR("orange_login: Failed to create new session ID for user %s\n", username);
+
+			free(sid.ptr);
 
 			sha256_explicit_bzero(server_response, sizeof(server_response));
 

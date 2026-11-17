@@ -32,10 +32,10 @@
 **/
 #pragma once
 
-#include "json_rpc.h"
+#include "../rpc/json_rpc.h"
 
 struct orange_server_api; 
-typedef const struct orange_server_api** orange_server_t;
+typedef const struct orange_server_api ** orange_server_t;
 
 struct orange_srv_ws_client;
 

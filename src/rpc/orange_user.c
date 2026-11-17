@@ -24,21 +24,22 @@
 	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "orange_user.h"
 
 #include <glob.h>
 #include <stdlib.h>
 #include <string.h>
 #include <fnmatch.h>
 #include <pthread.h>
+#include <linux/limits.h>
 
-#include <utype/avl-cmp.h>
-#include "../blobpack/blobpack.h"
-
-#include "orange_user.h"
 #include "orange_acl.h"
 
-#include "../utils/internal.h"
-#include "../utils/string.h"
+#include "blobpack/blobpack.h"
+
+#include "utils/internal.h"
+#include "utils/string.h"
+#include "utils/utype/avl-cmp.h"
 
 static int _grant_acl(struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
 	if (self == NULL) {

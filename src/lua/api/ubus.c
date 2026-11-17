@@ -3,6 +3,8 @@
 // Email: rileyjtheriault@gmail.com
 //
 
+#ifdef ORANGE_WITH_UBUS
+
 #include "ubus.h"
 
 #include <lauxlib.h>
@@ -10,11 +12,11 @@
 #include <libubus.h>
 #include <libubox/blobmsg_json.h>
 
-#include "../../blobpack/blob.h"
-#include "../../blobpack/blob_json.h"
+#include "blobpack/blob.h"
+#include "blobpack/blob_json.h"
 
-#include "../orange_lua.h"
-#include "../../utils/internal.h"
+#include "utils/internal.h"
+#include "lua/orange_lua.h"
 
 static int _json_to_lua_object(lua_State * L, const char * json) {
     struct orange_blob blob_table = { 0 };
@@ -190,3 +192,5 @@ void orange_lua_publish_ubus_api(lua_State * L) {
 
     lua_setglobal(L, "UBUS");
 }
+
+#endif

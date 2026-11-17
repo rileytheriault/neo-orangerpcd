@@ -4,7 +4,9 @@
 
 #include "json_rpc.h"
 
-#include "../utils/internal.h"
+#include "stdarg.h"
+
+#include "utils/internal.h"
 
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
     if (out == NULL) {

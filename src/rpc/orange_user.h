@@ -27,9 +27,9 @@
 
 #pragma once 
 
-#include <utype/avl.h>
+#include "utils/utype/avl.h"
 
-#include "../utils/string.h"
+#include "utils/string.h"
 
 struct orange_user {
 	struct orange_string * username;

@@ -33,12 +33,12 @@
 #pragma once
 
 #include <pthread.h>
-#include <utype/avl.h>
+#include "utils/utype/avl.h"
 
 #include "orange_user.h"
 
-#include "../utils/string.h"
-#include "../blobpack/blob.h"
+#include "utils/string.h"
+#include "blobpack/blob.h"
 
 struct orange_session {
 	struct orange_string sid;

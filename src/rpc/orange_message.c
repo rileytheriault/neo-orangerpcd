@@ -33,7 +33,7 @@
 
 #include "orange_message.h"
 
-#include "../utils/internal.h"
+#include "utils/internal.h"
 
 int orange_message_new(struct orange_message ** out) {
 	if (out == NULL) {
