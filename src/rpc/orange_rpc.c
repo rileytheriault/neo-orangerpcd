@@ -379,7 +379,8 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 
 #define DEFERRED_STATUS -2000
 
-static int _orange_rpc_process_request(const struct orange_rpc * self, const struct orange_message * incoming_message, struct orange_jsonrpc_response ** outgoing_response) {
+static int _orange_rpc_process_request(const struct orange_rpc * self, const struct orange_message * incoming_message,
+	struct orange_jsonrpc_response ** outgoing_response, struct orange_srv_ws_client * client) {
 	struct timespec tss, tse;
 
 	if (self == NULL || incoming_message == NULL || outgoing_response == NULL) {
@@ -452,18 +453,14 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 		if (_rpcmsg_parse_challenge(params, &username, &result->buf) == 0) {
 			char * ip_address = NULL;
-			if (orange_server_get_client_ip(self->server, incoming_message->peer, &ip_address) != 0) {
-				ERROR("_orange_rpc_process_request (challenge): Failed to get client ip address!\n");
 
-				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
-			} else {
-				LOG("_orange_rpc_process_request (challenge): Received login challenge & salt request from ip: %s\n", ip_address);
-				free(ip_address);
+			pthread_mutex_lock(&client->lock);
+			LOG("_orange_rpc_process_request (challenge): Received login challenge & salt request from ip: %s\n", client->ip_address);
+			pthread_mutex_unlock(&client->lock);
 
-				orange_challenge(self->ctx, username, incoming_message->peer, &result->buf);
+			orange_challenge(self->ctx, username, incoming_message->peer, &result->buf);
 
-				jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
-			}
+			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
 
 		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
@@ -474,21 +471,15 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		const char * totp_response = NULL;
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &totp_response, &result->buf) == 0) {
-			char * ip_address = NULL;
-			if (orange_server_get_client_ip(self->server, incoming_message->peer, &ip_address) != 0) {
-				ERROR("_orange_rpc_process_request (login): Failed to get client ip address!\n");
+			pthread_mutex_lock(&client->lock);
+			LOG("_orange_rpc_process_request (login): Received login request from ip: %s\n", client->ip_address);
+			pthread_mutex_unlock(&client->lock);
 
-				orange_blob_add_jsonrpc_error(&result->buf, JSONRPC_ERROR_INTERNAL_ERROR);
-			} else {
-				LOG("_orange_rpc_process_request (login): Received login request from ip: %s\n", ip_address);
-				free(ip_address);
-
-				if (orange_login(self->ctx, username, client_response, client_challenge, totp_response, incoming_message->peer, &result->buf) < 0) {
-					ERROR("_orange_rpc_process_request (login): Login returned error status code when attempting login!\n");
-				}
-
-				jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
+			if (orange_login(self->ctx, username, client_response, client_challenge, totp_response, incoming_message->peer, &result->buf) < 0) {
+				ERROR("_orange_rpc_process_request (login): Login returned error status code when attempting login!\n");
 			}
+
+			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
 
 		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
@@ -517,7 +508,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		return -1;
 	}
 
-	TRACE("_orange_rpc_serve_client_callback: Processing message from client: %llu\n", client->peer_id);
+	TRACE("_orange_rpc_serve_client_callback: Processing message from client: %llu\n", incoming_message->peer);
 
 	if (incoming_message->buf.buf == NULL) {
 		ERROR("_orange_rpc_serve_client_callback: Incoming websocket message has null blob buffer!\n");
@@ -528,7 +519,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 	struct orange_jsonrpc_response * outgoing_response = NULL;
 
-	const int status_code = _orange_rpc_process_request(self, incoming_message, &outgoing_response);
+	const int status_code = _orange_rpc_process_request(self, incoming_message, &outgoing_response, client);
 
 	if (orange_message_delete(&incoming_message) != 0) {
 		ERROR("_orange_rpc_serve_client_callback: Failed to delete incoming message!\n");
@@ -540,12 +531,8 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 			return -1;
 		}
 
-		pthread_mutex_unlock(&client->lock);
-
-		if (orange_server_send(self->server, outgoing_response) != 0) {
+		if (orange_server_send_to(self->server, outgoing_response, client) != 0) {
 			ERROR("_orange_rpc_serve_client_callback: Failed to send response!\n");
-
-			pthread_mutex_lock(&client->lock);
 
 			if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
 				sha256_explicit_bzero(outgoing_response->message->buf.buf, outgoing_response->message->buf.memlen);
@@ -557,8 +544,6 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 			return -1;
 		}
-
-		pthread_mutex_lock(&client->lock);
 
 		if (orange_debug_level >= ORANGE_DBG_TRACE){
 			TRACE("_orange_rpc_serve_client_callback: Sending back: ");

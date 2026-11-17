@@ -63,7 +63,6 @@ struct orange_srv_ws {
 
     pthread_cond_t rx_signal;
 
-    void * user_data;
     JSON_check jc;
 
     struct orange_hashmap * clients;

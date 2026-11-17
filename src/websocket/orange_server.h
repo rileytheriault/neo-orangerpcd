@@ -40,18 +40,15 @@ typedef const struct orange_server_api ** orange_server_t;
 struct orange_srv_ws_client;
 
 struct orange_server_api {
-	void 	(*destroy)(orange_server_t ptr); 
-	int 	(*listen)(orange_server_t ptr, const char * path);
-	int 	(*send)(orange_server_t ptr, const struct orange_jsonrpc_response * response);
-	int64_t (*recv)(orange_server_t socket, uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
-	void*	(*userdata)(orange_server_t ptr, void * data);
-	int		(*get_client_ip)(orange_server_t ptr, uint64_t peer_id, char ** out);
+	void 	(*destroy)(orange_server_t server);
+	int 	(*listen)(orange_server_t server, const char * path);
+	int 	(*send)(orange_server_t server, const struct orange_jsonrpc_response * response);
+	int		(*send_to)(orange_server_t server, const struct orange_jsonrpc_response * response, struct orange_srv_ws_client * client);
+	int64_t (*recv)(orange_server_t server, uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
 };
 
-#define orange_server_delete(sock) {(*sock)->destroy(sock); sock = NULL;} 
-#define orange_server_listen(sock, path) (*sock)->listen(sock, path)
-#define orange_server_send(sock, msg) (*sock)->send(sock, msg)
-#define orange_server_recv(sock, timeout, rpc, rpc_callback) (*sock)->recv(sock, timeout, rpc, rpc_callback)
-#define orange_server_get_userdata(sock) (*sock)->userdata(sock, NULL)
-#define orange_server_set_userdata(sock, ptr) (*sock)->userdata(sock, ptr)
-#define orange_server_get_client_ip(sock, peer_id, out) (*sock)->get_client_ip(sock, peer_id, out)
+#define orange_server_delete(server) {(*server)->destroy(server); server = NULL;} 
+#define orange_server_listen(server, path) (*server)->listen(server, path)
+#define orange_server_send(server, msg) (*server)->send(server, msg)
+#define orange_server_send_to(server, msg, client) (*server)->send_to(server, msg, client)
+#define orange_server_recv(server, timeout, rpc, rpc_callback) (*server)->recv(server, timeout, rpc, rpc_callback)
