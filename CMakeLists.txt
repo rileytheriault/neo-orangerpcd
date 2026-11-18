@@ -121,10 +121,10 @@ if (NOT BUILD_STATIC)
 else()
     target_link_libraries(orangerpcd PRIVATE
             -Wl,--start-group
+            lua
             orange
             websockets
             uci
-            lua
             ssl
             crypto
             z

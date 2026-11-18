@@ -14,6 +14,7 @@
 
 #include "blobpack/blob.h"
 #include "blobpack/blob_json.h"
+#include "blobpack/blob_json_fast.h"
 
 #include "utils/internal.h"
 #include "lua/orange_lua.h"
@@ -109,6 +110,17 @@ static int l_ubus_call(lua_State * L) {
     }
 
     char * json_args = orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&args)));
+
+    char * json_args = NULL;
+    size_t json_length = 0;
+    if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&args)), &json_args, &json_length) != 0) {
+        ERROR("l_ubus_call: Failed to parse arguments to JSON string!\n");
+
+        orange_blob_free(&args);
+
+        lua_pushnil(L);
+        return 1;
+    }
 
     orange_blob_free(&args);
 

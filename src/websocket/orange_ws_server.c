@@ -47,6 +47,7 @@
 #include "utils/crypto/sha256.h"
 
 #include "blobpack/blobpack.h"
+#include "blobpack/blob_json_enc_fast.h"
 
 #include "utils/utype/list.h"
 #include "utils/utype/utils.h"
@@ -68,14 +69,14 @@ static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, st
 		return -1;
 	}
 
-	char * json = orange_blob_field_to_json(message);
-	if (json == NULL) {
+	char * json = NULL;
+	size_t json_length = 0;
+	if (orange_blob_field_to_json_fast(message, &json, &json_length) != 0) {
 		ERROR("_orange_srv_ws_frame_new: Failed to convert binary blob to JSON!\n");
 		free(self);
 		return -1;
 	}
 
-	const size_t json_length = strlen(json);
 	const size_t frame_size = LWS_SEND_BUFFER_PRE_PADDING + json_length + LWS_SEND_BUFFER_POST_PADDING;
 
 	if (frame_size > ORANGE_WS_MAX_WS_FRAME_SIZE) {
@@ -251,6 +252,7 @@ static uint64_t _generate_peer_id() {
 	return peer_id;
 }
 
+// ReSharper disable once CppParameterMayBeConstPtrOrRef
 static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_reasons reason, void * _user, void * in, const size_t length) {
 	struct orange_srv_ws_client ** user = (struct orange_srv_ws_client **)(_user);
 

@@ -122,4 +122,6 @@
 
 38. Significantly improved DoS protection. Removed dependancy on lighttpd. Changed authentication code to use constant-time crypto_memcmp() instead of strncmp(). Refactored includes. Moved libutype code into project. (commit acab60f)
 
-39. Fixed use of websocket client pthread mutex after free when client disconnected while RPC thread was processing request
+39. Fixed use of websocket client pthread mutex after free when client disconnected while RPC thread was processing request. (commit a867301)
+
+40. Added fast blob to JSON encoding.
