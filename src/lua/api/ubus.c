@@ -13,7 +13,6 @@
 #include <libubox/blobmsg_json.h>
 
 #include "blobpack/blob.h"
-#include "blobpack/blob_json.h"
 #include "blobpack/blob_json_fast.h"
 
 #include "utils/internal.h"
@@ -25,7 +24,7 @@ static int _json_to_lua_object(lua_State * L, const char * json) {
         return -1;
     }
 
-    if (!orange_blob_put_json(&blob_table, json)) {
+    if (!orange_blob_put_json_fast(&blob_table, json, strlen(json))) {
         orange_blob_free(&blob_table);
         return -1;
     }

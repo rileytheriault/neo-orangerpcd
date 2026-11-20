@@ -32,7 +32,7 @@
 #include "blob_field.h"
 
 // arbitrary max size just to make sure we don't try to resize to a crazy value (should be something large yet reasonable!)
-#define ORANGE_BLOB_MAX_SIZE (10000000)
+#define ORANGE_BLOB_MAX_SIZE (0x800000)
 
 /*
 Blob attributes can have any of the following types. 
@@ -51,6 +51,7 @@ enum {
 	BLOB_FIELD_ARRAY, // only unnamed elements
 	BLOB_FIELD_TABLE, // only named elements
 	BLOB_FIELD_ANY, // to be used only as a wildcard
+	BLOB_FIELD_NULL,
 	BLOB_FIELD_LAST
 };
 
@@ -144,6 +145,8 @@ struct orange_blob_field * orange_blob_put_u64(struct orange_blob * buf, uint64_
 
 //! write a boolean into the buffer
 struct orange_blob_field * orange_blob_put_bool(struct orange_blob * buf, bool val);
+
+struct orange_blob_field * orange_blob_put_null(struct orange_blob * buf);
 
 //! write a string into the buffer
 struct orange_blob_field * orange_blob_put_string(struct orange_blob * buf, const char * str);

@@ -124,4 +124,6 @@
 
 39. Fixed use of websocket client pthread mutex after free when client disconnected while RPC thread was processing request. (commit a867301)
 
-40. Added fast blob to JSON encoding.
+40. Added fast blob to JSON encoding. (commit bef7094)
+
+41. Added fast JSON to blob decoding. Improved blob to JSON encoder.

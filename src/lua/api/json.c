@@ -7,7 +7,7 @@
 
 #include "lua/orange_lua.h"
 #include "utils/internal.h"
-#include "blobpack/blobpack.h"
+#include "blobpack/blob_json_dec_fast.h"
 
 static int l_json_parse(lua_State * L) {
     const char * json = lua_tostring(L, 1);
@@ -22,16 +22,11 @@ static int l_json_parse(lua_State * L) {
     struct orange_blob tmp = { 0 };
     orange_blob_init(&tmp, 0, 0);
 
-    if (!orange_blob_put_json(&tmp, json)) {
+    if (!orange_blob_put_json_fast(&tmp, json, strlen(json))) {
         ERROR("l_json_parse: Invalid json!\n");
 
-        orange_blob_offset_t b = orange_blob_open_table(&tmp);
-        orange_blob_close_table(&tmp, b);
-    }
-
-    if(orange_debug_level >= ORANGE_DBG_TRACE){
-        TRACE("l_json_parse: Lua blob: ");
-        orange_blob_dump_json(&tmp);
+        lua_pushnil(L);
+        return 1;
     }
 
     const struct orange_blob_field * object = orange_blob_field_first_child(orange_blob_head(&tmp));

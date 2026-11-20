@@ -5,6 +5,8 @@
 
 #include "blob_json_enc_fast.h"
 
+#include "utils/internal.h"
+
 struct json_buffer {
     char * buffer;
     char * offset;
@@ -12,6 +14,35 @@ struct json_buffer {
 };
 
 static const char hex_characters[] = "0123456789abcdef";
+
+enum encode_char_type {
+    CHAR_TYPE_NORMAL = 0,
+    CHAR_TYPE_UTF_1_BYTE = 1,
+    CHAR_TYPE_UTF_2_BYTE = 2,
+    CHAR_TYPE_UTF_3_BYTE = 3,
+    CHAR_TYPE_UTF_4_BYTE = 4,
+    CHAR_TYPE_NUL = 5,
+    CHAR_TYPE_INVAL = 6
+};
+
+static const char encoder_lut[256] = {
+    /* 0x00 - 0x0f */ CHAR_TYPE_NUL, 1, 1, 1, 1, 1, 1, 1, 'b', 't', 'n', 1, 'f', 'r', 1, 1,
+    /* 0x10 - 0x1f */ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    /* 0x20 - 0x2f */ 0, 0, '"', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x30 - 0x3f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x40 - 0x4f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x50 - 0x5f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '\\', 0, 0, 0,
+    /* 0x60 - 0x6f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x70 - 0x7f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x80 - 0x8f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x90 - 0x9f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0xa0 - 0xaf */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0xb0 - 0xbf */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0xc0 - 0xcf */ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    /* 0xd0 - 0xdf */ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    /* 0xe0 - 0xef */ 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    /* 0xf0 - 0xff */ 4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 0, 0
+};
 
 static int _buffer_check_resize(struct json_buffer * buffer, const size_t attr_len) {
     if (buffer->buffer + buffer->size <= buffer->offset + attr_len) {
@@ -26,75 +57,26 @@ static int _buffer_check_resize(struct json_buffer * buffer, const size_t attr_l
     return 0;
 }
 
-static void _buffer_escape_string(struct json_buffer * buffer, const char * str) {
-    while (true) {
-        const uint8_t c = (uint8_t)(*str);
+static void _buffer_add_u16_escape(struct json_buffer * buffer, const uint16_t val) {
+    *(buffer->offset++) = '\\';
+    *(buffer->offset++) = 'u';
+    *(buffer->offset++) = hex_characters[(val >> 12) & 0x0f];
+    *(buffer->offset++) = hex_characters[(val >> 8) & 0x0f];
+    *(buffer->offset++) = hex_characters[(val >> 4) & 0x0f];
+    *(buffer->offset++) = hex_characters[val & 0x0f];
+}
 
-        switch (c) {
-            case 0x00: {
-                return;
-            }
-            case 0x08: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = 'b';
+static int _buffer_escape_string(struct json_buffer * buffer, const char * str, const char * end) {
+    while (str <= end) {
+        const uint8_t c = (uint8_t)(*str);
+        const char lut = encoder_lut[c];
+
+        switch (lut) {
+            case CHAR_TYPE_NORMAL: {
+                *(buffer->offset++) = (char)(c);
                 break;
             }
-            case 0x09: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = 't';
-                break;
-            }
-            case 0x0a: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = 'n';
-                break;
-            }
-            case 0x0c: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = 'f';
-                break;
-            }
-            case 0x0d: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = 'r';
-                break;
-            }
-            case 0x22: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = '"';
-                break;
-            }
-            case 0x2f: {
-                *(buffer->offset++) = '\\';
-                *(buffer->offset++) = '\\';
-                break;
-            }
-            case 0x01:
-            case 0x02:
-            case 0x03:
-            case 0x04:
-            case 0x05:
-            case 0x06:
-            case 0x07:
-            case 0x0b:
-            case 0x0e:
-            case 0x0f:
-            case 0x10:
-            case 0x11:
-            case 0x12:
-            case 0x13:
-            case 0x14:
-            case 0x15:
-            case 0x16:
-            case 0x17:
-            case 0x18:
-            case 0x19:
-            case 0x1a:
-            case 0x1b:
-            case 0x1c:
-            case 0x1d:
-            case 0x1e:
-            case 0x1f: {
+            case CHAR_TYPE_UTF_1_BYTE: {
                 *(buffer->offset++) = '\\';
                 *(buffer->offset++) = 'u';
                 *(buffer->offset++) = '0';
@@ -103,14 +85,89 @@ static void _buffer_escape_string(struct json_buffer * buffer, const char * str)
                 *(buffer->offset++) = hex_characters[c & 0x0f];
                 break;
             }
+            case CHAR_TYPE_UTF_2_BYTE: {
+                if (str + 1 > end) {
+                    return -1;
+                }
+
+                const uint8_t b1 = *(uint8_t *)(str + 1);
+                if ((b1 & 0xc0) != 0x80) {
+                    return -1;
+                }
+
+                const uint32_t cp = (((uint32_t)(c & 0x1f)) << 6) | (uint32_t)(b1 & 0x3f);
+                if (cp < 0x80u) {
+                    return -1;
+                }
+
+                _buffer_add_u16_escape(buffer, (uint16_t)(cp));
+                str += 2;
+                continue;
+            }
+            case CHAR_TYPE_UTF_3_BYTE: {
+                if (str + 2 > end) {
+                    return -1;
+                }
+
+                const uint8_t b1 = *(uint8_t *)(str + 1);
+                const uint8_t b2 = *(uint8_t *)(str + 2);
+                if (((b1 & 0xc0) != 0x80) || ((b2 & 0xc0) != 0x80)) {
+                    return -1;
+                }
+
+                const uint32_t cp = (((uint32_t)(c & 0x0f)) << 12) |
+                                    (((uint32_t)(b1 & 0x3f)) << 6) |
+                                    ((uint32_t)(b2 & 0x3f));
+                if (cp < 0x0800u || (cp >= 0xd800u && cp <= 0xdfffu)) {
+                    return -1;
+                }
+
+                _buffer_add_u16_escape(buffer, (uint16_t)(cp));
+                str += 3;
+                continue;
+            }
+            case CHAR_TYPE_UTF_4_BYTE: {
+                if (str + 3 > end) {
+                    return -1;
+                }
+
+                const uint8_t b1 = (uint8_t)(*(str + 1));
+                const uint8_t b2 = (uint8_t)(*(str + 2));
+                const uint8_t b3 = (uint8_t)(*(str + 3));
+                if ((((b1 & 0xc0) != 0x80) || ((b2 & 0xc0) != 0x80)) || ((b3 & 0xc0) != 0x80)) {
+                    return -1;
+                }
+
+                const uint32_t cp = (((uint32_t)(c & 0x07)) << 18) |
+                                    (((uint32_t)(b1 & 0x3f)) << 12) |
+                                    (((uint32_t)(b2 & 0x3f)) << 6) |
+                                    (((uint32_t)(b3 & 0x3f)));
+                if (cp < 0x10000u || cp > 0x10ffffu) {
+                    return -1;
+                }
+
+                _buffer_add_u16_escape(buffer, (uint16_t)(cp));
+                _buffer_add_u16_escape(buffer, (uint16_t)(cp));
+                str += 4;
+                continue;
+            }
+            case CHAR_TYPE_NUL: {
+                return 0;
+            }
+            case CHAR_TYPE_INVAL: {
+                return -1;
+            }
             default: {
-                *(buffer->offset++) = (char)(c);
+                *(buffer->offset++) = '\\';
+                *(buffer->offset++) = lut;
                 break;
             }
         }
 
         str++;
     }
+
+    return -1;
 }
 
 static void _buffer_append_int(struct json_buffer * buffer, const int64_t n) {
@@ -136,12 +193,18 @@ static void _buffer_append_int(struct json_buffer * buffer, const int64_t n) {
 static int _buffer_add_element(struct json_buffer * buffer, const struct orange_blob_field * element) {
     switch (orange_blob_field_get_type(element)) {
         case BLOB_FIELD_STRING: {
-            if (_buffer_check_resize(buffer, orange_blob_field_data_len(element) + 2) != 0) {
+            const size_t length = orange_blob_field_data_len(element);
+            if (_buffer_check_resize(buffer, (length << 3) + 2) != 0) {
                 return -1;
             }
 
             *(buffer->offset++) = '"';
-            _buffer_escape_string(buffer, orange_blob_field_get_string(element));
+
+            const char * string = orange_blob_field_get_string(element);
+            if (_buffer_escape_string(buffer, string, string + length) != 0) {
+                return -1;
+            }
+
             *(buffer->offset++) = '"';
 
             break;
@@ -183,35 +246,29 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         case BLOB_FIELD_FLOAT32: {
-            char buf[64];
-            const int snprintf_ret = snprintf(buf, sizeof(buf), "%f", (double)(unpack754_32(orange_blob_field_get_i32(element))));
-
-            if (snprintf_ret < 0 || snprintf_ret >= sizeof(buf)) {
+            if (_buffer_check_resize(buffer, 32) != 0) {
                 return -1;
             }
 
-            if (_buffer_check_resize(buffer, snprintf_ret) != 0) {
+            const int snprintf_ret = snprintf(buffer->offset, 32, "%.9g", (double)(unpack754_32(orange_blob_field_get_i32(element))));
+            if (snprintf_ret < 0 || snprintf_ret >= 32) {
                 return -1;
             }
 
-            memcpy(buffer->offset, buf, snprintf_ret);
             buffer->offset += snprintf_ret;
 
             break;
         }
         case BLOB_FIELD_FLOAT64: {
-            char buf[64];
-            const int snprintf_ret = snprintf(buf, sizeof(buf), "%Le", unpack754_64(orange_blob_field_get_i64(element)));
-
-            if (snprintf_ret < 0 || snprintf_ret >= sizeof(buf)) {
+            if (_buffer_check_resize(buffer, 64) != 0) {
                 return -1;
             }
 
-            if (_buffer_check_resize(buffer, snprintf_ret) != 0) {
+            const int snprintf_ret = snprintf(buffer->offset, 64, "%0.17g", (double)(unpack754_64(orange_blob_field_get_i64(element))));
+            if (snprintf_ret < 0 || snprintf_ret >= 64) {
                 return -1;
             }
 
-            memcpy(buffer->offset, buf, snprintf_ret);
             buffer->offset += snprintf_ret;
 
             break;
@@ -233,7 +290,8 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
                     return -1;
                 }
 
-                if (_buffer_check_resize(buffer, orange_blob_field_data_len(key) + 4) != 0) {
+                const size_t key_len = orange_blob_field_data_len(key);
+                if (_buffer_check_resize(buffer, (key_len << 3) + 4) != 0) {
                     return -1;
                 }
 
@@ -242,7 +300,12 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
                 }
 
                 *(buffer->offset++) = '"';
-                _buffer_escape_string(buffer, orange_blob_field_get_string(key));
+
+                const char * string = orange_blob_field_get_string(key);
+                if (_buffer_escape_string(buffer, string, string + key_len) != 0) {
+                    return -1;
+                }
+
                 *(buffer->offset++) = '"';
                 *(buffer->offset++) = ':';
 
@@ -297,6 +360,10 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         default: {
+            if (_buffer_check_resize(buffer, 4) != 0) {
+                return -1;
+            }
+
             *(buffer->offset++) = 'n';
             *(buffer->offset++) = 'u';
             *(buffer->offset++) = 'l';
@@ -309,10 +376,10 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
     return 0;
 }
 
-int orange_blob_field_to_json_fast(const struct orange_blob_field * blob, char ** out_json, size_t * out_length) {
+int orange_blob_field_to_json_fast(const struct orange_blob_field * blob, const size_t blob_size, char ** out_json, size_t * out_length) {
     struct json_buffer buffer = { 0 };
 
-    buffer.size = 512;
+    buffer.size = blob_size > 256 ? blob_size : 256;
     buffer.buffer = calloc(1, buffer.size);
     if (buffer.buffer == NULL) {
         return -1;

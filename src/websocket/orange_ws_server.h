@@ -35,7 +35,6 @@
 #include <pthread.h>
 
 #include "orange_server.h"
-#include "utils/json_check.h"
 
 #define ORANGE_WS_MAX_RX_WINDOW 999999999999
 #define ORANGE_WS_MAX_CLIENT_RX_WINDOW 999999999999
@@ -45,7 +44,7 @@
 #define ORANGE_WS_TX_QUEUE_SIZE_LIMIT 128
 
 #define ORANGE_WS_MAX_CLIENTS 64
-#define ORANGE_WS_CLIENT_RX_BUFFER_SIZE 16384
+#define ORANGE_WS_CLIENT_RX_BUFFER_SIZE 65536
 
 #define ORANGE_WS_MAX_WS_FRAME_SIZE 262144
 #define ORANGE_WS_WS_MTU_SIZE 1500
@@ -62,8 +61,6 @@ struct orange_srv_ws {
     pthread_mutex_t qlock;
 
     pthread_cond_t rx_signal;
-
-    JSON_check jc;
 
     struct orange_hashmap * clients;
 

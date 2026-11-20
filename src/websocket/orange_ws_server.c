@@ -48,11 +48,12 @@
 
 #include "blobpack/blobpack.h"
 #include "blobpack/blob_json_enc_fast.h"
+#include "blobpack/blob_json_dec_fast.h"
 
 #include "utils/utype/list.h"
 #include "utils/utype/utils.h"
 
-static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, struct orange_srv_ws_frame ** out, const uint8_t jsonrpc_flags) {
+static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct orange_srv_ws_frame ** out, const uint8_t jsonrpc_flags) {
 	if (message == NULL) {
 		ERROR("_orange_srv_ws_frame_new: Message is null!\n");
 		return -1;
@@ -71,7 +72,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob_field * message, st
 
 	char * json = NULL;
 	size_t json_length = 0;
-	if (orange_blob_field_to_json_fast(message, &json, &json_length) != 0) {
+	if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(message)), message->memlen, &json, &json_length) != 0) {
 		ERROR("_orange_srv_ws_frame_new: Failed to convert binary blob to JSON!\n");
 		free(self);
 		return -1;
@@ -371,7 +372,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			*user = NULL;
 
-			break; 
+			break;
 		}
 		case LWS_CALLBACK_SERVER_WRITEABLE: {
 			if (user == NULL || *user == NULL) {
@@ -636,6 +637,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			memcpy(client_buffer_ptr, in, length);
 			client_buffer_ptr[length] = '\0';
 
+			const size_t json_length = client_buffer_ptr + length - client->rx_buffer;
 			client->rx_buffer_start = 0;
 
 			struct orange_message * incoming_message = NULL;
@@ -650,7 +652,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				return -1;
 			}
 
-			if (!JSON_check_string(self->jc, client->rx_buffer) || !orange_blob_put_json(&incoming_message->buf, client->rx_buffer)) {
+			if (orange_blob_put_json_fast(&incoming_message->buf, client->rx_buffer, json_length) != 0) {
 				pthread_mutex_unlock(&client->lock);
 
 				if (orange_message_delete(&incoming_message) != 0) {
@@ -756,8 +758,6 @@ static void _websocket_destroy(const orange_server_t server) {
 	if (orange_hashmap_delete(&self->clients) != 0) {
 		ERROR("_websocket_destroy: Failed to delete client map!\n");
 	}
-
-	JSON_check_free(&self->jc); 
 
 	free(self->protocols);
 	free(self);
@@ -1011,7 +1011,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 
 			struct orange_srv_ws_frame * frame = NULL;
 
-			if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame, response->flags) != 0) {
+			if (_orange_srv_ws_frame_new(&message->buf, &frame, response->flags) != 0) {
 				ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 				pthread_mutex_unlock(&client->lock);
@@ -1077,7 +1077,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 
 		struct orange_srv_ws_frame * frame = NULL;
 
-		if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&message->buf)), &frame, response->flags) != 0) {
+		if (_orange_srv_ws_frame_new(&message->buf, &frame, response->flags) != 0) {
 			ERROR("_websocket_send: Failed to create new websocket frame!\n");
 
 			pthread_mutex_unlock(&client->lock);
@@ -1137,7 +1137,7 @@ static int _websocket_send_to(const orange_server_t server, const struct orange_
 
 	struct orange_srv_ws_frame * frame = NULL;
 
-	if (_orange_srv_ws_frame_new(orange_blob_field_first_child(orange_blob_head(&response->message->buf)), &frame, response->flags) != 0) {
+	if (_orange_srv_ws_frame_new(&response->message->buf, &frame, response->flags) != 0) {
 		ERROR("_websocket_send_to: Failed to create new websocket frame!\n");
 
 		pthread_mutex_unlock(&client->lock);
@@ -1305,7 +1305,6 @@ orange_server_t orange_ws_server_new() {
 	};
 
 	self->api = &api;
-	self->jc = JSON_check_new(10);
 
 	pthread_create(&self->thread, NULL, _websocket_server_thread, self);
 

@@ -54,27 +54,29 @@ static int blob_field_init(struct orange_blob_field * attr, const uint32_t id, u
 }
 
 //! Attepts to reallocate the buffer to fit the new payload data
-bool orange_blob_resize(struct orange_blob * buf, const uint32_t minlen) {
-	if (minlen == 0 || minlen >= ORANGE_BLOB_MAX_SIZE) {
+bool orange_blob_resize(struct orange_blob * buf, const uint32_t min_len) {
+	if (min_len == 0 || min_len >= ORANGE_BLOB_MAX_SIZE) {
 		ERROR("orange_blob_resize: Blob too large!\n");
 		return false;
 	}
 
-	uint32_t newsize = ((minlen / 256) + 1) * 256;
-	uint32_t cur_size = orange_blob_size(buf); 
+	//uint32_t newsize = ((minlen / 256) + 1) * 256;
+
+	const uint32_t cur_size = orange_blob_size(buf);
 	// reallocate the memory of the buffer if we no longer have any memory left
-	if(newsize > buf->memlen){
-		char * new = realloc(buf->buf, newsize);
+	if (min_len >= cur_size) {
+		const uint32_t new_size = min_len << 1;
+		char * new = realloc(buf->buf, new_size);
 		if (new) {
 			buf->buf = new;
-			memset((char*)buf->buf + cur_size, 0, newsize - cur_size);
-			buf->memlen = newsize;  
+			memset((char*)buf->buf + cur_size, 0, new_size - cur_size);
+			buf->memlen = new_size;
 		} else { 
 			return false; 
 		}
 	}
 
-	orange_blob_field_set_raw_len(orange_blob_head(buf), minlen);  
+	orange_blob_field_set_raw_len(orange_blob_head(buf), min_len);
 	orange_blob_field_fill_pad(orange_blob_head(buf));
 
 	return true;
@@ -112,7 +114,7 @@ int orange_blob_init(struct orange_blob * buf, const char * data, const size_t s
 	}
 
 	buf->memlen = (size > 0) ? size : 256;
-	buf->buf = calloc(1, buf->memlen + BLOB_BUFFER_PADDING);
+	buf->buf = malloc(buf->memlen);
 
 	if (buf->buf == NULL) {
 		return -1;
@@ -257,6 +259,11 @@ struct orange_blob_field * orange_blob_put_u64(struct orange_blob * buf, uint64_
 
 struct orange_blob_field * orange_blob_put_bool(struct orange_blob * buf, const bool val) {
 	return orange_blob_put_u8(buf, val); 
+}
+
+struct orange_blob_field * orange_blob_put_null(struct orange_blob * buf) {
+	const uint8_t x = 0;
+	return orange_blob_put(buf, BLOB_FIELD_NULL, &x, sizeof(uint8_t));
 }
 
 struct orange_blob_field *orange_blob_put_int(struct orange_blob * self, long long val) {
