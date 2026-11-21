@@ -48,34 +48,12 @@ int orange_message_new(struct orange_message ** out) {
 		return -1;
 	}
 
-	if (orange_blob_init(&self->buf, NULL, 0) != 0) {
+	if (orange_blob_init(&self->buf, 0) != 0) {
 		ERROR("orange_message_new: Blob init failed!\n");
 		return -1;
 	}
 
 	INIT_LIST_HEAD(&self->list);
-
-	*out = self;
-
-	return 0;
-}
-
-int orange_message_clone(const struct orange_message * in, struct orange_message ** out) {
-	if (in == NULL || out == NULL || in->buf.buf == NULL) {
-		ERROR("orange_message_new: Param was null!\n");
-		return -1;
-	}
-
-	struct orange_message * self = calloc(1, sizeof(struct orange_message));
-
-	if (self == NULL) {
-		ERROR("orange_message_new: Failed to allocate new orange_message!\n");
-		return -1;
-	}
-
-	orange_blob_init(&self->buf, in->buf.buf, in->buf.memlen);
-	INIT_LIST_HEAD(&self->list);
-	self->peer = in->peer;
 
 	*out = self;
 
@@ -88,17 +66,10 @@ int orange_message_delete(struct orange_message ** self) {
 		return -1;
 	}
 
-	if ((*self)->buf.buf != NULL) {
-		orange_blob_free(&(*self)->buf);
-		(*self)->buf.buf = NULL;
-	} else {
-		ERROR("orange_message_delete: Could not free blob buffer because it is null!\n");
-	}
+	orange_blob_free(&(*self)->buf);
 
-	if (*self != NULL) {
-		free(*self);
-		*self = NULL;
-	}
+	free(*self);
+	*self = NULL;
 
 	return 0;
 }

@@ -32,9 +32,8 @@
 **/
 #pragma once
 
-#include "websocket/orange_server.h"
 #include <pthread.h>
-#include <semaphore.h>
+#include "websocket/orange_server.h"
 
 struct orange;
 

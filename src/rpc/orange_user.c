@@ -130,7 +130,7 @@ static int _grant_acl(struct orange_user * self, const char * scope, const char 
     return 0;
 }
 
-static int _revoke_acl(struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
+static int _revoke_acl(const struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
 	if (self == NULL) {
 		ERROR("orange_session_revoke: Self is null!\n");
 		return -1;

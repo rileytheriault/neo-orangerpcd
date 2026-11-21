@@ -126,4 +126,6 @@
 
 40. Added fast blob to JSON encoding. (commit bef7094)
 
-41. Added fast JSON to blob decoding. Improved blob to JSON encoder.
+41. Added fast JSON to blob decoding. Improved blob to JSON encoder. (commit f95edf0)
+
+42. Entirely rewrote blobpack code.

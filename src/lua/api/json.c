@@ -19,8 +19,17 @@ static int l_json_parse(lua_State * L) {
         return 1;
     }
 
+    const size_t json_len = strlen(json);
+
     struct orange_blob tmp = { 0 };
-    orange_blob_init(&tmp, 0, 0);
+    orange_blob_init(&tmp, json_len);
+
+    if (orange_blob_init(&tmp, json_len) != 0) {
+        ERROR("l_json_parse: Failed to allocate new blob buffer!\n");
+
+        lua_pushnil(L);
+        return 1;
+    }
 
     if (!orange_blob_put_json_fast(&tmp, json, strlen(json))) {
         ERROR("l_json_parse: Invalid json!\n");
@@ -31,14 +40,14 @@ static int l_json_parse(lua_State * L) {
 
     const struct orange_blob_field * object = orange_blob_field_first_child(orange_blob_head(&tmp));
 
-    switch (orange_blob_field_get_type(object)) {
-        case BLOB_FIELD_TABLE: {
+    switch (orange_blob_field_type(object)) {
+        case ORANGE_BLOB_FIELD_TABLE: {
             if (orange_lua_blob_table_to_table(L, object) != 0) {
                 ERROR("l_json_parse: Failed to parse binary blob table to lua object!\n");
             }
             break;
         }
-        case BLOB_FIELD_ARRAY: {
+        case ORANGE_BLOB_FIELD_ARRAY: {
             if (orange_lua_blob_array_to_table(L, object) != 0) {
                 ERROR("l_json_parse: Failed to parse binary blob array to lua object!\n");
             }

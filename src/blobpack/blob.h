@@ -20,6 +20,9 @@
 */
 #pragma once
 
+#include "orange_blob.h"
+
+/*
 #include <endian.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -33,11 +36,11 @@
 
 // arbitrary max size just to make sure we don't try to resize to a crazy value (should be something large yet reasonable!)
 #define ORANGE_BLOB_MAX_SIZE (0x800000)
-
+*/
 /*
 Blob attributes can have any of the following types. 
 */ 
-
+/*
 enum {
 	BLOB_FIELD_INVALID, 
 	BLOB_FIELD_BINARY, // a binary blob. We don't care about content. 
@@ -98,11 +101,11 @@ typedef uint16_t orange_blob_offset_t;
 #else
 typedef void* orange_blob_offset_t;
 #endif
-
+*/
 /********************************
 ** NESTED ELEMENTS 
 ********************************/
-
+/*
 //! opens an array element
 orange_blob_offset_t orange_blob_open_array(struct orange_blob * buf);
 //! closes an array element
@@ -111,7 +114,7 @@ void orange_blob_close_array(const struct orange_blob * buf, orange_blob_offset_
 orange_blob_offset_t orange_blob_open_table(struct orange_blob * buf);
 //! closes an table element
 void orange_blob_close_table(const struct orange_blob * buf, orange_blob_offset_t);
-
+*/
 /********************************
 ** WRITING FUNCTIONS
 ********************************/
@@ -128,7 +131,7 @@ struct blob_field *blob_put_u64(struct blob *buf, uint64_t val);
 #define blob_put_i32	blob_put_u32
 #define blob_put_i64	blob_put_u64
 */
-
+/*
 struct orange_blob_field * orange_blob_put(struct orange_blob * buf, int id, const void * ptr, size_t length);
 
 struct orange_blob_field * orange_blob_put_i8(struct orange_blob * buf, int8_t val);
@@ -166,7 +169,6 @@ struct orange_blob_field * orange_blob_put_real(struct orange_blob * buf, double
 
 //! write a raw attribute into the buffer
 struct orange_blob_field * orange_blob_put_attr(struct orange_blob * buf, const struct orange_blob_field * attr);
-
+*/
 //! print out the whole buffer 
-void orange_blob_dump(struct orange_blob *self);
-
+void orange_blob_dump(const struct orange_blob *self);

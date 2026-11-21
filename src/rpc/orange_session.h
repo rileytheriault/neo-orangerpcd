@@ -38,7 +38,7 @@
 #include "orange_user.h"
 
 #include "utils/string.h"
-#include "blobpack/blob.h"
+#include "blobpack/orange_blob.h"
 
 struct orange_session {
 	struct orange_string sid;

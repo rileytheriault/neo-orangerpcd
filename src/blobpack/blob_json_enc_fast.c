@@ -5,6 +5,10 @@
 
 #include "blob_json_enc_fast.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "orange_blob_field.h"
 #include "utils/internal.h"
 
 struct json_buffer {
@@ -47,11 +51,13 @@ static const char encoder_lut[256] = {
 static int _buffer_check_resize(struct json_buffer * buffer, const size_t attr_len) {
     if (buffer->buffer + buffer->size <= buffer->offset + attr_len) {
         const size_t offset = (size_t)(buffer->offset - buffer->buffer);
+        buffer->size += attr_len;
         buffer->size <<= 1;
-        buffer->buffer = realloc(buffer->buffer, buffer->size);
-        if (buffer->buffer == NULL) {
+        char * new_buffer = realloc(buffer->buffer, buffer->size);
+        if (new_buffer == NULL) {
             return -1;
         }
+        buffer->buffer = new_buffer;
         buffer->offset = buffer->buffer + offset;
     }
     return 0;
@@ -191,9 +197,9 @@ static void _buffer_append_int(struct json_buffer * buffer, const int64_t n) {
 }
 
 static int _buffer_add_element(struct json_buffer * buffer, const struct orange_blob_field * element) {
-    switch (orange_blob_field_get_type(element)) {
-        case BLOB_FIELD_STRING: {
-            const size_t length = orange_blob_field_data_len(element);
+    switch (orange_blob_field_type(element)) {
+        case ORANGE_BLOB_FIELD_STRING: {
+            const size_t length = orange_blob_field_data_length(element);
             if (_buffer_check_resize(buffer, (length << 3) + 2) != 0) {
                 return -1;
             }
@@ -209,122 +215,11 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
 
             break;
         }
-        case BLOB_FIELD_INT8: {
-            if (_buffer_check_resize(buffer, 4) != 0) {
+        case ORANGE_BLOB_FIELD_ARRAY: {
+            if (!orange_blob_field_flag(element)) {
                 return -1;
             }
 
-            _buffer_append_int(buffer, orange_blob_field_get_i8(element));
-
-            break;
-        }
-        case BLOB_FIELD_INT16: {
-            if (_buffer_check_resize(buffer, 6) != 0) {
-                return -1;
-            }
-
-            _buffer_append_int(buffer, orange_blob_field_get_i16(element));
-
-            break;
-        }
-        case BLOB_FIELD_INT32: {
-            if (_buffer_check_resize(buffer, 11) != 0) {
-                return -1;
-            }
-
-            _buffer_append_int(buffer, orange_blob_field_get_i32(element));
-
-            break;
-        }
-        case BLOB_FIELD_INT64: {
-            if (_buffer_check_resize(buffer, 20) != 0) {
-                return -1;
-            }
-
-            _buffer_append_int(buffer, orange_blob_field_get_i64(element));
-
-            break;
-        }
-        case BLOB_FIELD_FLOAT32: {
-            if (_buffer_check_resize(buffer, 32) != 0) {
-                return -1;
-            }
-
-            const int snprintf_ret = snprintf(buffer->offset, 32, "%.9g", (double)(unpack754_32(orange_blob_field_get_i32(element))));
-            if (snprintf_ret < 0 || snprintf_ret >= 32) {
-                return -1;
-            }
-
-            buffer->offset += snprintf_ret;
-
-            break;
-        }
-        case BLOB_FIELD_FLOAT64: {
-            if (_buffer_check_resize(buffer, 64) != 0) {
-                return -1;
-            }
-
-            const int snprintf_ret = snprintf(buffer->offset, 64, "%0.17g", (double)(unpack754_64(orange_blob_field_get_i64(element))));
-            if (snprintf_ret < 0 || snprintf_ret >= 64) {
-                return -1;
-            }
-
-            buffer->offset += snprintf_ret;
-
-            break;
-        }
-        case BLOB_FIELD_TABLE: {
-            if (_buffer_check_resize(buffer, 1) != 0) {
-                return -1;
-            }
-
-            *(buffer->offset++) = '{';
-
-            bool comma = false;
-
-            const struct orange_blob_field * key = NULL;
-            const struct orange_blob_field * value = NULL;
-
-            orange_blob_field_for_each_kv(element, key, value) {
-                if (orange_blob_field_get_type(key) != BLOB_FIELD_STRING) {
-                    return -1;
-                }
-
-                const size_t key_len = orange_blob_field_data_len(key);
-                if (_buffer_check_resize(buffer, (key_len << 3) + 4) != 0) {
-                    return -1;
-                }
-
-                if (comma) {
-                    *(buffer->offset++) = ',';
-                }
-
-                *(buffer->offset++) = '"';
-
-                const char * string = orange_blob_field_get_string(key);
-                if (_buffer_escape_string(buffer, string, string + key_len) != 0) {
-                    return -1;
-                }
-
-                *(buffer->offset++) = '"';
-                *(buffer->offset++) = ':';
-
-                if (_buffer_add_element(buffer, value) != 0) {
-                    return -1;
-                }
-
-                comma = true;
-            }
-
-            if (_buffer_check_resize(buffer, 1) != 0) {
-                return -1;
-            }
-
-            *(buffer->offset++) = '}';
-
-            break;
-        }
-        case BLOB_FIELD_ARRAY: {
             if (_buffer_check_resize(buffer, 1) != 0) {
                 return -1;
             }
@@ -359,7 +254,146 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
 
             break;
         }
-        default: {
+        case ORANGE_BLOB_FIELD_TABLE: {
+            if (!orange_blob_field_flag(element)) {
+                return -1;
+            }
+
+            if (_buffer_check_resize(buffer, 1) != 0) {
+                return -1;
+            }
+
+            *(buffer->offset++) = '{';
+
+            bool comma = false;
+
+            const struct orange_blob_field * key = NULL;
+            const struct orange_blob_field * value = NULL;
+
+            orange_blob_field_for_each_kv(element, key, value) {
+                if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
+                    return -1;
+                }
+
+                const size_t key_len = orange_blob_field_data_length(key);
+                if (_buffer_check_resize(buffer, (key_len << 3) + 4) != 0) {
+                    return -1;
+                }
+
+                if (comma) {
+                    *(buffer->offset++) = ',';
+                }
+
+                *(buffer->offset++) = '"';
+
+                const char * string = orange_blob_field_get_string(key);
+                if (_buffer_escape_string(buffer, string, string + key_len) != 0) {
+                    return -1;
+                }
+
+                *(buffer->offset++) = '"';
+                *(buffer->offset++) = ':';
+
+                if (_buffer_add_element(buffer, value) != 0) {
+                    return -1;
+                }
+
+                comma = true;
+            }
+
+            if (_buffer_check_resize(buffer, 1) != 0) {
+                return -1;
+            }
+
+            *(buffer->offset++) = '}';
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT8: {
+            if (_buffer_check_resize(buffer, 4) != 0) {
+                return -1;
+            }
+
+            _buffer_append_int(buffer, orange_blob_field_get_i8(element));
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT16: {
+            if (_buffer_check_resize(buffer, 6) != 0) {
+                return -1;
+            }
+
+            _buffer_append_int(buffer, orange_blob_field_get_i16(element));
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT32: {
+            if (_buffer_check_resize(buffer, 11) != 0) {
+                return -1;
+            }
+
+            _buffer_append_int(buffer, orange_blob_field_get_i32(element));
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT64: {
+            if (_buffer_check_resize(buffer, 20) != 0) {
+                return -1;
+            }
+
+            _buffer_append_int(buffer, orange_blob_field_get_i64(element));
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_FLOAT32: {
+            if (_buffer_check_resize(buffer, 32) != 0) {
+                return -1;
+            }
+
+            const int snprintf_ret = snprintf(buffer->offset, 32, "%.9g", (double)(orange_blob_field_get_f32(element)));
+            if (snprintf_ret < 0 || snprintf_ret >= 32) {
+                return -1;
+            }
+
+            buffer->offset += snprintf_ret;
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_FLOAT64: {
+            if (_buffer_check_resize(buffer, 64) != 0) {
+                return -1;
+            }
+
+            const int snprintf_ret = snprintf(buffer->offset, 64, "%0.17g", orange_blob_field_get_f64(element));
+            if (snprintf_ret < 0 || snprintf_ret >= 64) {
+                return -1;
+            }
+
+            buffer->offset += snprintf_ret;
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_BOOL: {
+            if (_buffer_check_resize(buffer, 5) != 0) {
+                return -1;
+            }
+
+            if (orange_blob_field_get_bool(element)) {
+                *(buffer->offset++) = 't';
+                *(buffer->offset++) = 'r';
+                *(buffer->offset++) = 'u';
+                *(buffer->offset++) = 'e';
+            } else {
+                *(buffer->offset++) = 'f';
+                *(buffer->offset++) = 'a';
+                *(buffer->offset++) = 'l';
+                *(buffer->offset++) = 's';
+                *(buffer->offset++) = 'e';
+            }
+
+            break;
+        }
+        case ORANGE_BLOB_FIELD_NULL: {
             if (_buffer_check_resize(buffer, 4) != 0) {
                 return -1;
             }
@@ -371,6 +405,9 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
 
             break;
         }
+        default: {
+            return -1;
+        }
     }
 
     return 0;
@@ -380,7 +417,7 @@ int orange_blob_field_to_json_fast(const struct orange_blob_field * blob, const 
     struct json_buffer buffer = { 0 };
 
     buffer.size = blob_size > 256 ? blob_size : 256;
-    buffer.buffer = calloc(1, buffer.size);
+    buffer.buffer = malloc(buffer.size);
     if (buffer.buffer == NULL) {
         return -1;
     }
@@ -392,12 +429,13 @@ int orange_blob_field_to_json_fast(const struct orange_blob_field * blob, const 
     }
 
     if (_buffer_check_resize(&buffer, 1) != 0) {
+        free(buffer.buffer);
         return -1;
     }
 
     *out_length = (size_t)(buffer.offset - buffer.buffer);
 
-    *(buffer.offset++) = '\0';
+    *(buffer.offset) = '\0';
     *out_json = buffer.buffer;
 
     return 0;

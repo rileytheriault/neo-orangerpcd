@@ -5,6 +5,8 @@
 
 #include "blob_json_dec_fast.h"
 
+#include <stdlib.h>
+
 struct decode_state {
     const char * current;
     const char * end;
@@ -293,6 +295,9 @@ static int _decode(struct decode_state * state) {
             state->current++;
 
             const orange_blob_offset_t array = orange_blob_open_array(state->blob);
+            if (array == ORANGE_BLOB_INVALID_OFFSET) {
+                return -1;
+            }
 
             while (true) {
                 for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
@@ -339,6 +344,9 @@ static int _decode(struct decode_state * state) {
             state->current++;
 
             const orange_blob_offset_t table = orange_blob_open_table(state->blob);
+            if (table == ORANGE_BLOB_INVALID_OFFSET) {
+                return -1;
+            }
 
             while (true) {
                 for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
@@ -426,7 +434,7 @@ static int _decode(struct decode_state * state) {
                 return -1;
             }
 
-            if (orange_blob_put_u8(state->blob, 0x01) == NULL) {
+            if (orange_blob_put_bool(state->blob, true) == NULL) {
                 return -1;
             }
 
@@ -451,7 +459,7 @@ static int _decode(struct decode_state * state) {
                 return -1;
             }
 
-            if (orange_blob_put_u8(state->blob, 0x00) == NULL) {
+            if (orange_blob_put_bool(state->blob, false) == NULL) {
                 return -1;
             }
 
@@ -492,7 +500,7 @@ static int _decode(struct decode_state * state) {
 int orange_blob_put_json_fast(struct orange_blob * blob, const char * json, const size_t json_len) {
     struct decode_state state = { 0 };
 
-    state.buffer = calloc(1, json_len);
+    state.buffer = malloc(json_len);
     if (state.buffer == NULL) {
         return -1;
     }

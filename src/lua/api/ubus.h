@@ -7,6 +7,8 @@
 #ifndef ORANGERPCD_UBUS_H
 #define ORANGERPCD_UBUS_H
 
+#include "config.h"
+
 #ifdef ORANGE_WITH_UBUS
 
 #define UBUS_TIMEOUT 5000

@@ -20,6 +20,12 @@
 #include "blob.h"
 #include "blob_json.h"
 
+#include <endian.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "ieee754.h"
+
 //#include <json-c/json.h>
 
 typedef const char *(*blob_json_format_t)(void *priv, const struct orange_blob_field *attr);
@@ -222,38 +228,38 @@ static void blob_format_element(struct strbuf *s, const struct orange_blob_field
 	data_str = buf;
 	memset(buf, 0, sizeof(buf)); 
 
-	switch(orange_blob_field_get_type(attr)) {
-	case BLOB_FIELD_INVALID:
+	switch(orange_blob_field_type(attr)) {
+	case ORANGE_BLOB_FIELD_INVALID:
 		sprintf(buf, "null");
 		break;
-	//case BLOB_FIELD_BOOL:
+	//case ORANGE_BLOB_FIELD_BOOL:
 	//	sprintf(buf, "%s", *(uint8_t *)data ? "true" : "false");
 //		break;
-	case BLOB_FIELD_INT8: 
+	case ORANGE_BLOB_FIELD_INT8: 
 		sprintf(buf, "%d", *(const uint8_t*)data); 
 		break; 
-	case BLOB_FIELD_INT16:
+	case ORANGE_BLOB_FIELD_INT16:
 		sprintf(buf, "%d", be16toh(*(const uint16_t *)data));
 		break;
-	case BLOB_FIELD_INT32:
+	case ORANGE_BLOB_FIELD_INT32:
 		sprintf(buf, "%d", (int) be32toh(*(const uint32_t *)data));
 		break;
-	case BLOB_FIELD_INT64:
+	case ORANGE_BLOB_FIELD_INT64:
 		sprintf(buf, "%lld", (long long int) be64toh(*(const uint64_t *)data));
 		break;
-	case BLOB_FIELD_FLOAT32: 
+	case ORANGE_BLOB_FIELD_FLOAT32: 
 		sprintf(buf, "%f", (double) unpack754_32(be32toh(*(const uint32_t*)data))); 
 		break; 
-	case BLOB_FIELD_FLOAT64: 
+	case ORANGE_BLOB_FIELD_FLOAT64: 
 		sprintf(buf, "%Le", unpack754_64(be64toh(*(const uint64_t*)data))); 
 		break; 
-	case BLOB_FIELD_STRING:
+	case ORANGE_BLOB_FIELD_STRING:
 		blob_format_string(s, orange_blob_field_data(attr));
 		return;
-	case BLOB_FIELD_ARRAY:
+	case ORANGE_BLOB_FIELD_ARRAY:
 		blob_format_json_list(s, attr, true);
 		return;
-	case BLOB_FIELD_TABLE:
+	case ORANGE_BLOB_FIELD_TABLE:
 		blob_format_json_list(s, attr, false);
 		return;
 	}
@@ -268,7 +274,7 @@ static void blob_format_json_list(struct strbuf *s, const struct orange_blob_fie
 
 	// just validate first that we really have a table and if not then we just output it as an array. 
 	for(pos = orange_blob_field_first_child(attr); pos; pos = orange_blob_field_next_child(attr, pos)){
-		if(!array && orange_blob_field_get_type(pos) != BLOB_FIELD_STRING){
+		if(!array && orange_blob_field_type(pos) != ORANGE_BLOB_FIELD_STRING){
 			array = true; 
 			break; 
 		}
@@ -305,7 +311,7 @@ static char * blob_format_json_with_cb(const struct orange_blob_field * attr, bo
 	struct strbuf s;
 	bool array;
 
-	s.len = orange_blob_field_data_len(attr);
+	s.len = orange_blob_field_data_length(attr);
 	s.buf = malloc(s.len);
 	s.pos = 0;
 	s.custom_format = cb;
@@ -317,7 +323,7 @@ static char * blob_format_json_with_cb(const struct orange_blob_field * attr, bo
 		s.indent_level = indent;
 	}
 
-	array = orange_blob_field_get_type(attr) == BLOB_FIELD_ARRAY;
+	array = orange_blob_field_type(attr) == ORANGE_BLOB_FIELD_ARRAY;
 	
 	if (list)
 		blob_format_json_list(&s, attr, array);
@@ -344,7 +350,7 @@ static char * orange_blob_field_to_json_pretty(const struct orange_blob_field * 
 }
 
 static void _blob_field_dump_json(const struct orange_blob_field * self, int indent) {
-	assert(self); 
+	//assert(self);
 	char *json = NULL; 
 	if(indent == 0)
 		json = orange_blob_field_to_json(self); 

@@ -6,9 +6,9 @@
 #ifndef ORANGERPCD_BLOB_JSON_DEC_FAST_H
 #define ORANGERPCD_BLOB_JSON_DEC_FAST_H
 
-#include "blob.h"
+#include "orange_blob.h"
 
-#define ORANGE_JSON_DECODE_DEPTH_LIMIT 100
+#define ORANGE_JSON_DECODE_DEPTH_LIMIT 10
 
 // NOTE: JSON string is expected to be null terminated
 int orange_blob_put_json_fast(struct orange_blob * blob, const char * json, size_t json_len);

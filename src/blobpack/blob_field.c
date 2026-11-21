@@ -18,7 +18,7 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-
+/*
 #include <endian.h>
 #include "blob.h"
 #include "blob_field.h"
@@ -31,13 +31,13 @@ static const int blob_type_minlen[BLOB_FIELD_LAST] = {
 	[BLOB_FIELD_INT16] = sizeof(uint16_t),
 	[BLOB_FIELD_INT32] = sizeof(uint32_t),
 	[BLOB_FIELD_INT64] = sizeof(uint64_t),
-};
+};*/
 
 /*const char *blob_field_name(struct blob_field *attr){
 	if(!blob_field_has_name(attr)) return ""; 
 	struct blob_name_hdr *hdr = (struct blob_name_hdr*)attr->data; 
 	return (char*)hdr->name; 
-}*/
+}*/ /*
 void orange_blob_field_fill_pad(struct orange_blob_field *attr) {
 	if(!attr) return; 
 	char *buf = (char *) attr;
@@ -54,7 +54,7 @@ void orange_blob_field_set_raw_len(struct orange_blob_field *attr, uint32_t len)
 	len &= BLOB_FIELD_LEN_MASK;
 	attr->id_len &= ~htobe32(BLOB_FIELD_LEN_MASK);
 	attr->id_len |= htobe32(len);
-}
+} */
 /*
 bool blob_field_check_type(const void *ptr, unsigned int len, int type){
 	const char *data = ptr;
@@ -76,7 +76,7 @@ bool blob_field_check_type(const void *ptr, unsigned int len, int type){
 	return true;
 }
 */
-
+/*
 bool
 orange_blob_field_equal(const struct orange_blob_field *a1, const struct orange_blob_field *a2){
 	if((!a1 || !a2) && (a1 != a2)) return false; 
@@ -99,7 +99,7 @@ const void *orange_blob_field_data(const struct orange_blob_field *attr){
 	if(!attr) return NULL; 
 	return (const void *) attr->data;
 }
-
+*/
 /*
 struct blob_field *blob_field_copy(struct blob_field *attr){
 	if(!attr) return NULL; 
@@ -114,22 +114,21 @@ struct blob_field *blob_field_copy(struct blob_field *attr){
 	return ret;
 }
 */
-
-static uint8_t blob_field_get_u8(const struct orange_blob_field *attr){
-	assert(attr); 
-	return *((const uint8_t *) attr->data);
-}
 /*
+static uint8_t blob_field_get_u8(const struct orange_blob_field * attr){
+	return *(const uint8_t *)(attr->data);
+}
+
 void blob_field_set_u8(const struct blob_field *attr, uint8_t val){
 	if(!attr) return; 
 	*((uint8_t *) attr->data) = val;
 }
-*/
+*/ /*
 static uint16_t blob_field_get_u16(const struct orange_blob_field *attr){
 	assert(attr);
 	const uint16_t *tmp = (const uint16_t*)(const void*)attr->data;
 	return be16toh(*tmp);
-}
+} */
 /*
 void
 blob_field_set_u16(const struct blob_field *attr, uint16_t val){
@@ -137,12 +136,12 @@ blob_field_set_u16(const struct blob_field *attr, uint16_t val){
 	uint16_t *tmp = (uint16_t*)attr->data;
 	*tmp = htobe16(val); 
 }
-*/
+*/ /*
 static uint32_t blob_field_get_u32(const struct orange_blob_field *attr){
 	assert(attr); 
 	const uint32_t *tmp = (const uint32_t*)(const void*)attr->data;
 	return be32toh(*tmp);
-}
+} */
 /*
 void
 blob_field_set_u32(const struct blob_field *attr, uint32_t val){
@@ -150,7 +149,7 @@ blob_field_set_u32(const struct blob_field *attr, uint32_t val){
 	uint32_t *tmp = (uint32_t*)attr->data;
 	*tmp = htobe32(val); 
 }
-*/
+*/ /*
 static uint64_t blob_field_get_u64(const struct orange_blob_field *attr){
 	assert(attr); 
 	const uint32_t *ptr = (const uint32_t *) orange_blob_field_data(attr);
@@ -162,100 +161,107 @@ static uint64_t blob_field_get_u64(const struct orange_blob_field *attr){
 int8_t orange_blob_field_get_i8(const struct orange_blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u8(attr);
-}
+} */
 /*
 void
 blob_field_set_i8(const struct blob_field *attr, int8_t val){
 	if(!attr) return; 
 	blob_field_set_u8(attr, val);
 }
-*/
+*/ /*
 int16_t orange_blob_field_get_i16(const struct orange_blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u16(attr);
-}
+} */
 /*
 void
 blob_field_set_i16(const struct blob_field *attr, int16_t val){
 	if(!attr) return; 
 	blob_field_set_u16(attr, val);
 }
-*/
+*/ /*
 int32_t orange_blob_field_get_i32(const struct orange_blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u32(attr);
-}
+} */
 /*
 void
 blob_field_set_i32(const struct blob_field *attr, int32_t val){
 	if(!attr) return;
 	blob_field_set_u32(attr, val);
 }
-*/
+*/ /*
 int64_t orange_blob_field_get_i64(const struct orange_blob_field * attr) {
 	assert(attr); 
 	return blob_field_get_u64(attr);
 }
 
-static float blob_field_get_f32(const struct orange_blob_field *attr){
+static float orange_blob_field_get_f32(const struct orange_blob_field *attr){
 	assert(attr); 
 	return unpack754_32(blob_field_get_u32(attr)); 
 }
 
-static double blob_field_get_f64(const struct orange_blob_field *attr){
-	assert(attr); 
+static double orange_blob_field_get_f64(const struct orange_blob_field *attr){
 	return unpack754_64(blob_field_get_u64(attr)); 
 }
 
 
-long long orange_blob_field_get_int(const struct orange_blob_field * self){
-	assert(self);  
-	int type = orange_blob_field_get_type(self);
-	switch(type){
-		case BLOB_FIELD_INT8: return orange_blob_field_get_i8(self); 
-		case BLOB_FIELD_INT16: return orange_blob_field_get_i16(self); 
-		case BLOB_FIELD_INT32: return orange_blob_field_get_i32(self); 
-		case BLOB_FIELD_INT64: return orange_blob_field_get_i64(self); 
-		case BLOB_FIELD_FLOAT32: return blob_field_get_f32(self); 
-		case BLOB_FIELD_FLOAT64: return blob_field_get_f64(self); 
-		case BLOB_FIELD_STRING: {
-			long long val; 
-			sscanf(self->data, "%lli", &val); 
-			return val; 
-		} 
+int64_t orange_blob_field_get_int(const struct orange_blob_field * self) {
+	const orange_blob_field_type type = orange_blob_field_get_type(self);
+	switch (type) {
+		case BLOB_FIELD_INT8: {
+			return (int64_t)(orange_blob_field_get_i8(self));
+		}
+		case BLOB_FIELD_INT16: {
+			return (int64_t)(orange_blob_field_get_i16(self));
+		}
+		case BLOB_FIELD_INT32: {
+			return (int64_t)(orange_blob_field_get_i32(self));
+		}
+		case BLOB_FIELD_INT64: {
+			return (int64_t)(orange_blob_field_get_i64(self));
+		}
+		default: {
+			return 0;
+		}
 	}
-	return 0; 
 }
 
-double orange_blob_field_get_real(const struct orange_blob_field *self){
-	assert(self); 
-	int type = orange_blob_field_get_type(self);
-	switch(type){
-		case BLOB_FIELD_INT8: return orange_blob_field_get_i8(self); 
-		case BLOB_FIELD_INT16: return orange_blob_field_get_i16(self); 
-		case BLOB_FIELD_INT32: return orange_blob_field_get_i32(self); 
-		case BLOB_FIELD_INT64: return orange_blob_field_get_i64(self); 
-		case BLOB_FIELD_FLOAT32: return blob_field_get_f32(self); 
-		case BLOB_FIELD_FLOAT64: return blob_field_get_f64(self); 
-		case BLOB_FIELD_STRING: {
-			double val; 
-			sscanf(self->data, "%lf", &val); 
-			return val; 
-		} 
+double orange_blob_field_get_real(const struct orange_blob_field * self) {
+	const orange_blob_field_type type = orange_blob_field_get_type(self);
+	switch (type) {
+		case BLOB_FIELD_FLOAT32: {
+			return (double)(orange_blob_field_get_f32(self));
+		}
+		case BLOB_FIELD_FLOAT64: {
+			return (double)(orange_blob_field_get_f64(self));
+		}
+		case BLOB_FIELD_INT8: {
+			return (double)(orange_blob_field_get_i8(self));
+		}
+		case BLOB_FIELD_INT16: {
+			return (double)(orange_blob_field_get_i16(self));
+		}
+		case BLOB_FIELD_INT32: {
+			return (double)(orange_blob_field_get_i32(self));
+		}
+		case BLOB_FIELD_INT64: {
+			return (double)(orange_blob_field_get_i64(self));
+		}
+		default: {
+			return 0.0;
+		}
 	}
-	return 0; 
 }
 
-bool orange_blob_field_get_bool(const struct orange_blob_field *self){
-	assert(self); 
-	return !!orange_blob_field_get_int(self); 
+bool orange_blob_field_get_bool(const struct orange_blob_field * self){
+	return orange_blob_field_get_i8(self);
 }
 
 const char *
-orange_blob_field_get_string(const struct orange_blob_field *attr){
-	if(!attr) return NULL; 
+orange_blob_field_get_string(const struct orange_blob_field * attr){
 	return attr->data;
-}
+} */
 
 /*
 size_t blob_field_get_raw(const struct blob_field *attr, uint8_t *data, size_t data_size){
@@ -266,15 +272,14 @@ size_t blob_field_get_raw(const struct blob_field *attr, uint8_t *data, size_t d
 	return data_size; 
 }
 */
-
+/*
 //! returns the type of the attribute 
-blob_field_type orange_blob_field_get_type(const struct orange_blob_field *attr){
-	if(!attr) return BLOB_FIELD_INVALID; 
+orange_blob_field_type orange_blob_field_get_type(const struct orange_blob_field * attr) {
 	int id = (be32toh(attr->id_len) & BLOB_FIELD_ID_MASK) >> BLOB_FIELD_ID_SHIFT;
 	return id;
 }
 
-bool orange_blob_field_type_is_integer(const blob_field_type type) {
+bool orange_blob_field_type_is_integer(const orange_blob_field_type type) {
 	switch (type) {
 		case BLOB_FIELD_INT8: return true;
 		case BLOB_FIELD_INT16: return true;
@@ -284,7 +289,7 @@ bool orange_blob_field_type_is_integer(const blob_field_type type) {
 	}
 }
 
-static bool _blob_field_integer_type_matches(const blob_field_type type, const blob_field_type policy_type) {
+static bool _blob_field_integer_type_matches(const orange_blob_field_type type, const orange_blob_field_type policy_type) {
 	if (!orange_blob_field_type_is_integer(type) || !orange_blob_field_type_is_integer(policy_type)) {
 		return false;
 	}
@@ -295,7 +300,7 @@ static bool _blob_field_integer_type_matches(const blob_field_type type, const b
 
 	return false;
 }
-
+*/
 /*
 void blob_field_set_type(struct blob_field *self, int type){
 	assert(self); 
@@ -303,40 +308,34 @@ void blob_field_set_type(struct blob_field *self, int type){
 	id_len = (id_len & ~BLOB_FIELD_ID_MASK) | (type << BLOB_FIELD_ID_SHIFT); 	
 	self->id_len = htobe32(id_len);
 }
-*/
+*/  /*
 //! returns full length of attribute
-unsigned int
-orange_blob_field_raw_len(const struct orange_blob_field *attr){
-	assert(attr); 
+uint32_t orange_blob_field_raw_len(const struct orange_blob_field * attr) {
 	return (be32toh(attr->id_len) & BLOB_FIELD_LEN_MASK); 
 }
 
 //! includes length of data of the attribute
-unsigned int
-orange_blob_field_data_len(const struct orange_blob_field *attr){
-	assert(attr); 
+uint32_t orange_blob_field_data_len(const struct orange_blob_field * attr) {
 	return orange_blob_field_raw_len(attr) - sizeof(struct orange_blob_field);
 }
 
 //! returns padded length of full attribute
-uint32_t 
-orange_blob_field_raw_pad_len(const struct orange_blob_field *attr){
-	assert(attr); 
+uint32_t orange_blob_field_raw_pad_len(const struct orange_blob_field * attr) {
 	uint32_t len = orange_blob_field_raw_len(attr);
 	len = (len + BLOB_FIELD_ALIGN - 1) & ~(BLOB_FIELD_ALIGN - 1);
 	return len;
 }
 
-const struct orange_blob_field *orange_blob_field_first_child(const struct orange_blob_field *self){
-	if(!self) return NULL; 
+const struct orange_blob_field * orange_blob_field_first_child(const struct orange_blob_field * self) {
+	if (!self) return NULL;
 	if(orange_blob_field_raw_len(self) <= sizeof(struct orange_blob_field)) return NULL; 
 	return (const struct orange_blob_field*)orange_blob_field_data(self); 
 }
 
 const struct orange_blob_field *orange_blob_field_next_child(const struct orange_blob_field *self, const struct orange_blob_field *child){
-	if(!child) return NULL;
+	if (child == NULL) return NULL;
 	// cast to void* to supress alignment warning since blob boundaries are always aligned 	
-	const struct orange_blob_field *ret = (const struct orange_blob_field *)(const void*)((const char *) child + orange_blob_field_raw_pad_len(child));
+	const struct orange_blob_field *ret = (const struct orange_blob_field *)(const void *)((const char *) child + orange_blob_field_raw_pad_len(child));
 	// check if we are still within bounds
 	size_t offset = (const char*)ret - (const char*)self; 
 	if(offset >= orange_blob_field_raw_pad_len(self)) return NULL; 
@@ -594,3 +593,4 @@ bool orange_blob_field_parse_values(const struct orange_blob_field *attr, struct
 	}
 	return valid; 
 }
+*/

@@ -21,7 +21,8 @@
 struct json_object;
 
 #include <stdbool.h>
-#include "blob.h"
+
+#include "orange_blob.h"
 /*
 bool blob_put_json_object(struct blob *b, struct json_object *obj);
 bool blob_put_json_element(struct blob *b, struct json_object *obj);
@@ -34,10 +35,10 @@ char *blob_format_json_indent(struct blob_field *attr, bool list, int indent);
 void orange_blob_field_dump_json(const struct orange_blob_field *self);
 void orange_blob_field_dump_json_pretty(const struct orange_blob_field *self);
 
-static inline void orange_blob_dump_json(const struct orange_blob *self){ orange_blob_field_dump_json(blob_head_const(self)); }
+static inline void orange_blob_dump_json(const struct orange_blob *self){ orange_blob_field_dump_json(orange_blob_head(self)); }
 
 char *orange_blob_field_to_json(const struct orange_blob_field *self);
-static inline char *orange_blob_to_json(const struct orange_blob *self){ return orange_blob_field_to_json(blob_head_const(self)); }
+static inline char *orange_blob_to_json(const struct orange_blob *self){ return orange_blob_field_to_json(orange_blob_head(self)); }
 
 bool orange_blob_init_from_json(struct orange_blob *self, const char *json);
 

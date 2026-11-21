@@ -21,6 +21,7 @@
 
 #pragma once
 
+/*
 #include <stdint.h>
 #include "ieee754.h"
 
@@ -30,7 +31,7 @@
 #define BLOB_FIELD_ALIGN    4
 #define BLOB_FIELD_HAS_NAME 0x80000000
 
-typedef uint8_t blob_field_type;
+typedef uint8_t orange_blob_field_type;
 
 // a blob attribute header 
 struct orange_blob_field {
@@ -47,15 +48,15 @@ struct orange_blob_field_policy {
 const void * orange_blob_field_data(const struct orange_blob_field * attr);
 
 //! returns the type of the attribute 
-blob_field_type orange_blob_field_get_type(const struct orange_blob_field * attr);
-bool orange_blob_field_type_is_integer(blob_field_type type);
+orange_blob_field_type orange_blob_field_get_type(const struct orange_blob_field * attr);
+bool orange_blob_field_type_is_integer(orange_blob_field_type type);
 
 //! returns full length of attribute
-unsigned int orange_blob_field_raw_len(const struct orange_blob_field * attr);
+uint32_t orange_blob_field_raw_len(const struct orange_blob_field * attr);
 void orange_blob_field_set_raw_len(struct orange_blob_field * attr, uint32_t raw_len);
 
 //! includes length of data of the attribute
-unsigned int orange_blob_field_data_len(const struct orange_blob_field * attr);
+uint32_t orange_blob_field_data_len(const struct orange_blob_field * attr);
 
 //! returns padded length of full attribute
 uint32_t orange_blob_field_raw_pad_len(const struct orange_blob_field * attr);
@@ -63,7 +64,7 @@ uint32_t orange_blob_field_raw_pad_len(const struct orange_blob_field * attr);
 //! get current attribute as an integer
 
 bool orange_blob_field_get_bool(const struct orange_blob_field * self);
-long long int orange_blob_field_get_int(const struct orange_blob_field * self);
+int64_t orange_blob_field_get_int(const struct orange_blob_field * self);
 double orange_blob_field_get_real(const struct orange_blob_field * self);
 const char * orange_blob_field_get_string(const struct orange_blob_field * self);
 //size_t blob_field_get_binary(const struct blob_field *attr, uint8_t *data, size_t data_size);
@@ -73,7 +74,7 @@ int8_t orange_blob_field_get_i8(const struct orange_blob_field * attr);
 int16_t orange_blob_field_get_i16(const struct orange_blob_field * attr);
 int32_t orange_blob_field_get_i32(const struct orange_blob_field * attr);
 int64_t orange_blob_field_get_i64(const struct orange_blob_field * attr);
-
+*/
 /*
 uint8_t blob_field_get_u8(const struct blob_field *attr); 
 uint8_t blob_field_set_u8(const struct blob_field *attr, uint8_t val); 
@@ -94,7 +95,7 @@ void blob_field_get_raw(const struct blob_field *attr, uint8_t *data, size_t dat
 float blob_field_get_float(const struct blob_field *attr); 
 double blob_field_get_double(const struct blob_field *attr); 
 */
-
+/*
 void orange_blob_field_fill_pad(struct orange_blob_field * attr);
 //extern void blob_field_set_raw_len(struct blob_field *attr, unsigned int len);
 bool orange_blob_field_equal(const struct orange_blob_field * a1, const struct orange_blob_field * a2);
@@ -124,3 +125,4 @@ bool orange_blob_field_parse_values(const struct orange_blob_field * field, stru
 
 #define orange_blob_field_for_each_child(attr, child) \
 	for(child = orange_blob_field_first_child(attr); child; child = orange_blob_field_next_child(attr, child))
+*/

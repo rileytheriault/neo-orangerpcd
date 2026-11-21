@@ -96,9 +96,8 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
     message->peer = peer_id;
 
     self->response_table = orange_blob_open_table(&message->buf);
-
-    if (self->response_table == NULL) {
-        ERROR("orange_jsonrpc_response_initialize: Response table is null!\n");
+    if (self->response_table == ORANGE_BLOB_INVALID_OFFSET) {
+        ERROR("orange_jsonrpc_response_initialize: Failed to open response table!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -153,7 +152,7 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
     }
 
     const struct orange_message * message = self->message;
-    if (message == NULL || message->buf.buf == NULL) {
+    if (message == NULL || message->buf.buffer == NULL) {
         ERROR("orange_jsonrpc_response_complete: Underlying message is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
@@ -161,7 +160,7 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
         return -1;
     }
 
-    if (self->response_table == NULL) {
+    if (self->response_table == ORANGE_BLOB_INVALID_OFFSET) {
         ERROR("orange_jsonrpc_response_complete: Response table is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;

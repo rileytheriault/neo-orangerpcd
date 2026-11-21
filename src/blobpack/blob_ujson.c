@@ -164,16 +164,16 @@ bool orange_blob_put_json(struct orange_blob * self, const char * json) {
 
 bool orange_blob_init_from_json(struct orange_blob * self, const char * json) {
 	struct orange_blob b;
-	orange_blob_init(&b, 0, 0);
+	orange_blob_init(&b, 0);
 	bool r = orange_blob_put_json(&b, json);
 	if(!r) {
 		orange_blob_free(&b);
 		return false; 
 	}
-	orange_blob_init(self, 0, 0);
+	orange_blob_init(self, 0);
 	const struct orange_blob_field *child;
 	orange_blob_field_for_each_child(orange_blob_field_first_child(orange_blob_head(&b)), child){
-		orange_blob_put_attr(self, child);
+		orange_blob_put_field(self, child);
 	}
 	orange_blob_free(&b);
 	return true; 

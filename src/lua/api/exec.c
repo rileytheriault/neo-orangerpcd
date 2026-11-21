@@ -11,9 +11,10 @@
 #include <errno.h>
 #include <unistd.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <sys/wait.h>
 
-#include "blobpack/blob.h"
+#include "blobpack/orange_blob.h"
 #include "lua/orange_lua.h"
 #include "utils/internal.h"
 
@@ -142,7 +143,7 @@ static int l_exec(lua_State * L) {
     luaL_checktype(L, 2, LUA_TTABLE);
 
     struct orange_blob argv_blob = { 0 };
-    if (orange_blob_init(&argv_blob, NULL, 0) != 0) {
+    if (orange_blob_init(&argv_blob, 0) != 0) {
         ERROR("l_exec: Failed to initialize blob buffer!\n");
 
         lua_pushnil(L);
@@ -164,7 +165,7 @@ static int l_exec(lua_State * L) {
     const struct orange_blob_field * arg = NULL;
 
     orange_blob_field_for_each_child(argv_array, arg) {
-        if (orange_blob_field_get_type(arg) != BLOB_FIELD_STRING) {
+        if (orange_blob_field_type(arg) != ORANGE_BLOB_FIELD_STRING) {
             ERROR("l_exec: Arguments must be strings!\n");
 
             orange_blob_free(&argv_blob);
@@ -216,9 +217,6 @@ static int l_exec(lua_State * L) {
         lua_pushnil(L);
         return 1;
     }
-
-    DEBUG("l_exec: stdout: %s\n", stdout_buf);
-    DEBUG("l_exec: stderr: %s\n", stderr_buf);
 
     lua_pushinteger(L, exit_code);
     lua_pushstring(L, stdout_buf);

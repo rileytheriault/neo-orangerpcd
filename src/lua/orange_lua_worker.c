@@ -6,7 +6,6 @@
 #include "orange_lua_worker.h"
 
 #include <dirent.h>
-#include <unistd.h>
 
 #include "utils/string.h"
 #include "utils/internal.h"
@@ -160,7 +159,7 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
     DIR * dir = opendir(path);
     if (dir == NULL) {
         ERROR("_orange_load_plugins: Could not open directory %s\n", path);
-        return -ENOENT;
+        return -1;
     }
 
     const orange_blob_offset_t signature_table = orange_blob_open_table(&self->plugin_signatures);
@@ -338,7 +337,7 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
     }
 #endif
 
-    if (orange_blob_init(&worker->plugin_signatures, NULL, 0) != 0) {
+    if (orange_blob_init(&worker->plugin_signatures,  0) != 0) {
         ERROR("_orange_load_plugins: Failed to create blob for plugin signatures!\n");
         return -1;
     }

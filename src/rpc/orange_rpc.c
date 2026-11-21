@@ -42,6 +42,7 @@
 #include "utils/crypto/md5.h"
 #include "utils/crypto/sha256.h"
 #include "websocket/orange_ws_server.h"
+#include "blobpack/orange_blob_policy.h"
 
 static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * request_id, const char ** method_name, const struct orange_blob_field ** params, struct orange_blob * response_buffer) {
 	if (message == NULL) {
@@ -63,15 +64,15 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .name = "jsonrpc", .type = BLOB_FIELD_STRING, .value = NULL },
-		{ .name = "id", .type = BLOB_FIELD_INT32, .value = NULL },
-		{ .name = "method", .type = BLOB_FIELD_STRING, .value = NULL },
-		{ .name = "params", .type = BLOB_FIELD_ARRAY, .value = NULL }
+		{ .name = "jsonrpc", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL },
+		{ .name = "id", .type = ORANGE_BLOB_FIELD_INT32, .value = NULL },
+		{ .name = "method", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL },
+		{ .name = "params", .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL }
 	};
 
 	const struct orange_blob_field * blob = orange_blob_field_first_child(orange_blob_head(message));
 
-	if (orange_blob_field_parse_table_values(blob, policy, 4) != 0) {
+	if (orange_blob_field_parse_table_values(blob, policy, 4, true) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
@@ -96,7 +97,7 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 		return -1;
 	}
 
-	*request_id = orange_blob_field_get_int(policy[1].value);
+	*request_id = orange_blob_field_get_i32(policy[1].value);
 	*method_name = orange_blob_field_get_string(policy[2].value);
 	*params = policy[3].value;
 
@@ -124,10 +125,10 @@ static int _rpcmsg_parse_call(const struct orange_blob_field * params, const cha
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // object
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // method
-		{ .type = BLOB_FIELD_TABLE, .value = NULL } // args
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // sid
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // object
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // method
+		{ .type = ORANGE_BLOB_FIELD_TABLE, .value = NULL } // args
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 4, true) != 0) {
@@ -171,8 +172,8 @@ static int _rpcmsg_parse_list(const struct orange_blob_field * params, const cha
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
-		{ .type = BLOB_FIELD_STRING, .value = NULL } // path
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // sid
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL } // path
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 2, true) != 0) {
@@ -214,7 +215,7 @@ static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, cons
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = BLOB_FIELD_STRING, .value = NULL } // username
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL } // username
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
@@ -263,10 +264,10 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // username
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // challenge response
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // client challenge
-		{ .type = BLOB_FIELD_STRING, .value = NULL } // totp response
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // username
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // challenge response
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // client challenge
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL } // totp response
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 4, false) != 0) {
@@ -351,7 +352,7 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = BLOB_FIELD_STRING, .value = NULL }, // sid
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // sid
 	};
 
 	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
@@ -463,7 +464,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
 
-		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
+		sha256_explicit_bzero(incoming_message->buf.buffer, incoming_message->buf.buf_size);
 	} else if (strcmp(rpc_method, "login") == 0) {
 		const char * username = NULL;
 		const char * client_response = NULL;
@@ -482,7 +483,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
 
-		sha256_explicit_bzero(incoming_message->buf.buf, incoming_message->buf.memlen);
+		sha256_explicit_bzero(incoming_message->buf.buffer, incoming_message->buf.buf_size);
 	} else if (strcmp(rpc_method, "logout") == 0) {
 		const char * sid = NULL;
 
@@ -510,7 +511,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 	TRACE("_orange_rpc_serve_client_callback: Processing message from client: %llu\n", incoming_message->peer);
 
-	if (incoming_message->buf.buf == NULL) {
+	if (incoming_message->buf.buffer == NULL) {
 		ERROR("_orange_rpc_serve_client_callback: Incoming websocket message has null blob buffer!\n");
 		return -1;
 	}
@@ -535,7 +536,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 			ERROR("_orange_rpc_serve_client_callback: Failed to send response!\n");
 
 			if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
-				sha256_explicit_bzero(outgoing_response->message->buf.buf, outgoing_response->message->buf.memlen);
+				sha256_explicit_bzero(outgoing_response->message->buf.buffer, outgoing_response->message->buf.buf_size);
 			}
 
 			if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
@@ -551,7 +552,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		}
 
 		if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
-			sha256_explicit_bzero(outgoing_response->message->buf.buf, outgoing_response->message->buf.memlen);
+			sha256_explicit_bzero(outgoing_response->message->buf.buffer, outgoing_response->message->buf.buf_size);
 		}
 
 		if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {

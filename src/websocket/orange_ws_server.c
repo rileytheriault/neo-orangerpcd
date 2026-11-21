@@ -46,7 +46,6 @@
 #include "utils/internal.h"
 #include "utils/crypto/sha256.h"
 
-#include "blobpack/blobpack.h"
 #include "blobpack/blob_json_enc_fast.h"
 #include "blobpack/blob_json_dec_fast.h"
 
@@ -72,7 +71,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct o
 
 	char * json = NULL;
 	size_t json_length = 0;
-	if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(message)), message->memlen, &json, &json_length) != 0) {
+	if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(message)), message->buf_size, &json, &json_length) != 0) {
 		ERROR("_orange_srv_ws_frame_new: Failed to convert binary blob to JSON!\n");
 		free(self);
 		return -1;

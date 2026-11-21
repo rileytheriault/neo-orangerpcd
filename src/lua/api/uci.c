@@ -7,8 +7,9 @@
 
 #include <uci.h>
 #include <lauxlib.h>
+#include <stdlib.h>
 
-#include "blobpack/blob.h"
+#include "blobpack/orange_blob.h"
 #include "utils/internal.h"
 #include "lua/orange_lua.h"
 
@@ -150,7 +151,7 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
     const struct orange_blob_field * modified_option_value = NULL;
 
     orange_blob_field_for_each_kv(modified_section, modified_option_key, modified_option_value) {
-        if (orange_blob_field_get_type(modified_option_key) != BLOB_FIELD_STRING) {
+        if (orange_blob_field_type(modified_option_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
 
@@ -192,8 +193,8 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
 
         DEBUG("_orange_uci_modify_options: Setting option: %s.%s.%s\n", package->e.name, section->e.name, modified_option_name);
 
-        switch (orange_blob_field_get_type(modified_option_value)) {
-            case BLOB_FIELD_STRING: {
+        switch (orange_blob_field_type(modified_option_value)) {
+            case ORANGE_BLOB_FIELD_STRING: {
                 ptr.value = orange_blob_field_get_string(modified_option_value);
 
                 if (uci_set(context, &ptr) != UCI_OK) {
@@ -203,7 +204,7 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
 
                 break;
             }
-            case BLOB_FIELD_ARRAY: {
+            case ORANGE_BLOB_FIELD_ARRAY: {
                 if (ptr.o != NULL) {
                     uci_delete(context, &ptr);
                 }
@@ -259,11 +260,11 @@ static int _orange_uci_modify_sections(const char * config_name, const struct or
     const struct orange_blob_field * modified_section_value = NULL;
 
     orange_blob_field_for_each_kv(modified_config, modified_section_key, modified_section_value) {
-        if (orange_blob_field_get_type(modified_section_key) != BLOB_FIELD_STRING) {
+        if (orange_blob_field_type(modified_section_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
 
-        if (orange_blob_field_get_type(modified_section_value) != BLOB_FIELD_TABLE) {
+        if (orange_blob_field_type(modified_section_value) != ORANGE_BLOB_FIELD_TABLE) {
             continue;
         }
 
@@ -329,7 +330,7 @@ static int _orange_uci_delete_options(struct uci_package * package, struct uci_s
     const struct orange_blob_field * deleted_option = NULL;
 
     orange_blob_field_for_each_child(deleted_options, deleted_option) {
-        if (orange_blob_field_get_type(deleted_option) != BLOB_FIELD_STRING) {
+        if (orange_blob_field_type(deleted_option) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
 
@@ -394,7 +395,7 @@ static int _orange_uci_delete_sections(const char * config_name, const struct or
     const struct orange_blob_field * section_value = NULL;
 
     orange_blob_field_for_each_kv(deleted_config, section_key, section_value) {
-        if (orange_blob_field_get_type(section_key) != BLOB_FIELD_STRING) {
+        if (orange_blob_field_type(section_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
 
@@ -423,12 +424,12 @@ static int _orange_uci_delete_sections(const char * config_name, const struct or
             continue;
         }
 
-        switch (orange_blob_field_get_type(section_value)) {
-            case BLOB_FIELD_ARRAY: {
+        switch (orange_blob_field_type(section_value)) {
+            case ORANGE_BLOB_FIELD_ARRAY: {
                 ret |= _orange_uci_delete_options(package, section, section_value, context);
                 break;
             }
-            case BLOB_FIELD_STRING: {
+            case ORANGE_BLOB_FIELD_STRING: {
                 DEBUG("_orange_uci_delete_sections: Deleting section: %s.%s\n", config_name, section_name);
 
                 struct uci_ptr ptr = { 0 };
@@ -461,7 +462,7 @@ static int _orange_uci_delete_sections(const char * config_name, const struct or
 }
 
 static int _orange_uci_get_modified_config(lua_State * L, struct orange_blob * modified_config_blob) {
-    if (orange_blob_init(modified_config_blob, NULL, 0) != 0) {
+    if (orange_blob_init(modified_config_blob, 0) != 0) {
         ERROR("_orange_uci_get_modified_config: Failed to create new blob buffer!\n");
         return -1;
     }
@@ -480,7 +481,7 @@ static int _orange_uci_get_modified_config(lua_State * L, struct orange_blob * m
 static int l_uci_configs(lua_State * L) {
     struct orange_blob buf = { 0 };
 
-    if (orange_blob_init(&buf, NULL, 0) != 0) {
+    if (orange_blob_init(&buf, 0) != 0) {
         ERROR("l_uci_configs: Failed to create new blob buffer!\n");
         lua_pushnil(L);
         return 1;
@@ -508,7 +509,7 @@ static int l_uci_get(lua_State * L) {
     const char * config_name = luaL_checkstring(L, 1);
 
     struct orange_blob buf = { 0 };
-    if (orange_blob_init(&buf, NULL, 0) != 0) {
+    if (orange_blob_init(&buf, 0) != 0) {
         ERROR("l_uci_get: Failed to create new blob buffer!\n");
         lua_pushnil(L);
         return 1;
@@ -554,7 +555,7 @@ static int l_uci_set(lua_State * L) {
         return 1;
     }
 
-    if (orange_blob_field_get_type(modified_config_table) != BLOB_FIELD_TABLE) {
+    if (orange_blob_field_type(modified_config_table) != ORANGE_BLOB_FIELD_TABLE) {
         ERROR("l_uci_set: Modified config must be passed as a table!\n");
 
         lua_pushboolean(L, false);
@@ -600,7 +601,7 @@ static int l_uci_add(lua_State * L) {
         return 1;
     }
 
-    if (orange_blob_field_get_type(modified_config_table) != BLOB_FIELD_TABLE) {
+    if (orange_blob_field_type(modified_config_table) != ORANGE_BLOB_FIELD_TABLE) {
         ERROR("l_uci_add: Modified config must be passed as a table!\n");
 
         lua_pushboolean(L, false);
@@ -686,7 +687,7 @@ static int l_uci_delete(lua_State * L) {
 
     struct orange_blob deleted_config_blob = { 0 };
 
-    if (orange_blob_init(&deleted_config_blob, NULL, 0) != 0) {
+    if (orange_blob_init(&deleted_config_blob, 0) != 0) {
         ERROR("l_uci_delete: Failed to create new blob buffer!\n");
 
         lua_pushboolean(L, false);
@@ -712,7 +713,7 @@ static int l_uci_delete(lua_State * L) {
         return 1;
     }
 
-    if (orange_blob_field_get_type(deleted_config) != BLOB_FIELD_TABLE) {
+    if (orange_blob_field_type(deleted_config) != ORANGE_BLOB_FIELD_TABLE) {
         ERROR("l_uci_delete: Deletions must be passed as a table!\n");
 
         orange_blob_free(&deleted_config_blob);

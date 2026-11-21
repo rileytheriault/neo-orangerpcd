@@ -31,20 +31,21 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
+#include "orange.h"
+
 #include <glob.h>
 #include <math.h>
+#include <errno.h>
 #include <stdio.h>
-#include <unistd.h>
 #include <pthread.h>
 
 #include <uci.h>
-#include "blobpack/blobpack.h"
 
-#include "orange.h"
 #include "json_rpc.h"
 #include "orange_user.h"
 
 #include "utils/string.h"
+#include "utils/random.h"
 #include "utils/internal.h"
 #include "utils/crypto/md5.h"
 #include "utils/crypto/totp.h"
@@ -53,7 +54,6 @@
 
 #include "lua/orange_lua.h"
 #include "lua/orange_lua_worker.h"
-#include "utils/random.h"
 
 #define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
@@ -1442,7 +1442,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 			orange_blob_put_string(response_buffer, "server_response");
 			orange_blob_put_string(response_buffer, server_response);
 
-			sha256_explicit_bzero(response_buffer, sizeof(response_buffer));
+			sha256_explicit_bzero(server_response, sizeof(server_response));
 #if ORANGE_ALLOW_MD5_AUTHENTICATION
 		}
 #endif
@@ -1653,7 +1653,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	}
 
 	if (!session_has_rpc_execute && !session_has_ubus_execute) {
-		ERROR("orange_call: User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username->ptr, object, method);
+		ERROR("orange_call: User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username->ptr, method, object);
 
 		pthread_mutex_unlock(&self->lock);
 
@@ -1673,7 +1673,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		return -1;
 	}
 
-	if (orange_blob_init(args_blob, NULL, 0) != 0) {
+	if (orange_blob_init(args_blob, 0) != 0) {
 		ERROR("orange_call: Failed to initialize new blob for call arguments!\n");
 
 		free(args_blob);
@@ -1683,7 +1683,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		return -1;
 	}
 
-	const struct orange_blob_field * lua_args = orange_blob_put_attr(args_blob, args);
+	const struct orange_blob_field * lua_args = orange_blob_put_field(args_blob, args);
 
 	if (orange_lua_worker_create_task(&self->lua_worker, session, object, method, args_blob, lua_args, jsonrpc_response) != 0) {
 		ERROR("orange_call: Failed to create new deferred lua task!\n");
@@ -1715,7 +1715,7 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 	// TODO: Filter returned signatures
 
 	orange_blob_put_string(response_buffer, "result");
-	orange_blob_put_attr(response_buffer, orange_blob_field_first_child(orange_blob_head(&self->lua_worker->plugin_signatures)));
+	orange_blob_put_field(response_buffer, orange_blob_field_first_child(orange_blob_head(&self->lua_worker->plugin_signatures)));
 
 	pthread_mutex_unlock(&self->lock);
 

@@ -39,6 +39,7 @@
 #include <dirent.h>
 #include <pthread.h>
 
+// ReSharper disable once CppUnusedIncludeDirective
 #include "api/core.h"
 #include "api/exec.h"
 #include "api/file.h"
@@ -101,7 +102,7 @@ int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
 		return -1;
 	}
 
-	if (orange_blob_init(&self->signature, NULL, 0) != 0) {
+	if (orange_blob_init(&self->signature, 0) != 0) {
 		ERROR("orange_luaobject_new: Failed to initialize signature blob!\n");
 
 		free(self->name);
@@ -192,7 +193,7 @@ int orange_luaobject_delete(struct orange_luaobject * self){
 		ERROR("orange_luaobject_delete: Failed to free lua state!\n");
 	}
 
-	if (self->signature.buf != NULL) { // In case the plugin hasn't been loaded yet
+	if (self->signature.buffer != NULL) { // In case the plugin hasn't been loaded yet
 		orange_blob_free(&self->signature);
 	}
 
@@ -221,7 +222,7 @@ int orange_luaobject_load(struct orange_luaobject * self, const char * file, str
 		return -1; 
 	}
 
-	orange_blob_offset_t method_table = NULL;
+	orange_blob_offset_t method_table = ORANGE_BLOB_INVALID_OFFSET;
 
 	if (signatures != NULL) {
 		orange_blob_put_string(signatures, self->name);
