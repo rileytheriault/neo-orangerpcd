@@ -167,7 +167,7 @@ static struct orange_blob_field * orange_blob_put_f64(struct orange_blob * blob,
 }
 
 static struct orange_blob_field * orange_blob_put_real(struct orange_blob * blob, const double val) {
-    if (val >= FLT_MIN && val <= FLT_MAX) {
+    if (val - (float)(val) < DBL_EPSILON && val >= FLT_MIN && val <= FLT_MAX) {
         const float f = (float)(val);
         return orange_blob_put(blob, &f, ORANGE_BLOB_FIELD_FLOAT32, sizeof(float), 0);
     }

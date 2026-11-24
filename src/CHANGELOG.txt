@@ -128,4 +128,6 @@
 
 41. Added fast JSON to blob decoding. Improved blob to JSON encoder. (commit f95edf0)
 
-42. Entirely rewrote blobpack code.
+42. Entirely rewrote blobpack code. (commit 566293e)
+
+43. Improved base 10 ASCII to integer decoding in JSON decoder

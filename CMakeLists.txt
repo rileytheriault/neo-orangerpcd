@@ -8,7 +8,7 @@ option(BUILD_MIPS32 "Build for MIPS:BE:32" ON)
 option(BUILD_ARM32 "Build for ARM:LE:32" OFF)
 option(BUILD_ARM64 "Build for ARMv8" OFF)
 option(BUILD_X86_64 "Build for x86_64" OFF)
-option(BUILD_STATIC "Static linking" ON)
+option(BUILD_STATIC "Static linking" OFF)
 
 option(WITH_UBUS "Include ubus functionality in the lua api" OFF)
 

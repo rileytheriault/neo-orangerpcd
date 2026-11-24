@@ -108,11 +108,19 @@ static uint32_t orange_blob_field_get_u32(const struct orange_blob_field * field
 }
 
 static int64_t orange_blob_field_get_i64(const struct orange_blob_field * field) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    return (int64_t)(((uint64_t)(*(uint32_t *)(field->data)) | ((uint64_t)(*(uint32_t *)(field->data + 4)) << 32)));
+#else
     return (int64_t)(((uint64_t)(*(uint32_t *)(field->data)) << 32) | (uint64_t)(*(uint32_t *)(field->data + 4)));
+#endif
 }
 
 static uint64_t orange_blob_field_get_u64(const struct orange_blob_field * field) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    return (uint64_t)(*(uint32_t *)(field->data)) | ((uint64_t)(*(uint32_t *)(field->data + 4)) << 32);
+#else
     return ((uint64_t)(*(uint32_t *)(field->data)) << 32) | (uint64_t)(*(uint32_t *)(field->data + 4));
+#endif
 }
 
 static float orange_blob_field_get_f32(const struct orange_blob_field * field) {
@@ -120,7 +128,12 @@ static float orange_blob_field_get_f32(const struct orange_blob_field * field) {
 }
 
 static double orange_blob_field_get_f64(const struct orange_blob_field * field) {
-    return (double)(((uint64_t)(*(uint32_t *)(field->data)) << 32) | (uint64_t)(*(uint32_t *)(field->data + 4)));
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    const uint64_t val = (uint64_t)(*(uint32_t *)(field->data)) | ((uint64_t)(*(uint32_t *)(field->data + 4)) << 32);
+#else
+    const uint64_t val = ((uint64_t)(*(uint32_t *)(field->data)) << 32) | (uint64_t)(*(uint32_t *)(field->data + 4));
+#endif
+    return *(double *)(&val);
 }
 
 static const struct orange_blob_field * orange_blob_field_first_child(const struct orange_blob_field * field) {

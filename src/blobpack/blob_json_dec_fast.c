@@ -5,6 +5,7 @@
 
 #include "blob_json_dec_fast.h"
 
+#include <errno.h>
 #include <stdlib.h>
 
 struct decode_state {
@@ -21,30 +22,29 @@ struct decode_state {
 enum decode_char_type {
     CHAR_TYPE_INVALID = 0,
     CHAR_TYPE_NUMERIC = 1,
-    CHAR_TYPE_PERIOD = 2,
+    CHAR_TYPE_DECIMAL = 2,
     CHAR_TYPE_MINUS = 3,
-    CHAR_TYPE_E = 4,
-    CHAR_TYPE_QUOTE = 5,
-    CHAR_TYPE_LBRACKET = 6,
-    CHAR_TYPE_RBRACKET = 7,
-    CHAR_TYPE_COMMA = 8,
-    CHAR_TYPE_LBRACE = 9,
-    CHAR_TYPE_RBRACE = 10,
-    CHAR_TYPE_COLON = 11,
-    CHAR_TYPE_T = 12,
-    CHAR_TYPE_F = 13,
-    CHAR_TYPE_N = 14,
-    CHAR_TYPE_WHITESPACE = 15
+    CHAR_TYPE_QUOTE = 4,
+    CHAR_TYPE_LBRACKET = 5,
+    CHAR_TYPE_RBRACKET = 6,
+    CHAR_TYPE_COMMA = 7,
+    CHAR_TYPE_LBRACE = 8,
+    CHAR_TYPE_RBRACE = 9,
+    CHAR_TYPE_COLON = 10,
+    CHAR_TYPE_T = 11,
+    CHAR_TYPE_F = 12,
+    CHAR_TYPE_N = 13,
+    CHAR_TYPE_WHITESPACE = 14
 };
 
 static const uint8_t decoder_lut[256] = {
     /* 0x00 - 0x0f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_WHITESPACE, CHAR_TYPE_WHITESPACE, 0, 0, CHAR_TYPE_WHITESPACE, 0, 0,
     /* 0x10 - 0x1f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x20 - 0x2f */ CHAR_TYPE_WHITESPACE, 0, CHAR_TYPE_QUOTE, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_COMMA, CHAR_TYPE_MINUS, CHAR_TYPE_PERIOD, 0,
+    /* 0x20 - 0x2f */ CHAR_TYPE_WHITESPACE, 0, CHAR_TYPE_QUOTE, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_COMMA, CHAR_TYPE_MINUS, CHAR_TYPE_DECIMAL, 0,
     /* 0x30 - 0x3f */ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, CHAR_TYPE_COLON, 0, 0, 0, 0, 0,
     /* 0x40 - 0x4f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x50 - 0x5f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_LBRACKET, 0, CHAR_TYPE_RBRACKET, 0, 0,
-    /* 0x60 - 0x6f */ 0, 0, 0, 0, 0, CHAR_TYPE_E, CHAR_TYPE_F, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_N, 0,
+    /* 0x60 - 0x6f */ 0, 0, 0, 0, 0, CHAR_TYPE_DECIMAL, CHAR_TYPE_F, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_N, 0,
     /* 0x70 - 0x7f */ 0, 0, 0, 0, CHAR_TYPE_T, 0, 0, 0, 0, 0, 0, CHAR_TYPE_LBRACE, 0, CHAR_TYPE_RBRACE, 0, 0,
     /* 0x80 - 0x8f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x90 - 0x9f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -230,26 +230,56 @@ static int _decode_string(struct decode_state * state) {
     }
 }
 
-static int _decode_numeric(struct decode_state * state) {
-    const char * cur = state->current;
+#define REPEAT_17(x) { x(0) x(1) x(2) x(3) x(4) x(5) x(6) x(7) x(8) x(9) x(10) x(11) x(12) x(13) x(14) x(15) x(16) }
+
+static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
+    const char * start = state->current;
+    char ch = *state->current;
+    uint64_t ull = (uint64_t)(ch - 0x30);
+
     uint8_t c;
 
-    for (c = decoder_lut[(uint8_t)(*cur)]; c == CHAR_TYPE_NUMERIC;) {
-        cur++;
-        c = decoder_lut[(uint8_t)(*cur)];
+#define PARSE_NUMERIC(x) \
+    ch = *(++state->current); \
+    if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUMERIC) ull = (uint64_t)(ch - 0x30) + ull * 10; \
+    else goto numeric_end;
+
+    REPEAT_17(PARSE_NUMERIC)
+
+#undef PARSE_NUMERIC
+
+    ch = *(++state->current);
+    if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUMERIC) {
+        const uint64_t n = (uint64_t)(ch - 0x30);
+        if ((ull >= (INT64_MAX / 10)) && (ull != (INT64_MAX / 10) || n > ((INT64_MAX % 10) + sign))) {
+            goto decode_real;
+        }
+
+        ull = n + ull * 10;
+
+        if (decoder_lut[(uint8_t)(*(++state->current))] == CHAR_TYPE_NUMERIC) {
+            goto decode_real;
+        }
     }
 
-    if (c == CHAR_TYPE_PERIOD || c == CHAR_TYPE_E) {
-        const double d = strtod(state->current, (char **)(&state->current));
+numeric_end:
+    if (c == CHAR_TYPE_DECIMAL) {
+decode_real:
+        errno = 0;
+        const double d = strtod(sign ? start - 1 : start, (char **)(&state->current));
+        if (errno == ERANGE) {
+            return -1;
+        }
+
         return orange_blob_put_real(state->blob, d) == NULL;
     }
 
-    const int64_t ll = strtoll(state->current, (char **)(&state->current), 10);
-    if (ll < (int32_t)(0x80000000) || ll > (int32_t)(0x7fffffff)) {
+    if (ull > INT32_MAX + sign) {
+        const int64_t ll = (int64_t)(sign ? ~ull + 1 : ull);
         return orange_blob_put_i64(state->blob, ll) == NULL;
     }
 
-    const int32_t i = (int32_t)(ll);
+    const int32_t i = (int32_t)(sign ? ~ull + 1 : ull);
     return orange_blob_put_i32(state->blob, i) == NULL;
 }
 
@@ -278,14 +308,18 @@ static int _decode(struct decode_state * state) {
             break;
         }
         case CHAR_TYPE_MINUS: {
-            if (decoder_lut[(uint8_t)(*(state->current + 1))] != CHAR_TYPE_NUMERIC) {
+            if (decoder_lut[(uint8_t)(*(++state->current))] != CHAR_TYPE_NUMERIC) {
                 return -1;
             }
 
-            // fallthrough
+            if (_decode_numeric(state, 1) != 0) {
+                return -1;
+            }
+
+            break;
         }
         case CHAR_TYPE_NUMERIC: {
-            if (_decode_numeric(state) != 0) {
+            if (_decode_numeric(state, 0) != 0) {
                 return -1;
             }
 
@@ -299,17 +333,17 @@ static int _decode(struct decode_state * state) {
                 return -1;
             }
 
+            for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
+                state->current++;
+                c = decoder_lut[(uint8_t)(*state->current)];
+            }
+
+            if (c == CHAR_TYPE_RBRACKET) {
+                state->current++;
+                goto close_array;
+            }
+
             while (true) {
-                for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
-                    state->current++;
-                    c = decoder_lut[(uint8_t)(*state->current)];
-                }
-
-                if (c == CHAR_TYPE_RBRACKET) {
-                    state->current++;
-                    break;
-                }
-
                 state->depth++;
                 if (state->depth >= ORANGE_JSON_DECODE_DEPTH_LIMIT) {
                     return -1;
@@ -328,15 +362,21 @@ static int _decode(struct decode_state * state) {
 
                 if (c == CHAR_TYPE_RBRACKET) {
                     state->current++;
-                    break;
+                    goto close_array;
                 }
 
                 if (c != CHAR_TYPE_COMMA) {
                     return -1;
                 }
                 state->current++;
+
+                for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
+                    state->current++;
+                    c = decoder_lut[(uint8_t)(*state->current)];
+                }
             }
 
+close_array:
             orange_blob_close_array(state->blob, array);
             break;
         }
@@ -348,17 +388,17 @@ static int _decode(struct decode_state * state) {
                 return -1;
             }
 
+            for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
+                state->current++;
+                c = decoder_lut[(uint8_t)(*state->current)];
+            }
+
+            if (c == CHAR_TYPE_RBRACE) {
+                state->current++;
+                goto close_table;
+            }
+
             while (true) {
-                for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
-                    state->current++;
-                    c = decoder_lut[(uint8_t)(*state->current)];
-                }
-
-                if (c == CHAR_TYPE_RBRACE) {
-                    state->current++;
-                    break;
-                }
-
                 if (c != CHAR_TYPE_QUOTE) {
                     return -1;
                 }
@@ -407,15 +447,20 @@ static int _decode(struct decode_state * state) {
 
                 if (c == CHAR_TYPE_RBRACE) {
                     state->current++;
-                    break;
+                    goto close_table;
                 }
 
                 if (c != CHAR_TYPE_COMMA) {
                     return -1;
                 }
                 state->current++;
-            }
 
+                for (c = decoder_lut[(uint8_t)(*state->current)]; c == CHAR_TYPE_WHITESPACE;) {
+                    state->current++;
+                    c = decoder_lut[(uint8_t)(*state->current)];
+                }
+            }
+close_table:
             orange_blob_close_table(state->blob, table);
             break;
         }
