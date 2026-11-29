@@ -25,13 +25,13 @@ static int _spawn(const char * path, char * const argv[], char * const envp[],
     int stderr_pipe[2];
 
     if (pipe(stdout_pipe) != 0 || pipe(stderr_pipe) != 0) {
-        ERROR("_spawn: Pipe failed!\n");
+        ERROR("Pipe failed!\n");
         return -1;
     }
 
     const pid_t pid = fork();
     if (pid < 0) {
-        ERROR("_spawn: Fork failed!\n");
+        ERROR("Fork failed!\n");
 
         close(stdout_pipe[0]);
         close(stdout_pipe[1]);
@@ -47,7 +47,7 @@ static int _spawn(const char * path, char * const argv[], char * const envp[],
         close(stderr_pipe[0]);
 
         if (dup2(stdout_pipe[1], STDOUT_FILENO) < 0 || dup2(stderr_pipe[1], STDERR_FILENO) < 0) {
-            ERROR("_spawn: Duplicate fd failed!\n");
+            ERROR("Duplicate fd failed!\n");
             _exit(127);
         }
 
@@ -56,7 +56,7 @@ static int _spawn(const char * path, char * const argv[], char * const envp[],
 
         execve(path, argv, envp);
 
-        ERROR("_spawn: Failed to execute binary at path: %s!\n", path);
+        ERROR("Failed to execute binary at path: %s!\n", path);
         _exit(127);
     }
 
@@ -87,7 +87,7 @@ static int _spawn(const char * path, char * const argv[], char * const envp[],
         }
 
         if (ret == 0) {
-            ERROR("_spawn: Execution of binary %s failed!\n", path);
+            ERROR("Execution of binary %s failed!\n", path);
             break;
         }
 
@@ -144,14 +144,14 @@ static int l_exec(lua_State * L) {
 
     struct orange_blob argv_blob = { 0 };
     if (orange_blob_init(&argv_blob, 0) != 0) {
-        ERROR("l_exec: Failed to initialize blob buffer!\n");
+        ERROR("Failed to initialize blob buffer!\n");
 
         lua_pushnil(L);
         return 1;
     }
 
     if (orange_lua_table_to_blob_array(L, &argv_blob) != 0) {
-        ERROR("l_exec: Failed to put args into blob array!\n");
+        ERROR("Failed to put args into blob array!\n");
 
         orange_blob_free(&argv_blob);
 
@@ -166,7 +166,7 @@ static int l_exec(lua_State * L) {
 
     orange_blob_field_for_each_child(argv_array, arg) {
         if (orange_blob_field_type(arg) != ORANGE_BLOB_FIELD_STRING) {
-            ERROR("l_exec: Arguments must be strings!\n");
+            ERROR("Arguments must be strings!\n");
 
             orange_blob_free(&argv_blob);
 
@@ -179,7 +179,7 @@ static int l_exec(lua_State * L) {
 
     char ** argv = calloc(argc + 2, sizeof(char *));
     if (argv == NULL) {
-        ERROR("l_exec: Failed to allocate argument list!\n");
+        ERROR("Failed to allocate argument list!\n");
 
         orange_blob_free(&argv_blob);
 
@@ -212,7 +212,7 @@ static int l_exec(lua_State * L) {
     orange_blob_free(&argv_blob);
 
     if (exit_code < 0) {
-        ERROR("l_exec: Failed to run executable: %s!\n", path);
+        ERROR("Failed to run executable: %s!\n", path);
 
         lua_pushnil(L);
         return 1;

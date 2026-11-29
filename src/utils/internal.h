@@ -32,13 +32,13 @@
 
 extern int orange_debug_level;
 
-void orange_log(FILE * stream, const char * level, const char * fmt, ...);
+void orange_log(FILE * stream, const char * function, const char * level, const char * fmt, ...);
 
-void orange_log_verbose(FILE * stream, const char * file, int line, const char * level, const char * fmt, ...);
+void orange_log_verbose(FILE * stream, const char * file, const char * function, int line, const char * level, const char * fmt, ...);
 
-void orange_syslog(int32_t priority, const char * fmt, ...);
+void orange_syslog(int32_t priority, const char * function, const char * fmt, ...);
 
-void orange_syslog_verbose(int32_t priority, const char * file, int line, const char * fmt, ...);
+void orange_syslog_verbose(int32_t priority, const char * file, const char * function, int line, const char * fmt, ...);
 
 #ifndef __FILE_NAME__
 #include <string.h>
@@ -49,37 +49,37 @@ void orange_syslog_verbose(int32_t priority, const char * file, int line, const 
 #define TRACE(...) \
 	do { \
 		if (orange_debug_level >= ORANGE_DBG_TRACE) { \
-			orange_log_verbose(stdout, __FILE_NAME__, __LINE__, "TRACE", __VA_ARGS__); \
-			orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __LINE__, __VA_ARGS__); \
+			orange_log_verbose(stdout, __FILE_NAME__, __FUNCTION__, __LINE__, "TRACE", __VA_ARGS__); \
+			orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
 	} while (0)
 
 #define DEBUG(...) \
 	do { \
 		if (orange_debug_level >= ORANGE_DBG_DEBUG) { \
-			orange_log_verbose(stdout, __FILE_NAME__, __LINE__, "DEBUG", __VA_ARGS__); \
-			orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __LINE__, __VA_ARGS__); \
+			orange_log_verbose(stdout, __FILE_NAME__, __FUNCTION__, __LINE__, "DEBUG", __VA_ARGS__); \
+			orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
 	} while (0)
 
 #define INFO(...) \
 	do { \
 		if (orange_debug_level >= ORANGE_DBG_INFO) { \
-			orange_log_verbose(stdout, __FILE_NAME__, __LINE__, "INFO", __VA_ARGS__); \
-			orange_syslog_verbose(LOG_INFO, __FILE_NAME__, __LINE__, __VA_ARGS__); \
+			orange_log_verbose(stdout, __FILE_NAME__, __FUNCTION__, __LINE__, "INFO", __VA_ARGS__); \
+			orange_syslog_verbose(LOG_INFO, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
 	} while (0)
 
 #define ERROR(...) \
 	do { \
-		orange_log_verbose(stderr, __FILE_NAME__, __LINE__, "ERROR", __VA_ARGS__); \
-		orange_syslog_verbose(LOG_ERR, __FILE_NAME__, __LINE__, __VA_ARGS__); \
+		orange_log_verbose(stderr, __FILE_NAME__, __FUNCTION__, __LINE__, "ERROR", __VA_ARGS__); \
+		orange_syslog_verbose(LOG_ERR, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 	} while (0)
 
 #define LOG(...) \
 	do { \
-		orange_log(stdout, "LOG", __VA_ARGS__); \
-		syslog(LOG_NOTICE, __VA_ARGS__); \
+		orange_log(stdout, __FUNCTION__, "LOG", __VA_ARGS__); \
+		syslog(LOG_NOTICE, __FUNCTION__, __VA_ARGS__); \
 	} while (0)
 #else
 #define TRACE(...) do { } while (false)

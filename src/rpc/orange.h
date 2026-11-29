@@ -51,7 +51,7 @@ struct orange_lockout {
 struct orange_authentication_state {
 	struct orange_hashmap * challenges;
 	struct orange_hashmap * lockouts;
-	uint8_t server_seed[16];
+	uint8_t server_seed[32];
 };
 
 #define ORANGE_MIN_USERNAME_LENGTH 1

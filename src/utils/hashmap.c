@@ -296,12 +296,12 @@ int orange_hashmap_find(const struct orange_hashmap * self, const void * key, si
 
 int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value, size_t * out_idx) {
     if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
-        ERROR("orange_hashmap_emplace: Param is null!\n");
+        ERROR("Param is null!\n");
         return -1;
     }
 
     if (_check_rehash(self) != 0) {
-        ERROR("orange_hashmap_emplace: _check_rehash returned non 0 status code!\n");
+        ERROR("_check_rehash returned non 0 status code!\n");
         return -1;
     }
 
@@ -334,12 +334,12 @@ int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const
 
 int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
     if (self == NULL || key == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
-        ERROR("orange_hashmap_remove: Param is null!\n");
+        ERROR("Param is null!\n");
         return -1;
     }
 
     if (self->size == 0) {
-        ERROR("orange_hashmap_remove: Size is 0!\n");
+        ERROR("Size is 0!\n");
         return -1;
     }
 
@@ -367,7 +367,7 @@ int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
 
 int orange_hashmap_erase(struct orange_hashmap * self) {
     if (self == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
-        ERROR("orange_hashmap_erase: Param is null!\n");
+        ERROR("Param is null!\n");
         return -1;
     }
 
@@ -382,7 +382,7 @@ int orange_hashmap_erase(struct orange_hashmap * self) {
 
 int orange_hashmap_remove_index(struct orange_hashmap * self, const size_t idx) {
     if (self == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
-        ERROR("orange_hashmap_remove: Param is null!\n");
+        ERROR("Param is null!\n");
         return -1;
     }
 

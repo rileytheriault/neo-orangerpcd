@@ -87,61 +87,6 @@ int main(const int argc, char ** argv) {
 	setlogmask(LOG_UPTO(LOG_INFO)); 
 	openlog("neo-orangerpcd", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
 
-	const char * json_str = "{\"soymAoB88i\":-9223372036854775808}";
-	const size_t json_len = strlen(json_str);
-
-	struct orange_blob blob;
-	orange_blob_init(&blob, 0);
-
-	orange_blob_put_json_fast(&blob, json_str, json_len);
-
-	orange_blob_dump(&blob);
-
-	char * json_out = NULL;
-	size_t out_len = 0;
-
-	orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&blob)), blob.buf_size, &json_out, &out_len);
-	LOG("%s\n", json_out);
-	LOG("Encoded JSON length: %zu\n", out_len);
-
-	LOG("ENCODE TEST START\n");
-	for (int i = 0; i < 100000; ++i) {
-		orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&blob)), blob.buf_size, &json_out, &out_len);
-		free(json_out);
-	}
-	LOG("ENCODE TEST END\n");
-
-	orange_blob_reset(&blob);
-
-	LOG("DECODE TEST START\n");
-	for (int i = 0; i < 100000; ++i) {
-		orange_blob_put_json_fast(&blob, json_str, json_len);
-		orange_blob_reset(&blob);
-	}
-	LOG("DECODE TEST END\n");
-/*
-	struct blob_buf b = { 0 };
-	blob_buf_init(&b, 0);
-
-	blobmsg_add_json_from_string(&b, json_str);
-
-	LOG("LIBUBOX BLOB ENCODE TEST START\n");
-	for (int i = 0; i < 100; ++i) {
-		char * json_out = blobmsg_format_json(b.head, true);
-		free(json_out);
-	}
-	LOG("LIBUBOX BLOB ENCODE TEST END\n");
-
-	blob_buf_free(&b);
-
-	LOG("LIBUBOX BLOB DECODE TEST START\n");
-	for (int i = 0; i < 100; ++i) {
-		blob_buf_init(&b, 0);
-		blobmsg_add_json_from_string(&b, json_str);
-		blob_buf_free(&b);
-	}
-	LOG("LIBUBOX BLOB DECODE TEST END\n");*/
-
 	int c = 0;
 	while ((c = getopt(argc, argv, "a:l:p:v")) != -1) {
 		switch(c) {
@@ -169,12 +114,12 @@ int main(const int argc, char ** argv) {
 	
     orange_server_t server = orange_ws_server_new();
 	if (server == NULL) {
-		ERROR("main: Failed to create new websocket server!\n");
+		ERROR("Failed to create new websocket server!\n");
 		return 1;
 	}
 
     if (orange_server_listen(server, listen_socket) != 0) {
-    	ERROR("main: Server could not listen on specified socket!\n");
+    	ERROR("Server could not listen on specified socket!\n");
     	orange_server_delete(server);
         return 1;
     }
@@ -184,7 +129,7 @@ int main(const int argc, char ** argv) {
 
 	struct orange * app = orange_new(plugin_dir, acl_dir);
 	if (app == NULL) {
-		ERROR("main: Failed to create new RPC context!\n");
+		ERROR("Failed to create new RPC context!\n");
 		orange_server_delete(server);
 		return 1;
 	}
@@ -192,13 +137,13 @@ int main(const int argc, char ** argv) {
 	struct orange_rpc * rpc = NULL;
 
 	if (orange_rpc_new(&rpc, server, app, 5000000UL) != 0) {
-		ERROR("main: Failed to initialize RPC thread!\n");
+		ERROR("Failed to initialize RPC thread!\n");
 		orange_delete(&app);
 		orange_server_delete(server);
 		return 1;
 	}
 
-	LOG("main: neo-orangerpcd JSON-RPC over websocket server started (%d)\n", getpid());
+	LOG("neo-orangerpcd JSON-RPC over websocket server started (%d)\n", getpid());
 
 	pthread_mutex_lock(&runlock);
 	pthread_cond_wait(&runcond, &runlock);
@@ -208,7 +153,7 @@ int main(const int argc, char ** argv) {
 	orange_delete(&app);
 	orange_server_delete(server);
 
-	LOG("main: neo-orangerpcd JSON-RPC over websocket server exiting (%d)\n", getpid());
+	LOG("neo-orangerpcd JSON-RPC over websocket server exiting (%d)\n", getpid());
 
 	pthread_mutex_destroy(&runlock); 
 	pthread_cond_destroy(&runcond); 

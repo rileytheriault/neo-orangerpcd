@@ -17,6 +17,7 @@
 #include "utils/internal.h"
 #include "utils/crypto/sha256.h"
 
+// TODO: Rewrite this old code and implement a proper filesystem API
 static int l_file_write_fragment(lua_State * L){
     int n = lua_gettop(L);
     if(n != 4 || !lua_isstring(L, 1) || !lua_isnumber(L, 2) || !lua_isnumber(L, 3) || !lua_isstring(L, 4)){
@@ -63,19 +64,19 @@ static int l_file_read(lua_State * L) {
     const char * filename = luaL_checkstring(L, 2);
 
     if (directory == NULL || filename == NULL || strlen(directory) == 0 || strlen(filename) == 0) {
-        ERROR("l_file_read: Param is null or empty!\n");
+        ERROR("Param is null or empty!\n");
         lua_pushnil(L);
         return 1;
     }
 
     if (strstr(filename, "/") != NULL || strstr(filename, "..") != NULL) {
-        ERROR("l_file_read: Filename cannot contain '/' or '..'! Directory: %s. Filename: %s\n", directory, filename);
+        ERROR("Filename cannot contain '/' or '..'! Directory: %s. Filename: %s\n", directory, filename);
         lua_pushnil(L);
         return 1;
     }
 
     if (strcmp(filename, ".") == 0) {
-        ERROR("l_file_read: Can't read current directory! Not a file!\n");
+        ERROR("Can't read current directory! Not a file!\n");
         lua_pushnil(L);
         return 1;
     }
@@ -87,7 +88,7 @@ static int l_file_read(lua_State * L) {
 
     char * path = calloc(1, path_buf_size);
     if (path == NULL) {
-        ERROR("l_file_read: Failed to allocate buffer for filename!\n");
+        ERROR("Failed to allocate buffer for filename!\n");
         lua_pushnil(L);
         return 1;
     }
@@ -101,7 +102,7 @@ static int l_file_read(lua_State * L) {
     }
 
     if (snprintf_ret < 0 || snprintf_ret > path_size) {
-        ERROR("l_file_read: Failed to format path!\n");
+        ERROR("Failed to format path!\n");
 
         sha256_explicit_bzero(path, path_buf_size);
         free(path);
@@ -112,7 +113,7 @@ static int l_file_read(lua_State * L) {
 
     FILE * file = fopen(path, "r");
     if (file == NULL) {
-        ERROR("l_file_read: Failed to open file: %s\n", path);
+        ERROR("Failed to open file: %s\n", path);
 
         sha256_explicit_bzero(path, path_buf_size);
         free(path);
@@ -125,7 +126,7 @@ static int l_file_read(lua_State * L) {
     free(path);
 
     if (fseek(file, 0l, SEEK_END) != 0) {
-        ERROR("l_file_read: Failed to seek file: %s\n", path);
+        ERROR("Failed to seek file: %s\n", path);
 
         fclose(file);
 
@@ -135,7 +136,7 @@ static int l_file_read(lua_State * L) {
 
     const long ftell_size = ftell(file);
     if (ftell_size < 0) {
-        ERROR("l_file_read: Failed to get file size: %s\n", path);
+        ERROR("Failed to get file size: %s\n", path);
 
         fclose(file);
 
@@ -145,7 +146,7 @@ static int l_file_read(lua_State * L) {
     const size_t size = (size_t)(ftell_size);
 
     if (fseek(file, 0l, SEEK_SET) != 0) {
-        ERROR("l_file_read: Failed to rewind file: %s\n", path);
+        ERROR("Failed to rewind file: %s\n", path);
 
         fclose(file);
 
@@ -155,7 +156,7 @@ static int l_file_read(lua_State * L) {
 
     char * buffer = calloc(1, size + 1);
     if (buffer == NULL) {
-        ERROR("l_file_read: Failed to allocate buffer to open file: %s\n", path);
+        ERROR("Failed to allocate buffer to open file: %s\n", path);
 
         fclose(file);
 
@@ -165,7 +166,7 @@ static int l_file_read(lua_State * L) {
 
     const size_t read_bytes = fread(buffer, 1, size, file);
     if (read_bytes != size) {
-        ERROR("l_file_read: Failed to read complete file: %s\n", path);
+        ERROR("Failed to read complete file: %s\n", path);
 
         fclose(file);
 

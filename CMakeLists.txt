@@ -37,7 +37,9 @@ if (BUILD_X86_64)
 endif()
 
 if (BUILD_MIPS32 OR BUILD_ARM32)
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+    if (BUILD_STATIC)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+    endif()
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-pic -fno-pie")
     if (BUILD_MIPS32)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -minterlink-mips16")
@@ -72,7 +74,7 @@ set(ORANGE_SOURCES ${ALL_SOURCES})
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*main\\.c$")
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*test\\.c$")
 
-if (NOT BUILD_MIPS32 AND NOT BUILD_ARM32)
+if (NOT BUILD_STATIC)
     add_library(orange SHARED ${ORANGE_SOURCES})
 
     set_target_properties(orange PROPERTIES

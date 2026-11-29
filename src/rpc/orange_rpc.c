@@ -46,17 +46,17 @@
 
 static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * request_id, const char ** method_name, const struct orange_blob_field ** params, struct orange_blob * response_buffer) {
 	if (message == NULL) {
-		ERROR("_rpcmsg_parse_message: Incoming message is null!\n");
+		ERROR("Incoming message is null!\n");
 		return -1;
 	}
 
 	if (response_buffer == NULL) {
-		ERROR("_rpcmsg_parse_message: Response buffer is null!\n");
+		ERROR("Response buffer is null!\n");
 		return -1;
 	}
 
 	if (request_id == NULL || method_name == NULL || params == NULL) {
-		ERROR("_rpcmsg_parse_message: Param was null!\n");
+		ERROR("Param was null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
@@ -112,12 +112,12 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 
 static int _rpcmsg_parse_call(const struct orange_blob_field * params, const char ** sid, const char ** object, const char ** method, const struct orange_blob_field ** args, struct orange_blob * response_buffer) {
 	if (response_buffer == NULL) {
-		ERROR("_rpcmsg_parse_call: Response buffer is null!\n");
+		ERROR("Response buffer is null!\n");
 		return -1;
 	}
 
 	if (params == NULL || sid == NULL || object == NULL || method == NULL) {
-		ERROR("_rpcmsg_parse_call: Param was null!\n");
+		ERROR("Param was null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
@@ -159,12 +159,12 @@ static int _rpcmsg_parse_call(const struct orange_blob_field * params, const cha
 
 static int _rpcmsg_parse_list(const struct orange_blob_field * params, const char ** sid, const char ** path, struct orange_blob * response_buffer) {
 	if (response_buffer == NULL) {
-		ERROR("_rpcmsg_parse_list: Response buffer is null!\n");
+		ERROR("Response buffer is null!\n");
 		return -1;
 	}
 
 	if (params == NULL || sid == NULL || path == NULL) {
-		ERROR("_rpcmsg_parse_list: Param is null!\n");
+		ERROR("Param is null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
@@ -202,12 +202,12 @@ static int _rpcmsg_parse_list(const struct orange_blob_field * params, const cha
 
 static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, const char ** username, struct orange_blob * response_buffer) {
 	if (response_buffer == NULL) {
-		ERROR("_rpcmsg_parse_challenge: Response buffer is null!\n");
+		ERROR("Response buffer is null!\n");
 		return -1;
 	}
 
 	if (params == NULL || username == NULL) {
-		ERROR("_rpcmsg_parse_challenge: Param is null!\n");
+		ERROR("Param is null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
@@ -251,12 +251,12 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	const char ** client_challenge, const char ** totp_response, struct orange_blob * response_buffer) {
 
 	if (response_buffer == NULL) {
-		ERROR("_rpcmsg_parse_login: Response buffer is null!\n");
+		ERROR("Response buffer is null!\n");
 		return -1;
 	}
 
 	if (params == NULL || username == NULL || client_response == NULL || client_challenge == NULL) {
-		ERROR("_rpcmsg_parse_login: Param is null!\n");
+		ERROR("Param is null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
@@ -339,12 +339,12 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 
 static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const char ** sid, struct orange_blob * response_buffer) {
 	if (response_buffer == NULL) {
-		ERROR("_rpcmsg_parse_logout: Response buffer is null!\n");
+		ERROR("Response buffer is null!\n");
 		return -1;
 	}
 
 	if (params == NULL || sid == NULL) {
-		ERROR("_rpcmsg_parse_logout: Param was null!\n");
+		ERROR("Param was null!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
 
@@ -385,31 +385,31 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 	struct timespec tss, tse;
 
 	if (self == NULL || incoming_message == NULL || outgoing_response == NULL) {
-		ERROR("_orange_rpc_process_request: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	if(orange_debug_level >= ORANGE_DBG_DEBUG){
-		DEBUG("_orange_rpc_process_request: Got message from %llu: ", incoming_message->peer);
+		DEBUG("Got message from %llu: ", incoming_message->peer);
 		orange_blob_dump_json(&incoming_message->buf);
 	}
 
 	struct orange_jsonrpc_response * jsonrpc_response = NULL;
 
 	if (orange_jsonrpc_response_new(&jsonrpc_response) != 0) {
-		ERROR("_orange_rpc_process_request: Failed to create new JSON-RPC response!\n");
+		ERROR("Failed to create new JSON-RPC response!\n");
 		return -1;
 	}
 
 	struct orange_message * result = jsonrpc_response->message;
 
 	if (result == NULL) {
-		ERROR("_orange_rpc_process_request: Failed to create new JSON-RPC response message!\n");
+		ERROR("Failed to create new JSON-RPC response message!\n");
 		return -1;
 	}
 
 	if (orange_jsonrpc_response_initialize(jsonrpc_response, incoming_message->peer) != 0) {
-		ERROR("_orange_rpc_process_request: Failed to initialize JSON-RPC response!\n");
+		ERROR("Failed to initialize JSON-RPC response!\n");
 
 		orange_jsonrpc_response_delete(&jsonrpc_response);
 
@@ -456,7 +456,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 			char * ip_address = NULL;
 
 			pthread_mutex_lock(&client->lock);
-			LOG("_orange_rpc_process_request (challenge): Received login challenge & salt request from ip: %s\n", client->ip_address);
+			LOG("Received login challenge & salt request from ip: %s\n", client->ip_address);
 			pthread_mutex_unlock(&client->lock);
 
 			orange_challenge(self->ctx, username, incoming_message->peer, &result->buf);
@@ -473,11 +473,11 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 		if (_rpcmsg_parse_login(params, &username, &client_response, &client_challenge, &totp_response, &result->buf) == 0) {
 			pthread_mutex_lock(&client->lock);
-			LOG("_orange_rpc_process_request (login): Received login request from ip: %s\n", client->ip_address);
+			LOG("Received login request from ip: %s\n", client->ip_address);
 			pthread_mutex_unlock(&client->lock);
 
 			if (orange_login(self->ctx, username, client_response, client_challenge, totp_response, incoming_message->peer, &result->buf) < 0) {
-				ERROR("_orange_rpc_process_request (login): Login returned error status code when attempting login!\n");
+				ERROR("Login returned error status code when attempting login!\n");
 			}
 
 			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
@@ -489,7 +489,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 		if (_rpcmsg_parse_logout(params, &sid, &result->buf) == 0) {
 			if (orange_logout(self->ctx, sid, &result->buf) != 0) {
-				ERROR("_orange_rpc_process_request (logout): Logout returned error status code!\n");
+				ERROR("Logout returned error status code!\n");
 			}
 		}
 	} else {
@@ -505,14 +505,14 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_client * client, struct orange_message * incoming_message) {
 	if (_self == NULL || client == NULL || incoming_message == NULL) {
-		ERROR("_orange_rpc_serve_client_callback: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
-	TRACE("_orange_rpc_serve_client_callback: Processing message from client: %llu\n", incoming_message->peer);
+	TRACE("Processing message from client: %llu\n", incoming_message->peer);
 
 	if (incoming_message->buf.buffer == NULL) {
-		ERROR("_orange_rpc_serve_client_callback: Incoming websocket message has null blob buffer!\n");
+		ERROR("Incoming websocket message has null blob buffer!\n");
 		return -1;
 	}
 
@@ -523,31 +523,31 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 	const int status_code = _orange_rpc_process_request(self, incoming_message, &outgoing_response, client);
 
 	if (orange_message_delete(&incoming_message) != 0) {
-		ERROR("_orange_rpc_serve_client_callback: Failed to delete incoming message!\n");
+		ERROR("Failed to delete incoming message!\n");
 	}
 
 	if (status_code == 0) {
 		if (outgoing_response == NULL) {
-			ERROR("_orange_rpc_worker_thread: Outgoing response is null!\n");
+			ERROR("Outgoing response is null!\n");
 			return -1;
 		}
 
 		if (orange_server_send_to(self->server, outgoing_response, client) != 0) {
-			ERROR("_orange_rpc_serve_client_callback: Failed to send response!\n");
+			ERROR("Failed to send response!\n");
 
 			if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
 				sha256_explicit_bzero(outgoing_response->message->buf.buffer, outgoing_response->message->buf.buf_size);
 			}
 
 			if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
-				ERROR("_orange_rpc_serve_client_callback: Failed to delete sent outgoing message!\n");
+				ERROR("Failed to delete sent outgoing message!\n");
 			}
 
 			return -1;
 		}
 
 		if (orange_debug_level >= ORANGE_DBG_TRACE){
-			TRACE("_orange_rpc_serve_client_callback: Sending back: ");
+			TRACE("Sending back: ");
 			orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)));
 		}
 
@@ -556,7 +556,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		}
 
 		if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
-			ERROR("_orange_rpc_serve_client_callback: Failed to delete sent outgoing message!\n");
+			ERROR("Failed to delete sent outgoing message!\n");
 		}
 	}
 
@@ -565,14 +565,14 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 static void * _orange_rpc_worker_thread(void * _self) {
 	if (_self == NULL) {
-		ERROR("orange_rpc_process_requests: Self is null!\n");
+		ERROR("Self is null!\n");
 		pthread_exit(NULL);
 		return NULL;
 	}
 
 	struct orange_rpc * self = (struct orange_rpc *)(_self);
 	if (self == NULL) {
-		ERROR("orange_rpc_process_requests: Self is null!\n");
+		ERROR("Self is null!\n");
 		pthread_exit(NULL);
 		return NULL;
 	}
@@ -583,7 +583,7 @@ static void * _orange_rpc_worker_thread(void * _self) {
 
 		const int64_t received_messages = orange_server_recv(self->server, self->timeout_us, self, _orange_rpc_serve_client_callback);
 		if (received_messages > 0) {
-			DEBUG("_orange_rpc_worker_thread: Processed %lli messages\n", received_messages);
+			DEBUG("Processed %lli messages\n", received_messages);
 		}
 
 		pthread_mutex_lock(&self->lock);
@@ -596,18 +596,18 @@ static void * _orange_rpc_worker_thread(void * _self) {
 
 int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, const uint64_t timeout_us) {
 	if (out == NULL) {
-		ERROR("orange_rpc_init: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
 	if (ctx == NULL) {
-		ERROR("orange_rpc_init: Context is null!\n");
+		ERROR("Context is null!\n");
 		return -1;
 	}
 
 	struct orange_rpc * self = calloc(1, sizeof(struct orange_rpc));
 	if (self == NULL) {
-		ERROR("orange_rpc_new: Failed to allocate new RPC context!\n");
+		ERROR("Failed to allocate new RPC context!\n");
 		return -1;
 	}
 
@@ -619,7 +619,7 @@ int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct oran
 	pthread_mutex_init(&self->lock, NULL);
 
 	if (orange_init_lua_worker(self->ctx, server) != 0) {
-		ERROR("orange_rpc_init: Failed to initialize lua worker!\n");
+		ERROR("Failed to initialize lua worker!\n");
 		return -1;
 	}
 
@@ -629,14 +629,14 @@ int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct oran
 
 	*out = self;
 
-	LOG("orange_rpc_init: Initialized RPC server state.\n");
+	LOG("Initialized RPC server state.\n");
 
 	return 0;
 }
 
 void orange_rpc_delete(struct orange_rpc ** _self) {
 	if (_self == NULL || *_self == NULL) {
-		ERROR("_orange_rpc_delete: Self is null!\n");
+		ERROR("Self is null!\n");
 		return;
 	}
 

@@ -49,7 +49,7 @@ struct orange_session_data {
 
 int orange_session_new(struct orange_user * user, const uint64_t timeout_s, struct orange_session * self, const struct orange_string * sid) {
 	if (user == NULL || self == NULL || sid == NULL) {
-		ERROR("orange_session_new: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
@@ -68,7 +68,7 @@ int orange_session_new(struct orange_user * user, const uint64_t timeout_s, stru
 
 int orange_session_delete(struct orange_session * self) {
 	if (self == NULL) {
-		ERROR("orange_session_delete: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
@@ -82,18 +82,18 @@ int orange_session_delete(struct orange_session * self) {
 
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result) {
 	if (self == NULL) {
-		ERROR("orange_session_access: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
 	if (scope == NULL || object_name == NULL || method_name == NULL || permissions_required == NULL || result == NULL) {
-		ERROR("orange_session_access: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	const size_t permissions_required_length = strlen(permissions_required);
 	if (permissions_required_length == 0) {
-		ERROR("orange_session_access: Length of required permissions list is 0!\n");
+		ERROR("Length of required permissions list is 0!\n");
 		return -1;
 	}
 
@@ -107,7 +107,7 @@ int orange_session_access(struct orange_session * self, const char * scope, cons
 	acl_scope = avl_find_element(&self->acl_scopes, scope, acl_scope, avl);
 
 	if (acl_scope == NULL) {
-		ERROR("orange_session_access: Failed to find acl scope '%s'!\n", scope);
+		ERROR("Failed to find acl scope '%s'!\n", scope);
 
 		pthread_mutex_unlock(&self->lock);
 
@@ -117,7 +117,7 @@ int orange_session_access(struct orange_session * self, const char * scope, cons
 	uint8_t * matching_permissions = calloc(permissions_required_length, sizeof(uint8_t));
 
 	if (matching_permissions == NULL) {
-		ERROR("orange_session_access: Failed to allocate memory on heap for matching permissions list!\n");
+		ERROR("Failed to allocate memory on heap for matching permissions list!\n");
 
 		pthread_mutex_unlock(&self->lock);
 
@@ -130,7 +130,7 @@ int orange_session_access(struct orange_session * self, const char * scope, cons
 		const size_t acl_permissions_length = strlen(acl->perms);
 
 		if (acl_permissions_length == 0) {
-			ERROR("orange_session_access: acl permissions list length for method %s from object %s is 0!\n", method_name, object_name);
+			ERROR("acl permissions list length for method %s from object %s is 0!\n", method_name, object_name);
 			continue;
 		}
 
@@ -171,12 +171,12 @@ int orange_session_access(struct orange_session * self, const char * scope, cons
 
 int orange_session_expired(struct orange_session * self, bool * result) {
 	if (self == NULL) {
-		ERROR("orange_session_expired: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
 	if (result == NULL) {
-		ERROR("orange_session_expired: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
@@ -192,12 +192,12 @@ int orange_session_expired(struct orange_session * self, bool * result) {
 
 int orange_session_to_blob(struct orange_session * self, struct orange_blob * buf) {
 	if (self == NULL) {
-		ERROR("orange_session_to_blob: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
 	if (buf == NULL) {
-		ERROR("orange_session_to_blob: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
@@ -211,7 +211,7 @@ int orange_session_to_blob(struct orange_session * self, struct orange_blob * bu
 
     avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, temp_acl_scope) {
     	if (acl_scope == NULL || acl_scope->avl.key == NULL) {
-    		ERROR("orange_session_to_blob: acl scope is null!\n");
+    		ERROR("acl scope is null!\n");
     		continue;
     	}
 
@@ -223,7 +223,7 @@ int orange_session_to_blob(struct orange_session * self, struct orange_blob * bu
 
         avl_for_each_element(&acl_scope->acls, acl, avl){
         	if (acl == NULL || acl->object == NULL || acl->function == NULL || acl->perms == NULL) {
-        		ERROR("orange_session_to_blob: acl in scope %s is null!\n", acl_scope->avl.key);
+        		ERROR("acl in scope %s is null!\n", acl_scope->avl.key);
         		continue;
         	}
 

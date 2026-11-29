@@ -130,4 +130,6 @@
 
 42. Entirely rewrote blobpack code. (commit 566293e)
 
-43. Improved base 10 ASCII to integer decoding in JSON decoder
+43. Improved base 10 ASCII to integer decoding in JSON decoder. (commit 03ebcd0)
+
+44. Fixed double free issue when sending data over websocket fails. Cleaned up logging macros.

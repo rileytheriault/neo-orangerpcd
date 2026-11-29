@@ -54,25 +54,25 @@
 
 static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct orange_srv_ws_frame ** out, const uint8_t jsonrpc_flags) {
 	if (message == NULL) {
-		ERROR("_orange_srv_ws_frame_new: Message is null!\n");
+		ERROR("Message is null!\n");
 		return -1;
 	}
 
 	if (out == NULL) {
-		ERROR("_orange_srv_ws_frame_new: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	struct orange_srv_ws_frame * self = calloc(1, sizeof(struct orange_srv_ws_frame));
 	if (self == NULL) {
-		ERROR("_orange_srv_ws_frame_new: Failed to allocate new websocket frame!\n");
+		ERROR("Failed to allocate new websocket frame!\n");
 		return -1;
 	}
 
 	char * json = NULL;
 	size_t json_length = 0;
 	if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(message)), message->buf_size, &json, &json_length) != 0) {
-		ERROR("_orange_srv_ws_frame_new: Failed to convert binary blob to JSON!\n");
+		ERROR("Failed to convert binary blob to JSON!\n");
 		free(self);
 		return -1;
 	}
@@ -80,7 +80,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct o
 	const size_t frame_size = LWS_SEND_BUFFER_PRE_PADDING + json_length + LWS_SEND_BUFFER_POST_PADDING;
 
 	if (frame_size > ORANGE_WS_MAX_WS_FRAME_SIZE) {
-		ERROR("_orange_srv_ws_frame_new: Frame size exceeds limit! Discarding!\n");
+		ERROR("Frame size exceeds limit! Discarding!\n");
 
 		free(json);
 		free(self);
@@ -92,7 +92,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct o
 	self->buffer = calloc(1, frame_size);
 
 	if (self->buffer == NULL) {
-		ERROR("_orange_srv_ws_frame_new: Failed to allocate buffer for response frame!\n");
+		ERROR("Failed to allocate buffer for response frame!\n");
 
 		free(json);
 		free(self);
@@ -118,7 +118,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct o
 
 static int _orange_srv_ws_frame_delete(struct orange_srv_ws_frame ** _self) {
 	if (_self == NULL || *_self == NULL) {
-		ERROR("_orange_srv_ws_frame_delete: Websocket frame is null!\n");
+		ERROR("Websocket frame is null!\n");
 		return -1;
 	}
 
@@ -141,13 +141,13 @@ static int _orange_srv_ws_frame_delete(struct orange_srv_ws_frame ** _self) {
 
 static int _orange_srv_ws_client_new(struct orange_srv_ws_client ** out) {
 	if (out == NULL) {
-		ERROR("_orange_srv_ws_client_new: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	struct orange_srv_ws_client * self = calloc(1, sizeof(struct orange_srv_ws_client));
 	if (self == NULL) {
-		ERROR("_orange_srv_ws_client_new: Failed to allocate memory for websocket client data!\n");
+		ERROR("Failed to allocate memory for websocket client data!\n");
 		return -1;
 	}
 
@@ -159,7 +159,7 @@ static int _orange_srv_ws_client_new(struct orange_srv_ws_client ** out) {
 
 	self->rx_buffer = calloc(ORANGE_WS_CLIENT_RX_BUFFER_SIZE, sizeof(char));
 	if (self->rx_buffer == NULL) {
-		ERROR("_orange_srv_ws_client_new: Failed to allocate client RX buffer!\n");
+		ERROR("Failed to allocate client RX buffer!\n");
 
 		free(self);
 
@@ -181,7 +181,7 @@ static int _orange_srv_ws_client_new(struct orange_srv_ws_client ** out) {
 
 static int _orange_srv_ws_client_delete(struct orange_srv_ws_client ** _self) {
 	if (_self == NULL || *_self == NULL) {
-		ERROR("_orange_srv_ws_client_delete: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
@@ -193,25 +193,15 @@ static int _orange_srv_ws_client_delete(struct orange_srv_ws_client ** _self) {
 	struct orange_srv_ws_frame * tmp_frame = NULL;
 
 	list_for_each_entry_safe(outgoing_frame, tmp_frame, &client->tx_queue, list) {
-		if (outgoing_frame == NULL || _orange_srv_ws_frame_delete(&outgoing_frame) != 0) {
-			ERROR("orange_srv_ws_client_delete: Failed to delete frame in client tx queue!\n");
-		}
+		_orange_srv_ws_frame_delete(&outgoing_frame);
 	}
-	list_del_init(&client->tx_queue);
 
 	struct orange_message * incoming_message = NULL;
 	struct orange_message * tmp_message = NULL;
 
 	list_for_each_entry_safe(incoming_message, tmp_message, &client->rx_queue, list) {
-		if (incoming_message != NULL) {
-			if (orange_message_delete(&incoming_message) != 0) {
-				ERROR("orange_srv_ws_client_delete: Failed to free incoming message from client's rx queue!\n");
-			}
-		} else {
-			ERROR("orange_srv_ws_client_delete: Incoming message in client's rx queue is null!\n");
-		}
+		orange_message_delete(&incoming_message);
 	}
-	list_del_init(&client->rx_queue);
 
 	free(client->rx_buffer);
 	client->rx_buffer = NULL;
@@ -234,12 +224,12 @@ static uint64_t _generate_peer_id() {
 	FILE * urandom = fopen("/dev/urandom", "r");
 
 	if (urandom == NULL) {
-		ERROR("_generate_server_challenge: Failed to open /dev/urandom to create peer id.\n");
+		ERROR("Failed to open /dev/urandom to create peer id.\n");
 		return -1;
 	}
 
 	if (fread(buffer, 1, sizeof(buffer), urandom) != sizeof(buffer)) {
-		ERROR("_generate_server_challenge: Failed to read from /dev/urandom to create peer id.\n");
+		ERROR("Failed to read from /dev/urandom to create peer id.\n");
 		fclose(urandom);
 		return -1;
 	}
@@ -287,7 +277,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			size_t client_idx = 0;
 			if (orange_hashmap_emplace(self->clients, &peer_id, NULL, &client_idx) != 0) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Failed to add client to map!\n");
+				ERROR("Failed to add client to map!\n");
 
 				pthread_mutex_unlock(&self->qlock);
 
@@ -298,7 +288,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			struct orange_srv_ws_client * client = NULL;
 			if (_orange_srv_ws_client_new(&client) != 0) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Failed to create new websocket client!\n");
+				ERROR("Failed to create new websocket client!\n");
 
 				orange_hashmap_remove(self->clients, &peer_id);
 
@@ -314,13 +304,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			const int32_t socket_fd = lws_get_socket_fd(wsi);
 			lws_get_peer_addresses(wsi, socket_fd, hostname, sizeof(hostname), ipaddr, sizeof(ipaddr));
-			DEBUG("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Connection established! %s %s %llu\n", hostname, ipaddr, peer_id);
+			DEBUG("Connection established! %s %s %llu\n", hostname, ipaddr, peer_id);
 
 			client->wsi = wsi;
 			client->peer_id = peer_id;
 			client->ip_address = strdup(ipaddr);
 			if (client->ip_address == NULL) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_ESTABLISHED): Failed to strdup client ip address!\n");
+				ERROR("Failed to strdup client ip address!\n");
 
 				_orange_srv_ws_client_delete(&client);
 				orange_hashmap_remove(self->clients, &peer_id);
@@ -340,7 +330,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 		}
 		case LWS_CALLBACK_CLOSED: {
 			if (user == NULL || *user == NULL) {
-				DEBUG("_orange_socket_callback (LWS_CALLBACK_CLOSED): Can't disconnect null client!\n");
+				DEBUG("Can't disconnect null client!\n");
 				break;
 			}
 
@@ -355,16 +345,14 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			struct orange_srv_ws_client * client = *user;
 
 			const uint64_t peer_id = (*user)->peer_id;
-			DEBUG("_orange_socket_callback (LWS_CALLBACK_CLOSED): Client disconnected %p %p %llu\n", _user, client, peer_id);
+			DEBUG("Client disconnected %p %p %llu\n", _user, client, peer_id);
 
 			size_t client_idx = 0;
 
-			if (_orange_srv_ws_client_delete(&client) != 0) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_CLOSED): Failed to delete websocket client!\n");
-			}
+			_orange_srv_ws_client_delete(&client);
 
 			if (orange_hashmap_remove(self->clients, &peer_id) != 0) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_CLOSED): Failed to remove client from map!\n");
+				ERROR("Failed to remove client from map!\n");
 			}
 
 			pthread_mutex_unlock(&self->qlock);
@@ -375,7 +363,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 		}
 		case LWS_CALLBACK_SERVER_WRITEABLE: {
 			if (user == NULL || *user == NULL) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITEABLE): User is null!\n");
+				ERROR("User is null!\n");
 
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 
@@ -405,17 +393,20 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				struct orange_srv_ws_frame * frame = list_first_entry(&client->tx_queue, struct orange_srv_ws_frame, list);
 
 				if (frame == NULL) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITABLE): Frame is null!\n");
+					ERROR("Frame is null!\n");
 					break;
 				}
 
 				while (frame->sent_bytes < frame->length && lws_partial_buffered(wsi) != 1) {
 					const size_t remaining_bytes = frame->length - frame->sent_bytes;
 					if (remaining_bytes > ORANGE_WS_MAX_WS_FRAME_SIZE || frame->sent_bytes > ORANGE_WS_MAX_WS_FRAME_SIZE) {
-						ERROR("_orange_socket_callback: (LWS_CALLBACK_SERVER_WRITABLE): Outgoing frame too large!\n");
+						ERROR("Outgoing frame too large!\n");
+
+						list_del_init(&frame->list);
+						client->tx_queue_size--;
 
 						if (_orange_srv_ws_frame_delete(&frame) != 0) {
-							ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITABLE): Failed to delete invalid frame!\n");
+							ERROR("Failed to delete invalid frame!\n");
 						}
 
 						pthread_mutex_unlock(&client->lock);
@@ -437,10 +428,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					uint8_t * read_ptr = json_start + frame->sent_bytes;
 
 					if (read_ptr < frame->buffer || read_ptr + to_write > json_start + frame->length) {
-						ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRIABLE): Read pointer is out of bounds of frame buffer!\n");
+						ERROR("Read pointer is out of bounds of frame buffer!\n");
+
+						list_del_init(&frame->list);
+						client->tx_queue_size--;
 
 						if (_orange_srv_ws_frame_delete(&frame) != 0) {
-							ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITABLE): Failed to delete invalid frame!\n");
+							ERROR("Failed to delete invalid frame!\n");
 						}
 
 						pthread_mutex_unlock(&client->lock);
@@ -453,10 +447,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					const int written = lws_write(wsi, read_ptr, to_write, protocol);
 
 					if (written < 0) {
-						ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITEABLE): Error while sending data over websocket!\n");
+						ERROR("Error while sending data over websocket!\n");
+
+						list_del_init(&frame->list);
+						client->tx_queue_size--;
 
 						if (_orange_srv_ws_frame_delete(&frame) != 0) {
-							ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITABLE): Failed to delete invalid frame!\n");
+							ERROR("Failed to delete invalid frame!\n");
 						}
 
 						pthread_mutex_unlock(&client->lock);
@@ -468,11 +465,11 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 					frame->sent_bytes += written;
 
-					TRACE("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITEABLE): Sent %zu out of %zu bytes\n", frame->sent_bytes, frame->length);
+					TRACE("Sent %zu out of %zu bytes\n", frame->sent_bytes, frame->length);
 				}
 
 				if (lws_partial_buffered(wsi) == 1) {
-					DEBUG("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITABLE): Partially buffered write!\n");
+					DEBUG("Partially buffered write!\n");
 
 					pthread_mutex_unlock(&client->lock);
 
@@ -483,7 +480,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				client->tx_queue_size--;
 
 				if (_orange_srv_ws_frame_delete(&frame) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_SERVER_WRITABLE): Failed to delete sent frame!\n");
+					ERROR("Failed to delete sent frame!\n");
 				}
 			}
 
@@ -493,7 +490,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 		}
 		case LWS_CALLBACK_RECEIVE: {
 			if (user == NULL || *user == NULL) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Websocket client is null!\n");
+				ERROR("Websocket client is null!\n");	
 
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 
@@ -546,7 +543,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			if ((self->rx_window_tracker += 1) >= ORANGE_WS_MAX_RX_WINDOW) {
 				if (!self->logged_overload) {
-					INFO("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Websocket server overloaded! Received %llu requests in %llu second window exceeds limit!\n", self->rx_window_tracker, current_timestamp - self->rx_window_tracker_last_reset);
+					INFO("Websocket server overloaded! Received %llu requests in %llu second window exceeds limit!\n", self->rx_window_tracker, current_timestamp - self->rx_window_tracker_last_reset);
 					self->logged_overload = true;
 				}
 
@@ -555,12 +552,12 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				break;
 			}
 
-			TRACE("_orange_socket_callback (LWS_CALLBACK_RECEIVE): RX window size is %llu. Last reset %llu seconds ago.\n", self->rx_window_tracker, current_timestamp - self->rx_window_tracker_last_reset);
+			TRACE("RX window size is %llu. Last reset %llu seconds ago.\n", self->rx_window_tracker, current_timestamp - self->rx_window_tracker_last_reset);
 
 			pthread_mutex_unlock(&self->rx_window_lock);
 
 			if ((client->rx_window_tracker += 1) >= ORANGE_WS_MAX_CLIENT_RX_WINDOW) {
-				INFO("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Websocket server overloaded! Received %llu requests from single client in %llu second window exceeds limit! Disconnecting client!\n", client->rx_window_tracker, current_timestamp - client->rx_window_tracker_last_reset);
+				INFO("Websocket server overloaded! Received %llu requests from single client in %llu second window exceeds limit! Disconnecting client!\n", client->rx_window_tracker, current_timestamp - client->rx_window_tracker_last_reset);
 
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_POLICY_VIOLATION, NULL, 0);
 
@@ -576,13 +573,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 				struct orange_jsonrpc_response * error_response = NULL;
 				if (orange_jsonrpc_response_new(&error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new JSON-RPC response error response for oversized message!\n");
+					ERROR("Failed to create new JSON-RPC response error response for oversized message!\n");
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				if (orange_jsonrpc_response_initialize(error_response, client->peer_id) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to initialize new JSON-RPC response error response for oversized message!\n");
+					ERROR("Failed to initialize new JSON-RPC response error response for oversized message!\n");
 					orange_jsonrpc_response_delete(&error_response);
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
@@ -592,21 +589,21 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_MESSAGE_TOO_LARGE);
 
 				if (orange_jsonrpc_response_complete(error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to complete new JSON-RPC error response for oversized message!\n");
+					ERROR("Failed to complete new JSON-RPC error response for oversized message!\n");
 					orange_jsonrpc_response_delete(&error_response);
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				if (orange_server_send(&self->api, error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to send JSON-RPC error response for oversized message!\n");
+					ERROR("Failed to send JSON-RPC error response for oversized message!\n");
 					orange_jsonrpc_response_delete(&error_response);
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				if (orange_jsonrpc_response_delete(&error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to delete JSON-RPC error response for oversized message!\n");
+					ERROR("Failed to delete JSON-RPC error response for oversized message!\n");
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
@@ -615,7 +612,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			}
 
 			if (!lws_is_final_fragment(wsi)) {
-				TRACE("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Received fragment of %zu bytes\n", length);
+				TRACE("Received fragment of %zu bytes\n", length);
 
 				char * client_buffer_ptr = client->rx_buffer + client->rx_buffer_start;
 
@@ -629,7 +626,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				break;
 			}
 
-			TRACE("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Received message of %zu bytes\n", length);
+			TRACE("Received message of %zu bytes\n", length);
 
 			char * client_buffer_ptr = client->rx_buffer + client->rx_buffer_start;
 
@@ -642,7 +639,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			struct orange_message * incoming_message = NULL;
 
 			if (orange_message_new(&incoming_message) != 0) {
-				ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new incoming message for client!\n");
+				ERROR("Failed to create new incoming message for client!\n");
 
 				pthread_mutex_unlock(&client->lock);
 
@@ -655,20 +652,20 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				pthread_mutex_unlock(&client->lock);
 
 				if (orange_message_delete(&incoming_message) != 0) {
-					ERROR("_orange_socket_callback: (LWS_CALLBACK_RECEIVE): Failed to delete invalid incoming message!\n");
+					ERROR("Failed to delete invalid incoming message!\n");
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				struct orange_jsonrpc_response * error_response = NULL;
 				if (orange_jsonrpc_response_new(&error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to create new JSON-RPC response for JSON parse error response!\n");
+					ERROR("Failed to create new JSON-RPC response for JSON parse error response!\n");
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				if (orange_jsonrpc_response_initialize(error_response, client->peer_id) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to initialize new JSON-RPC response for JSON parse error response!\n");
+					ERROR("Failed to initialize new JSON-RPC response for JSON parse error response!\n");
 					orange_jsonrpc_response_delete(&error_response);
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
@@ -678,24 +675,20 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_PARSE_ERROR);
 
 				if (orange_jsonrpc_response_complete(error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to complete new JSON-RPC response for JSON parse error response!\n");
+					ERROR("Failed to complete new JSON-RPC response for JSON parse error response!\n");
 					orange_jsonrpc_response_delete(&error_response);
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				if (orange_server_send(&self->api, error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to send JSON-RPC parse error response!\n");
+					ERROR("Failed to send JSON-RPC parse error response!\n");
 					orange_jsonrpc_response_delete(&error_response);
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
-				if (orange_jsonrpc_response_delete(&error_response) != 0) {
-					ERROR("_orange_socket_callback (LWS_CALLBACK_RECEIVE): Failed to delete JSON-RPC parse error response!\n");
-					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-					return -1;
-				}
+				orange_jsonrpc_response_delete(&error_response);
 
 				break;
 			}
@@ -729,7 +722,7 @@ static void _websocket_destroy(const orange_server_t server) {
 	lws_cancel_service(self->ctx); 
 	pthread_mutex_unlock(&self->lock); 
 
-	LOG("_websocket_destroy: Joining worker thread..\n");
+	LOG("Joining worker thread..\n");
 	pthread_join(self->thread, NULL);
 
 	if (self->ctx != NULL) {
@@ -743,25 +736,17 @@ static void _websocket_destroy(const orange_server_t server) {
 
 	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->clients) {
 		struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, i, struct orange_srv_ws_client_ptr);
-
-		if (client_ptr->client == NULL) {
-			ERROR("_websocket_destroy: Null client in map!\n");
-			continue;
-		}
-
-		if (_orange_srv_ws_client_delete(&client_ptr->client) != 0) {
-			ERROR("_websocket_destroy: Failed to delete websocket client!\n");
-		}
+		_orange_srv_ws_client_delete(&client_ptr->client);
 	}
 
 	if (orange_hashmap_delete(&self->clients) != 0) {
-		ERROR("_websocket_destroy: Failed to delete client map!\n");
+		ERROR("Failed to delete client map!\n");
 	}
 
 	free(self->protocols);
 	free(self);
 
-	LOG("_websocket_destroy: Websocket server successfully cleaned up.\n");
+	LOG("Websocket server successfully cleaned up.\n");
 }
 
 static bool _url_scanf(const char * url, char * proto, char * host, int * port, char * page){
@@ -778,13 +763,13 @@ static bool _url_scanf(const char * url, char * proto, char * host, int * port, 
 
 static int _find_interface_from_ip(const char * ip, char * ifname_buf, const size_t ifname_buf_size) {
 	if (ip == NULL || ifname_buf == NULL || ifname_buf_size == 0) {
-		ERROR("_find_interface_from_ip: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	const size_t ip_length = strlen(ip);
 	if (ip_length == 0 || ip_length > NI_MAXHOST) {
-		ERROR("_find_interface_from_ip: IP address length is invalid! \n");
+		ERROR("IP address length is invalid! \n");
 		return -1;
 	}
 
@@ -793,12 +778,12 @@ static int _find_interface_from_ip(const char * ip, char * ifname_buf, const siz
 	const int getifaddrs_status = getifaddrs(&addresses);
 
 	if (getifaddrs_status != 0) {
-		ERROR("_find_interface_from_ip: getifaddrs() returned non 0 status code! Error: %s\n", gai_strerror(getifaddrs_status));
+		ERROR("getifaddrs() returned non 0 status code! Error: %s\n", gai_strerror(getifaddrs_status));
 		return -1;
 	}
 
 	if (addresses == NULL) {
-		ERROR("_find_interface_from_ip: getifaddrs() returned null address list!\n");
+		ERROR("getifaddrs() returned null address list!\n");
 		return -1;
 	}
 
@@ -817,7 +802,7 @@ static int _find_interface_from_ip(const char * ip, char * ifname_buf, const siz
 			const int getnameinfo_status = getnameinfo(address->ifa_addr, socket_addr_len, hostname, sizeof(hostname), NULL, 0, NI_NUMERICHOST);
 
 			if (getnameinfo_status != 0) {
-				ERROR("_find_interface_from_ip: getnameinfo() returned non 0 status code! Error: %s\n", gai_strerror(getnameinfo_status));
+				ERROR("getnameinfo() returned non 0 status code! Error: %s\n", gai_strerror(getnameinfo_status));
 				continue;
 			}
 
@@ -828,7 +813,7 @@ static int _find_interface_from_ip(const char * ip, char * ifname_buf, const siz
 			const size_t ifname_len = strlen(address->ifa_name);
 
 			if (ifname_len + 1 > ifname_buf_size) {
-				ERROR("_find_interface_from_ip: getnameinfo() interface name is larger than interface name buffer! Length: %zu. Buffer size: %zu\n", ifname_len, ifname_buf_size);
+				ERROR("getnameinfo() interface name is larger than interface name buffer! Length: %zu. Buffer size: %zu\n", ifname_len, ifname_buf_size);
 				break;
 			}
 
@@ -862,21 +847,21 @@ static int _websocket_listen(const orange_server_t server, const char * path) {
 	int port = 5303;
 
 	if (!_url_scanf(path, proto, ip, &port, file)) {
-		ERROR("_websocket_listen: Could not parse url: %s\n", path);
+		ERROR("Could not parse url: %s\n", path);
 		return -1; 
 	}
 
 	if (_find_interface_from_ip(ip, ifname, sizeof(ifname)) != 0) {
-		ERROR("_websocket_listen: Could not find interface on which to listen for '%s' when creating websocket!\n", ip);
+		ERROR("Could not find interface on which to listen for '%s' when creating websocket!\n", ip);
 		return -1;
 	}
 
 	if (strlen(ifname) == 0) {
-		ERROR("_websocket_listen: Interface name length is 0!\n");
+		ERROR("Interface name length is 0!\n");
 		return -1;
 	}
 
-	LOG("_websocket_listen: Starting JSON-RPC websocket server on %s:%d\n", ifname, port);
+	LOG("Starting JSON-RPC websocket server on %s:%d\n", ifname, port);
 
 	static const struct lws_http_mount http_mount = {
 		.mount_next = NULL,
@@ -935,7 +920,6 @@ static void * _websocket_server_thread(void * _self) {
 				const struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, i, struct orange_srv_ws_client_ptr);
 
 				if (client_ptr->client == NULL) {
-					ERROR("_websocket_server_thread: Client is null!\n");
 					continue;
 				}
 
@@ -962,14 +946,14 @@ static void * _websocket_server_thread(void * _self) {
 
 static int _websocket_send(const orange_server_t server, const struct orange_jsonrpc_response * response) {
 	if (server == NULL || response == NULL) {
-		ERROR("_websocket_send: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	struct orange_srv_ws * self = container_of(server, struct orange_srv_ws, api);
 
 	if (self->ctx == NULL) {
-		ERROR("_websocket_send: lws context is null!\n");
+		ERROR("lws context is null!\n");
 		return -1;
 	}
 
@@ -994,7 +978,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 			}
 
 			if (client->tx_queue_size > ORANGE_WS_TX_QUEUE_SIZE_LIMIT) {
-				INFO("_websocket_send: Client TX queue size reached 50 frames! Disconnecting client!!\n");
+				INFO("Client TX queue size reached 50 frames! Disconnecting client!!\n");
 
 				client->disconnect = true;
 				pthread_mutex_unlock(&client->lock);
@@ -1011,7 +995,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 			struct orange_srv_ws_frame * frame = NULL;
 
 			if (_orange_srv_ws_frame_new(&message->buf, &frame, response->flags) != 0) {
-				ERROR("_websocket_send: Failed to create new websocket frame!\n");
+				ERROR("Failed to create new websocket frame!\n");
 
 				pthread_mutex_unlock(&client->lock);
 				pthread_mutex_unlock(&self->qlock);
@@ -1031,8 +1015,6 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 
 		size_t client_idx = 0;
 		if (orange_hashmap_find(self->clients, &message->peer, &client_idx) != 0) {
-			ERROR("_websocket_send: Failed to find client for outgoing response!\n");
-
 			pthread_mutex_unlock(&self->qlock);
 
 			return -1;
@@ -1041,14 +1023,8 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 		const struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, client_idx, struct orange_srv_ws_client_ptr);
 		struct orange_srv_ws_client * client = client_ptr->client;
 
-		pthread_mutex_unlock(&self->qlock);
-
-		if (client == NULL) {
-			ERROR("_websocket_send: Client is null!\n");
-			return -1;
-		}
-
 		pthread_mutex_lock(&client->lock);
+		pthread_mutex_unlock(&self->qlock);
 
 		if (client->disconnect) {
 			pthread_mutex_unlock(&client->lock);
@@ -1061,7 +1037,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 		}
 
 		if (client->tx_queue_size > 50) {
-			INFO("_websocket_send: Client TX queue size reached 50 frames! Disconnecting client!!\n");
+			INFO("Client TX queue size reached 50 frames! Disconnecting client!!\n");
 
 			client->disconnect = true;
 
@@ -1077,7 +1053,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 		struct orange_srv_ws_frame * frame = NULL;
 
 		if (_orange_srv_ws_frame_new(&message->buf, &frame, response->flags) != 0) {
-			ERROR("_websocket_send: Failed to create new websocket frame!\n");
+			ERROR("Failed to create new websocket frame!\n");
 
 			pthread_mutex_unlock(&client->lock);
 
@@ -1097,14 +1073,14 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 
 static int _websocket_send_to(const orange_server_t server, const struct orange_jsonrpc_response * response, struct orange_srv_ws_client * client) {
 	if (server == NULL || response == NULL || client == NULL) {
-		ERROR("_websocket_send_to: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	const struct orange_srv_ws * self = container_of(server, struct orange_srv_ws, api);
 
 	if (self->ctx == NULL) {
-		ERROR("_websocket_send_to: lws context is null!\n");
+		ERROR("lws context is null!\n");
 		return -1;
 	}
 
@@ -1121,7 +1097,7 @@ static int _websocket_send_to(const orange_server_t server, const struct orange_
 	}
 
 	if (client->tx_queue_size > 50) {
-		INFO("_websocket_send_to: Client TX queue size reached 50 frames! Disconnecting client!!\n");
+		INFO("Client TX queue size reached 50 frames! Disconnecting client!!\n");
 
 		client->disconnect = true;
 
@@ -1137,7 +1113,7 @@ static int _websocket_send_to(const orange_server_t server, const struct orange_
 	struct orange_srv_ws_frame * frame = NULL;
 
 	if (_orange_srv_ws_frame_new(&response->message->buf, &frame, response->flags) != 0) {
-		ERROR("_websocket_send_to: Failed to create new websocket frame!\n");
+		ERROR("Failed to create new websocket frame!\n");
 
 		pthread_mutex_unlock(&client->lock);
 
@@ -1185,7 +1161,7 @@ static int64_t _websocket_recv(const orange_server_t server, const uint64_t time
 			struct orange_srv_ws_client * client = client_ptr->client;
 
 			if (client == NULL) {
-				ERROR("_websocket_recv: Null client in map!\n");
+				ERROR("Null client in map!\n");
 				continue;
 			}
 
@@ -1253,13 +1229,13 @@ static uint64_t _hash_peer_id(const void * key) {
 orange_server_t orange_ws_server_new() {
 	struct orange_srv_ws * self = calloc(1, sizeof(struct orange_srv_ws));
 	if (self == NULL) {
-		ERROR("orange_ws_server_new: Failed to allocate new websocket server state!\n");
+		ERROR("Failed to allocate new websocket server state!\n");
 		return NULL;
 	}
 
 	self->protocols = calloc(3, sizeof(struct lws_protocols));
 	if (self->protocols == NULL) {
-		ERROR("orange_ws_server_new: Failed to allocate lws protocols!\n");
+		ERROR("Failed to allocate lws protocols!\n");
 		free(self);
 		return NULL;
 	}
@@ -1280,7 +1256,7 @@ orange_server_t orange_ws_server_new() {
 	self->logged_overload = false;
 
 	if (orange_hashmap_new(&self->clients, sizeof(uint64_t), sizeof(struct orange_srv_ws_client_ptr), _cmp_peer_id, _hash_peer_id) != 0) {
-		ERROR("orange_ws_server_new: Failed to create new hashmap for clients!\n");
+		ERROR("Failed to create new hashmap for clients!\n");
 
 		free(self->protocols);
 		free(self);

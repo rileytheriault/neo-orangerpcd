@@ -37,19 +37,19 @@
 
 int orange_message_new(struct orange_message ** out) {
 	if (out == NULL) {
-		ERROR("orange_message_new: Param was null!\n");
+		ERROR("Param was null!\n");
 		return -1;
 	}
 
 	struct orange_message * self = calloc(1, sizeof(struct orange_message));
 
 	if (self == NULL) {
-		ERROR("orange_message_new: Failed to allocate new orange_message!\n");
+		ERROR("Failed to allocate new orange_message!\n");
 		return -1;
 	}
 
 	if (orange_blob_init(&self->buf, 0) != 0) {
-		ERROR("orange_message_new: Blob init failed!\n");
+		ERROR("Blob init failed!\n");
 		return -1;
 	}
 
@@ -62,7 +62,7 @@ int orange_message_new(struct orange_message ** out) {
 
 int orange_message_delete(struct orange_message ** self) {
 	if (self == NULL || *self == NULL) {
-		ERROR("orange_message_delete: Cannot free orange_message because self is null!\n");
+		ERROR("Cannot free orange_message because self is null!\n");
 		return -1;
 	}
 

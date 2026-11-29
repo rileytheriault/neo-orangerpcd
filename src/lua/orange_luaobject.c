@@ -57,7 +57,7 @@
 static lua_State * _luaobject_create_lua_state() {
 	lua_State * L = luaL_newstate();
 	if (L == NULL) {
-		ERROR("_luaobject_create_lua_state: Failed to create new lua state!\n");
+		ERROR("Failed to create new lua state!\n");
 		return NULL;
 	}
 
@@ -79,13 +79,13 @@ static lua_State * _luaobject_create_lua_state() {
 
 int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
 	if (self == NULL || name == NULL) {
-		ERROR("orange_luaobject_new: Param is null!\n");
+		ERROR("Param is null!\n");
 		return -1;
 	}
 
 	self->lua = _luaobject_create_lua_state();
 	if (self->lua == NULL) {
-		ERROR("orange_luaobject_new: Failed to create new lua state!\n");
+		ERROR("Failed to create new lua state!\n");
 
 		free(self);
 
@@ -94,7 +94,7 @@ int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
 
 	self->name = strdup(name);
 	if (self->name == NULL) {
-		ERROR("orange_luaobject_new: Failed to strdup plugin name!\n");
+		ERROR("Failed to strdup plugin name!\n");
 
 		orange_luaobject_free_state(self);
 		free(self);
@@ -103,7 +103,7 @@ int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
 	}
 
 	if (orange_blob_init(&self->signature, 0) != 0) {
-		ERROR("orange_luaobject_new: Failed to initialize signature blob!\n");
+		ERROR("Failed to initialize signature blob!\n");
 
 		free(self->name);
 		self->name = NULL;
@@ -144,7 +144,7 @@ int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
 		const int snprintf_ret = snprintf(new_path, sizeof(new_path), "%s/?.lua;%s/orange/?.lua;%s;?.lua", lua_libs_path, lua_libs_path, lua_tostring(self->lua, -1));
 
 		if (snprintf_ret < 0 || snprintf_ret > sizeof(new_path)) {
-			ERROR("orange_luaobject_new: Failed to format lua library path in buffer!\n");
+			ERROR("Failed to format lua library path in buffer!\n");
 
 			orange_blob_free(&self->signature);
 			free(self->name);
@@ -168,12 +168,12 @@ int orange_luaobject_new(struct orange_luaobject * self, const char * name) {
 
 int orange_luaobject_free_state(struct orange_luaobject * self) {
 	if (self == NULL) {
-		ERROR("orange_luaobject_free_state: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
 	if (self->lua == NULL) {
-		ERROR("orange_luaobject_free_state: Lua state is null!\n");
+		ERROR("Lua state is null!\n");
 		return -1;
 	}
 
@@ -185,12 +185,12 @@ int orange_luaobject_free_state(struct orange_luaobject * self) {
 
 int orange_luaobject_delete(struct orange_luaobject * self){
 	if (self == NULL) {
-		ERROR("orange_luaobject_delete: Self is null!\n");
+		ERROR("Self is null!\n");
 		return -1;
 	}
 
 	if (orange_luaobject_free_state(self) != 0) {
-		ERROR("orange_luaobject_delete: Failed to free lua state!\n");
+		ERROR("Failed to free lua state!\n");
 	}
 
 	if (self->signature.buffer != NULL) { // In case the plugin hasn't been loaded yet
@@ -211,13 +211,13 @@ int orange_luaobject_load(struct orange_luaobject * self, const char * file, str
 	if(!self->lua) self->lua = _luaobject_create_lua_state();
 
 	if (luaL_loadfile(self->lua, file) != 0) {
-		ERROR("orange_luaobject_load: Failed to load plugin: %s\n", lua_tostring(self->lua, -1));
+		ERROR("Failed to load plugin: %s\n", lua_tostring(self->lua, -1));
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
 	}
 
 	if(lua_pcall(self->lua, 0, 1, 0) != 0){
-		ERROR("orange_luaobject_load: Failed to run plugin: %s\n", lua_tostring(self->lua, -1));
+		ERROR("Failed to run plugin: %s\n", lua_tostring(self->lua, -1));
 		pthread_mutex_unlock(&self->lock); 
 		return -1; 
 	}

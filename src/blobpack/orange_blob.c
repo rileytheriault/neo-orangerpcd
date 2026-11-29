@@ -87,9 +87,7 @@ struct orange_blob_field * orange_blob_put(struct orange_blob * blob, const void
 struct orange_blob_field * orange_blob_put_field(struct orange_blob * blob, const struct orange_blob_field * field) {
     const size_t padded_length = orange_blob_field_padded_length(field);
 
-    struct orange_blob_field * head = orange_blob_head(blob);
-    const size_t current_length = orange_blob_field_raw_length(head);
-
+    const size_t current_length = orange_blob_field_data_length(orange_blob_head(blob));
     const size_t new_length = current_length + padded_length;
 
     if (blob->buf_size < new_length && orange_blob_resize(blob, new_length << 1) != 0) {
@@ -99,6 +97,7 @@ struct orange_blob_field * orange_blob_put_field(struct orange_blob * blob, cons
     struct orange_blob_field * new_field = (struct orange_blob_field *)((uint8_t *)(blob->buffer) + current_length);
     new_field->meta = field->meta;
 
+    struct orange_blob_field * head = orange_blob_head(blob);
     head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
 
     return new_field;

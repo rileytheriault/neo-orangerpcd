@@ -37,18 +37,18 @@ static int _json_to_lua_object(lua_State * L, const char * json) {
     switch (orange_blob_field_type(object)) {
         case ORANGE_BLOB_FIELD_TABLE: {
             if (orange_lua_blob_table_to_table(L, object) != 0) {
-                ERROR("_json_to_lua_object: Failed to parse binary blob table to lua object!\n");
+                ERROR("Failed to parse binary blob table to lua object!\n");
             }
             break;
         }
         case ORANGE_BLOB_FIELD_ARRAY: {
             if (orange_lua_blob_array_to_table(L, object) != 0) {
-                ERROR("_json_to_lua_object: Failed to parse binary blob array to lua object!\n");
+                ERROR("Failed to parse binary blob array to lua object!\n");
             }
             break;
         }
         default: {
-            ERROR("_json_to_lua_object: Invalid json!\n");
+            ERROR("Invalid json!\n");
             break;
         }
     }
@@ -65,7 +65,7 @@ struct ubus_result_data {
 // ReSharper disable once CppParameterMayBeConstPtrOrRef
 static void _ubus_lua_cb(struct ubus_request * request, int type, struct blob_attr * message) {
     if (request == NULL || message == NULL) {
-        ERROR("_ubus_lua_cb: Param is null!\n");
+        ERROR("Param is null!\n");
         return;
     }
 
@@ -82,14 +82,14 @@ static int l_ubus_call(lua_State * L) {
     const char * method_name = luaL_checkstring(L, 2);
 
     if (object_id == NULL) {
-        ERROR("l_ubus_call: Object id is nulL!\n");
+        ERROR("Object id is nulL!\n");
 
         lua_pushnil(L);
         return 1;
     }
 
     if (method_name == NULL) {
-        ERROR("l_ubus_call: Method name is nulL!\n");
+        ERROR("Method name is nulL!\n");
 
         lua_pushnil(L);
         return 1;
@@ -97,14 +97,14 @@ static int l_ubus_call(lua_State * L) {
 
     struct orange_blob args = { 0 };
     if (orange_blob_init(&args, 0) != 0) {
-        ERROR("l_ubus_call: Failed to init blob buffer!\n");
+        ERROR("Failed to init blob buffer!\n");
 
         lua_pushnil(L);
         return 1;
     }
 
     if (orange_lua_table_to_blob_table(L, &args) != 0) {
-        ERROR("l_ubus_call: Failed to parse arguments!\n");
+        ERROR("Failed to parse arguments!\n");
 
         orange_blob_free(&args);
 
@@ -115,7 +115,7 @@ static int l_ubus_call(lua_State * L) {
     char * json_args = NULL;
     size_t json_length = 0;
     if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&args)), args.buf_size, &json_args, &json_length) != 0) {
-        ERROR("l_ubus_call: Failed to parse arguments to JSON string!\n");
+        ERROR("Failed to parse arguments to JSON string!\n");
 
         orange_blob_free(&args);
 
@@ -127,7 +127,7 @@ static int l_ubus_call(lua_State * L) {
 
     struct ubus_context * context = ubus_connect(NULL);
     if (context == NULL) {
-        ERROR("l_ubus_call: Failed to connect to ubus!\n");
+        ERROR("Failed to connect to ubus!\n");
 
         free(json_args);
 
@@ -139,7 +139,7 @@ static int l_ubus_call(lua_State * L) {
     int ret = ubus_lookup_id(context, object_id, &id);
 
     if (ret != 0) {
-        ERROR("l_ubus_call: Failed to lookup '%s': %s\n", object_id, ubus_strerror(ret));
+        ERROR("Failed to lookup '%s': %s\n", object_id, ubus_strerror(ret));
 
         ubus_free(context);
         free(json_args);
@@ -154,7 +154,7 @@ static int l_ubus_call(lua_State * L) {
     blob_buf_init(&b, 0);
 
     if (!blobmsg_add_json_from_string(&b, json_args)) {
-        ERROR("l_ubus_call: Failed to parse json arguments!\n");
+        ERROR("Failed to parse json arguments!\n");
 
         blob_buf_free(&b);
         ubus_free(context);

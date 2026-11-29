@@ -10,21 +10,21 @@
 
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
     if (out == NULL) {
-        ERROR("orange_jsonrpc_response_new: Param is null!\n");
+        ERROR("Param is null!\n");
         return -1;
     }
 
     struct orange_jsonrpc_response * response = calloc(1, sizeof(struct orange_jsonrpc_response));
 
     if (response == NULL) {
-        ERROR("orange_jsonrpc_response_new: Failed to allocate new jsonrpc response!\n");
+        ERROR("Failed to allocate new jsonrpc response!\n");
         return -1;
     }
 
     response->message = NULL;
 
     if (orange_message_new(&response->message) != 0) {
-        ERROR("orange_jsonrpc_response_new: Failed to create new response message!\n");
+        ERROR("Failed to create new response message!\n");
 
         free(response);
 
@@ -42,12 +42,12 @@ int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
 
 int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
     if (self == NULL || *self == NULL) {
-        ERROR("orange_jsonrpc_response_delete: Self is null!\n");
+        ERROR("Self is null!\n");
         return -1;
     }
 
     if ((*self)->status != JSONRPC_RESPONSE_STATUS_COMPLETED && (*self)->status != JSONRPC_RESPONSE_STATUS_ERROR) {
-        ERROR("orange_jsonrpc_response_delete: Deleting incomplete JSON-RPC response!\n");
+        ERROR("Deleting incomplete JSON-RPC response!\n");
     }
 
     (*self)->response_table = 0;
@@ -55,11 +55,11 @@ int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
 
     if ((*self)->message != NULL) {
         if (orange_message_delete(&(*self)->message) != 0) {
-            ERROR("orange_jsonrpc_response_delete: Failed to delete underlying message!\n");
+            ERROR("Failed to delete underlying message!\n");
         }
         (*self)->message = NULL;
     } else {
-        ERROR("orange_jsonrpc_response_delete: Underlying message is null!\n");
+        ERROR("Underlying message is null!\n");
     }
 
     if (*self != NULL) {
@@ -72,12 +72,12 @@ int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
 
 int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, const uint64_t peer_id) {
     if (self == NULL) {
-        ERROR("orange_jsonrpc_response_initialize: Self is null!\n");
+        ERROR("Self is null!\n");
         return -1;
     }
 
     if (self->status != JSONRPC_RESPONSE_STATUS_UNINITIALIZED) {
-        ERROR("orange_jsonrpc_response_initialize: Response has already been initialized!\n");
+        ERROR("Response has already been initialized!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -86,7 +86,7 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
 
     struct orange_message * message = self->message;
     if (message == NULL) {
-        ERROR("orange_jsonrpc_response_initialize: Underlying message is null!\n");
+        ERROR("Underlying message is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -97,7 +97,7 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
 
     self->response_table = orange_blob_open_table(&message->buf);
     if (self->response_table == ORANGE_BLOB_INVALID_OFFSET) {
-        ERROR("orange_jsonrpc_response_initialize: Failed to open response table!\n");
+        ERROR("Failed to open response table!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -114,18 +114,18 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
 
 int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, const uint32_t request_id) {
     if (self == NULL) {
-        ERROR("orange_jsonrpc_response_enumerate: Self is null!\n");
+        ERROR("Self is null!\n");
         return -1;
     }
 
     if (self->status != JSONRPC_RESPONSE_STATUS_INITIALIZED) {
-        ERROR("orange_jsonrpc_response_enumerate: JSON-RPC response not properly initialized!\n");
+        ERROR("JSON-RPC response not properly initialized!\n");
         return -1;
     }
 
     struct orange_message * message = self->message;
     if (message == NULL) {
-        ERROR("orange_jsonrpc_response_enumerate: Underlying message is null!\n");
+        ERROR("Underlying message is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -142,18 +142,18 @@ int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, con
 
 int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
     if (self == NULL) {
-        ERROR("orange_jsonrpc_response_complete: Self is null!\n");
+        ERROR("Self is null!\n");
         return -1;
     }
 
     if (self->status != JSONRPC_RESPONSE_STATUS_ENUMERATED && self->status != JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED) {
-        ERROR("orange_jsonrpc_response_complete: JSON-RPC response not properly enumerated!\n");
+        ERROR("JSON-RPC response not properly enumerated!\n");
         return -1;
     }
 
     const struct orange_message * message = self->message;
     if (message == NULL || message->buf.buffer == NULL) {
-        ERROR("orange_jsonrpc_response_complete: Underlying message is null!\n");
+        ERROR("Underlying message is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -161,7 +161,7 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
     }
 
     if (self->response_table == ORANGE_BLOB_INVALID_OFFSET) {
-        ERROR("orange_jsonrpc_response_complete: Response table is null!\n");
+        ERROR("Response table is null!\n");
 
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
 
@@ -177,7 +177,7 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
 
 int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const int16_t code, const char * format_str, ...) {
     if (response_buffer == NULL || format_str == NULL) {
-        ERROR("orange_blob_add_jsonrpc_error: Param is null!\n");
+        ERROR("Param is null!\n");
         return -1;
     }
 
