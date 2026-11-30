@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-int orange_string_new(struct orange_string ** self, const char * NULLABLE str) {
+int orange_string_new(struct orange_string ** self, const char /* nullable */ * str) {
     if (self == NULL) {
         return -1;
     }

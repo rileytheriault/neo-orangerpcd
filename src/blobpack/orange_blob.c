@@ -100,6 +100,8 @@ struct orange_blob_field * orange_blob_put_field(struct orange_blob * blob, cons
     struct orange_blob_field * head = orange_blob_head(blob);
     head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
 
+    memcpy(new_field->data, field->data, orange_blob_field_data_length(field));
+
     return new_field;
 }
 

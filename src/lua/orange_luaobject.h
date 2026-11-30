@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_luaobject.h
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -31,9 +23,10 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#pragma once
+#ifndef ORANGERPCD_ORANGE_LUAOBJECT_H
+#define ORANGERPCD_ORANGE_LUAOBJECT_H
 
-#include "blobpack/blobpack.h"
+#include "blobpack/orange_blob.h"
 
 #include <lua.h>
 #include <pthread.h>
@@ -54,3 +47,4 @@ int orange_luaobject_delete(struct orange_luaobject * self);
 int orange_luaobject_load(struct orange_luaobject * self, const char * file,  struct orange_blob * signatures);
 int orange_luaobject_call(struct orange_luaobject * self, struct orange_session * ses, const char * method, const struct orange_blob_field * in, struct orange_blob * out);
 
+#endif

@@ -13,13 +13,5 @@ Directory Structure
 -------------------
 
 - /usr/lib/orange/lib/: shared lua libraries
-	./orange/...
-- /usr/lib/orange/rpc/: all code accessible through websocket rpc.
-	./orange/...
-	uci.lua
-	session.lua
+- /usr/lib/orange/api/: all code accessible through websocket rpc.
 - /usr/lib/orange/acl/: all plugin specific access control lists
-	some-plugin.acl
-	...
-
-

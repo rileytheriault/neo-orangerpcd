@@ -1,9 +1,7 @@
 /*
-	JUCI Backend Websocket API Server
+	Rewritten by Riley J. Theriault <rileyjtheriault@gmail.com> in 2026
 
 	Copyright (C) 2016 Martin K. Schröder <mkschreder.uk@gmail.com>
-
-	Rewritten by Riley J. Theriault <rileyjtheriault@gmail.com> in 2026
 
 	This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by

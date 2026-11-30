@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange.h
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -30,7 +22,9 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
+
+#ifndef ORANGERPCD_ORANGE_H
+#define ORANGERPCD_ORANGE_H
 
 #include <pthread.h>
 
@@ -112,3 +106,4 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 
 int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * response_buffer);
 
+#endif

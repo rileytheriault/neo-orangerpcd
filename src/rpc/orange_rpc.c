@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_rpc.c
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -43,6 +35,7 @@
 #include "utils/crypto/sha256.h"
 #include "websocket/orange_ws_server.h"
 #include "blobpack/orange_blob_policy.h"
+#include "blobpack/orange_blob_json_enc.h"
 
 static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * request_id, const char ** method_name, const struct orange_blob_field ** params, struct orange_blob * response_buffer) {
 	if (message == NULL) {
@@ -389,9 +382,13 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 		return -1;
 	}
 
-	if(orange_debug_level >= ORANGE_DBG_DEBUG){
-		DEBUG("Got message from %llu: ", incoming_message->peer);
-		orange_blob_dump_json(&incoming_message->buf);
+	if (orange_debug_level >= ORANGE_DBG_TRACE) {
+		char * json = NULL;
+		size_t json_length = 0;
+		if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), incoming_message->buf.buf_size, &json, &json_length) == 0) {
+			TRACE("Got message from %llu: %s\n", incoming_message->peer, json);
+			free(json);
+		}
 	}
 
 	struct orange_jsonrpc_response * jsonrpc_response = NULL;
@@ -532,6 +529,15 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 			return -1;
 		}
 
+		if (orange_debug_level >= ORANGE_DBG_TRACE) {
+			char * json = NULL;
+			size_t json_length = 0;
+			if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)), outgoing_response->message->buf.buf_size, &json, &json_length) == 0) {
+				TRACE("Sending back: %s\n", json);
+				free(json);
+			}
+		}
+
 		if (orange_server_send_to(self->server, outgoing_response, client) != 0) {
 			ERROR("Failed to send response!\n");
 
@@ -544,11 +550,6 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 			}
 
 			return -1;
-		}
-
-		if (orange_debug_level >= ORANGE_DBG_TRACE){
-			TRACE("Sending back: ");
-			orange_blob_field_dump_json(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)));
 		}
 
 		if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {

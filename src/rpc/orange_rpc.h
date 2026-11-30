@@ -3,14 +3,6 @@
 * REWRITTEN BY: Riley J. Theriault (she/her)
 * EMAIL: rileyjtheriault@gmail.com
 *
-* FILE ............... src/orange_rpc.h
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
-*
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy of
@@ -30,9 +22,12 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
+
+#ifndef ORANGERPCD_ORANGE_RPC_H
+#define ORANGERPCD_ORANGE_RPC_H
 
 #include <pthread.h>
+
 #include "websocket/orange_server.h"
 
 struct orange;
@@ -50,3 +45,5 @@ struct orange_rpc {
 
 int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, uint64_t timeout_us);
 void orange_rpc_delete(struct orange_rpc ** self);
+
+#endif

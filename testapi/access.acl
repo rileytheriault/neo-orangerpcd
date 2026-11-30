@@ -1,4 +1,0 @@
-ubus /session test x
-ubus /session access x
-page orange-test * w
-page orange-test bar r

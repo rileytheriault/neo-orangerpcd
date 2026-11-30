@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_lua.c
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -40,7 +32,7 @@
 #include <sys/types.h>
 
 #include "utils/internal.h"
-#include "blobpack/blobpack.h"
+#include "blobpack/orange_blob.h"
 
 static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * value) {
 	switch (orange_blob_field_type(value)) {
@@ -217,18 +209,26 @@ static bool _lua_format_blob_is_array(lua_State * L) {
 static int _blob_put_lua_item(lua_State * L, struct orange_blob * buf) {
 	switch (lua_type(L, -2)) {
 		case LUA_TBOOLEAN: {
-			orange_blob_put_bool(buf, lua_toboolean(L, -2));
+			if (orange_blob_put_bool(buf, lua_toboolean(L, -2)) == NULL) {
+				return -1;
+			}
 			break;
 		}
 		case LUA_TINT: {
-			orange_blob_put_int(buf, lua_tointeger(L, -2));
+			if (orange_blob_put_int(buf, lua_tointeger(L, -2)) == NULL) {
+				return -1;
+			}
 			break;
 		}
 		case LUA_TNUMBER: {
 			if (fabs((lua_Number)(lua_tointeger(L, -2)) - lua_tonumber(L, -2)) < FLT_EPSILON) {
-				orange_blob_put_int(buf, lua_tointeger(L, -2));
+				if (orange_blob_put_int(buf, lua_tointeger(L, -2)) == NULL) {
+					return -1;
+				}
 			} else {
-				orange_blob_put_real(buf, (double)(lua_tonumber(L, -2)));
+				if (orange_blob_put_real(buf, (double)(lua_tonumber(L, -2))) == NULL) {
+					return -1;
+				}
 			}
 
 			break;
@@ -242,12 +242,15 @@ static int _blob_put_lua_item(lua_State * L, struct orange_blob * buf) {
 		case LUA_TLIGHTUSERDATA: {
 			const char * string = lua_tostring(L, -2);
 			if (string == NULL) {
-				ERROR("Null lua string!\n");
-				orange_blob_put_string(buf, "");
+				if (orange_blob_put_string(buf, "") == NULL) {
+					return -1;
+				}
 				break;
 			}
 
-			orange_blob_put_string(buf, string);
+			if (orange_blob_put_string(buf, string) == NULL) {
+				return -1;
+			}
 			break;
 		}
 		case LUA_TTABLE: {
@@ -316,6 +319,9 @@ int orange_lua_table_to_blob_array(lua_State * L, struct orange_blob * buf) {
 	}
 
 	const orange_blob_offset_t array = orange_blob_open_array(buf);
+	if (array == ORANGE_BLOB_INVALID_OFFSET) {
+		return -1;
+	}
 
 	lua_pushnil(L);
 	while (lua_next(L, -2) != 0) {

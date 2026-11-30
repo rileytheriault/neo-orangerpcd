@@ -13,3 +13,4 @@ build-x86_64/
 build-armv8/
 test-files/
 .idea/
+valgrind-test-results

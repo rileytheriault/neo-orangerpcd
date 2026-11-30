@@ -13,8 +13,7 @@
 #include <libubox/blobmsg_json.h>
 
 #include "blobpack/orange_blob.h"
-#include "blobpack/blob_json_enc_fast.h"
-#include "blobpack/blob_json_dec_fast.h"
+#include "blobpack/orange_blob_json.h"
 
 #include "utils/internal.h"
 #include "lua/orange_lua.h"

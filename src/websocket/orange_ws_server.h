@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_ws_server.h
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -36,15 +28,15 @@
 
 #include "orange_server.h"
 
-#define ORANGE_WS_MAX_RX_WINDOW 999999999999
-#define ORANGE_WS_MAX_CLIENT_RX_WINDOW 999999999999
+#define ORANGE_WS_MAX_RX_WINDOW 120
+#define ORANGE_WS_MAX_CLIENT_RX_WINDOW 60
 #define ORANGE_WS_RX_WINDOW_RESET_INTERVAL 5
 
-#define ORANGE_WS_RX_QUEUE_SIZE_LIMIT 128
-#define ORANGE_WS_TX_QUEUE_SIZE_LIMIT 128
+#define ORANGE_WS_RX_QUEUE_SIZE_LIMIT 32
+#define ORANGE_WS_TX_QUEUE_SIZE_LIMIT 32
 
-#define ORANGE_WS_MAX_CLIENTS 64
-#define ORANGE_WS_CLIENT_RX_BUFFER_SIZE 65536
+#define ORANGE_WS_MAX_CLIENTS 10
+#define ORANGE_WS_CLIENT_RX_BUFFER_SIZE 16384
 
 #define ORANGE_WS_MAX_WS_FRAME_SIZE 262144
 #define ORANGE_WS_WS_MTU_SIZE 1500

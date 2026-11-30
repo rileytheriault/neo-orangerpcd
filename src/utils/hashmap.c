@@ -81,7 +81,7 @@ static int _probe(const struct orange_hashmap * self, const void * key, size_t i
         const uint8_t c = self->controls[idx];
 
         if (c == target_h2) {
-            if (self->equ(key, ORANGE_HASHMAP_GET_INDEX_KEY(self, idx, void))) {
+            if (self->equ(key, orange_hashmap_get_index_key(self, idx, void))) {
                 *out_idx = idx;
                 *out_h2 = c;
 
@@ -127,8 +127,8 @@ static int _emplace_internal(struct orange_hashmap * self, const void * key, con
 
     self->controls[idx] = target_h2;
 
-    memcpy(ORANGE_HASHMAP_GET_INDEX_KEY(self, idx, void), key, self->key_size);
-    memcpy(ORANGE_HASHMAP_GET_INDEX_VALUE(self, idx, void), value, self->value_size);
+    memcpy(orange_hashmap_get_index_key(self, idx, void), key, self->key_size);
+    memcpy(orange_hashmap_get_index_value(self, idx, void), value, self->value_size);
 
     self->size++;
 
@@ -294,7 +294,7 @@ int orange_hashmap_find(const struct orange_hashmap * self, const void * key, si
     return -1;
 }
 
-int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void NULLABLE * value, size_t * out_idx) {
+int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void /* nullable */ * value, size_t * out_idx) {
     if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
         ERROR("Param is null!\n");
         return -1;
@@ -317,9 +317,9 @@ int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const
         return 1;
     }
 
-    memcpy(ORANGE_HASHMAP_GET_INDEX_KEY(self, *out_idx, void), key, self->key_size);
+    memcpy(orange_hashmap_get_index_key(self, *out_idx, void), key, self->key_size);
     if (value != NULL) {
-        memcpy(ORANGE_HASHMAP_GET_INDEX_VALUE(self, *out_idx, void), value, self->value_size);
+        memcpy(orange_hashmap_get_index_value(self, *out_idx, void), value, self->value_size);
     }
 
     self->controls[*out_idx] = target_h2;
@@ -356,7 +356,7 @@ int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
         return 1;
     }
 
-    sha256_explicit_bzero(ORANGE_HASHMAP_GET_INDEX_KEY(self, out_idx, void), self->key_size + self->value_size);
+    sha256_explicit_bzero(orange_hashmap_get_index_key(self, out_idx, void), self->key_size + self->value_size);
 
     self->controls[out_idx] = ORANGE_HASHMAP_DELETED;
     self->size--;
@@ -386,7 +386,7 @@ int orange_hashmap_remove_index(struct orange_hashmap * self, const size_t idx) 
         return -1;
     }
 
-    sha256_explicit_bzero(ORANGE_HASHMAP_GET_INDEX_KEY(self, idx, void), self->key_size + self->value_size);
+    sha256_explicit_bzero(orange_hashmap_get_index_key(self, idx, void), self->key_size + self->value_size);
 
     self->controls[idx] = ORANGE_HASHMAP_DELETED;
     self->size--;

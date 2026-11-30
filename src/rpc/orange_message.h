@@ -1,4 +1,7 @@
 /*
+ * REWRITTEN BY: Riley J. Theriault (she/her) in 2026
+ * EMAIL: rileyjtheriault@gmail.com
+ *
  * Copyright (C) 2011 Felix Fietkau <nbd@openwrt.org>
  * Copyright (C) 2016 Martin Schröder <mkschreder.uk@gmail.com>
  *
@@ -15,34 +18,13 @@
  * EMAIL: rileyjtheriault@gmail.com
  */
 
-#ifndef __UBUSMSG_H
-#define __UBUSMSG_H
+#ifndef ORANGERPCD_ORANGE_MESSAGE_H
+#define ORANGERPCD_ORANGE_MESSAGE_H
 
 #include <stdint.h>
+
 #include "utils/utype/list.h"
-#include "blobpack/blobpack.h"
-
-enum orange_msg_type {
-	// initial server message
-	UBUS_MSG_INVALID,
-
-	// method call
-	UBUS_MSG_METHOD_CALL, 
-
-	// method success return 
-	UBUS_MSG_METHOD_RETURN, 
-
-	// request failure 
-	UBUS_MSG_ERROR, 
-
-	// asynchronous signal message
-	UBUS_MSG_SIGNAL,
-
-	/** APPLICATION MESSAGES (ONLY for use by library to signal callback. Never over network!) **/
-	UBUS_MSG_PEER_CONNECTED,
-	UBUS_MSG_PEER_DISCONNECTED, 
-	__UBUS_MSG_LAST
-}; 
+#include "blobpack/orange_blob.h"
 
 struct orange_message {
 	struct list_head list; 
@@ -52,29 +34,9 @@ struct orange_message {
 
 int orange_message_new(struct orange_message ** out);
 int orange_message_delete(struct orange_message ** self);
-static struct orange_blob * orange_message_blob(struct orange_message * self) { return &self->buf; }
 
-static __attribute__((unused)) const char *orange_message_types[] = {
-	"UBUS_MSG_HELLO",
-	"UBUS_MSG_METHOD_CALL", 
-	"UBUS_MSG_METHOD_RETURN",
-	"UBUS_MSG_ERROR", 
-	"UBUS_MSG_SIGNAL"
-}; 
-
-enum orange_msg_status {
-	UBUS_STATUS_OK,
-	UBUS_STATUS_INVALID_COMMAND,
-	UBUS_STATUS_INVALID_ARGUMENT,
-	UBUS_STATUS_METHOD_NOT_FOUND,
-	UBUS_STATUS_NOT_FOUND,
-	UBUS_STATUS_NO_DATA,
-	UBUS_STATUS_PERMISSION_DENIED,
-	UBUS_STATUS_TIMEOUT,
-	UBUS_STATUS_NOT_SUPPORTED,
-	UBUS_STATUS_UNKNOWN_ERROR,
-	UBUS_STATUS_CONNECTION_FAILED,
-	__UBUS_STATUS_LAST
-};
+static struct orange_blob * orange_message_blob(struct orange_message * self) {
+	return &self->buf;
+}
 
 #endif

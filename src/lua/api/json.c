@@ -7,7 +7,7 @@
 
 #include "lua/orange_lua.h"
 #include "utils/internal.h"
-#include "blobpack/blob_json_dec_fast.h"
+#include "blobpack/orange_blob_json_dec.h"
 
 static int l_json_parse(lua_State * L) {
     const char * json = lua_tostring(L, 1);

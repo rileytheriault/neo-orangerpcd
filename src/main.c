@@ -38,8 +38,8 @@
 #include <unistd.h>
 #include <signal.h>
 
-#include "blobpack/blob_json_dec_fast.h"
-#include "blobpack/blob_json_enc_fast.h"
+#include "blobpack/orange_blob_json_dec.h"
+#include "blobpack/orange_blob_json_enc.h"
 #include "rpc/orange.h"
 #include "rpc/orange_rpc.h"
 #include "utils/internal.h"

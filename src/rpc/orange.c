@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange.c
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -136,8 +128,8 @@ static int _orange_free_lockouts(const struct orange * self) {
 
 	const struct orange_hashmap * lockouts = self->authentication_state->lockouts;
 
-	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(lockouts) {
-		struct orange_string * username = ORANGE_HASHMAP_GET_INDEX_KEY(lockouts, i, struct orange_string);
+	orange_hashmap_for_each_not_empty(lockouts) {
+		struct orange_string * username = orange_hashmap_get_index_key(lockouts, i, struct orange_string);
 
 		free(username->ptr);
 		username->ptr = NULL;
@@ -224,7 +216,7 @@ static int _orange_load_users(const struct orange * self) {
 			return -1;
 		}
 
-		struct orange_lockout * lockout = ORANGE_HASHMAP_GET_INDEX_VALUE(lockouts, lockout_idx, struct orange_lockout);
+		struct orange_lockout * lockout = orange_hashmap_get_index_value(lockouts, lockout_idx, struct orange_lockout);
 
 		lockout->failed_attempts = 0;
 		lockout->lockout_count = 0;
@@ -248,7 +240,7 @@ static int _orange_load_users(const struct orange * self) {
 			return -1;
 		}
 
-		struct orange_user * user = ORANGE_HASHMAP_GET_INDEX_VALUE(self->users, user_idx, struct orange_user);
+		struct orange_user * user = orange_hashmap_get_index_value(self->users, user_idx, struct orange_user);
 
 		if (orange_user_new(username_string, user) != 0) {
 			ERROR("Failed to create new orange_user for account %s\n", username);
@@ -291,7 +283,7 @@ static int _orange_get_lockout(const struct orange_authentication_state * authen
 		return 1;
 	}
 
-	struct orange_lockout * lockout = ORANGE_HASHMAP_GET_INDEX_VALUE(authentication_state->lockouts, lockout_idx, struct orange_lockout);
+	struct orange_lockout * lockout = orange_hashmap_get_index_value(authentication_state->lockouts, lockout_idx, struct orange_lockout);
 
 	*out_lockout = lockout;
 
@@ -299,8 +291,8 @@ static int _orange_get_lockout(const struct orange_authentication_state * authen
 }
 
 static void _prune_sessions(const struct orange * self) {
-	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->sessions) {
-		struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, i, struct orange_session);
+	orange_hashmap_for_each_not_empty(self->sessions) {
+		struct orange_session * session = orange_hashmap_get_index_value(self->sessions, i, struct orange_session);
 
 		if (session == NULL) {
 			ERROR("Null session in list!\n");
@@ -321,7 +313,7 @@ static void _prune_sessions(const struct orange * self) {
 	}
 }
 
-static int _get_password_hash(const char * username, const char * shadow_file_path, char ** out_hash, enum orange_shadow_hash_type * out_type) {
+static int _get_password_hash(const char * username, const char * shadow_file_path, char ** out_hash, enum orange_shadow_hash_type /* nullable */ * out_type) {
 	if (username == NULL || shadow_file_path == NULL || out_hash == NULL) {
 		ERROR("Param is null!\n");
 		return -1;
@@ -352,20 +344,13 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 
 		if (current_user != NULL && strcmp(current_user, username) == 0) {
 			const char * hash_token = strtok_r(NULL, ":", &save_ptr);
-			if (hash_token != NULL) {
+			if (hash_token != NULL && hash == NULL) {
 				hash = strdup(hash_token);
 			}
-
-			sha256_explicit_bzero(line_copy, strlen(line_copy));
-			free(line_copy);
-			line_copy = NULL;
-
-			break;
 		}
 
 		sha256_explicit_bzero(line_copy, strlen(line_copy));
 		free(line_copy);
-		line_copy = NULL;
 	}
 
 	fclose(shadow_file);
@@ -376,42 +361,50 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 		return -1;
 	}
 
-	if (strncmp(hash, "$1$", 3) == 0) {
+	int ret = -1;
+	const size_t hash_len = strlen(hash);
+	if (hash_len < 3) {
+		sha256_explicit_bzero(hash, strlen(hash));
+		free(hash);
+
+		hash = line;
+		ret = 1;
+	}
+
+	if (crypto_memcmp(hash, "$1$", 3) == 0) {
 		if (out_type != NULL) {
 			*out_type = ORANGE_SHADOW_HASH_TYPE_MD5CRYPT;
 		}
 
-		*out_hash = hash;
-
-		return 0;
+		ret = 0;
 	}
 
-	if (strncmp(hash, "$5$", 3) == 0) {
+	if (crypto_memcmp(hash, "$5$", 3) == 0) {
 		if (out_type != NULL) {
 			*out_type = ORANGE_SHADOW_HASH_TYPE_SHA256CRYPT;
 		}
 
-		*out_hash = hash;
-
-		return 0;
+		ret = 0;
 	}
 
-	if (strncmp(hash, "$6$", 3) == 0) {
+	if (crypto_memcmp(hash, "$6$", 3) == 0) {
 		if (out_type != NULL) {
 			*out_type = ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT;
 		}
 
-		*out_hash = hash;
-
-		return 0;
+		ret = 0;
 	}
 
-	sha256_explicit_bzero(hash, strlen(hash));
-	free(hash);
+	if (ret == 0) {
+		*out_hash = hash;
+	}
 
-	ERROR("Password hash for user %s from %s is not in Unix md5crypt, sha256crypt, sha512crypt format (missing $1$, $5$ or $6$)!\n", username, shadow_file_path);
+	if (ret < 0) {
+		sha256_explicit_bzero(hash, strlen(hash));
+		free(hash);
+	}
 
-	return -1;
+	return ret;
 }
 
 static int _get_hash_salt(const char * hash, char * salt_buffer, const size_t salt_buffer_size) {
@@ -537,7 +530,7 @@ static int _orange_create_challenge(struct orange * self, const char * username,
 		return -1;
 	}
 
-	struct orange_challenge * challenge = ORANGE_HASHMAP_GET_INDEX_VALUE(challenges, challenge_idx, struct orange_challenge);
+	struct orange_challenge * challenge = orange_hashmap_get_index_value(challenges, challenge_idx, struct orange_challenge);
 
 	if (challenge == NULL) {
 		ERROR("Failed to find challenge slot in map!\n");
@@ -566,23 +559,7 @@ static int _orange_create_challenge(struct orange * self, const char * username,
 	return 0;
 }
 
-static int _orange_delete_challenge(const struct orange * self, const uint64_t challenge_id) {
-	if (self == NULL || self->authentication_state == NULL || self->authentication_state->challenges == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
-	struct orange_hashmap * challenges = self->authentication_state->challenges;
-
-	if (orange_hashmap_remove(challenges, &challenge_id) != 0) {
-		ERROR("Failed to remove challenge from map!\n");
-		return -1;
-	}
-
-	return 0;
-}
-
-static int _orange_get_challenge(const struct orange * self, const uint64_t challenge_id, struct orange_challenge ** challenge_out) {
+static int _orange_get_challenge(const struct orange * self, const uint64_t challenge_id, struct orange_challenge ** challenge_out, size_t * idx_out) {
 	if (self == NULL || challenge_out == NULL || self->authentication_state == NULL || self->authentication_state->challenges == NULL) {
 		ERROR("Param is null!\n");
 		return -1;
@@ -596,7 +573,7 @@ static int _orange_get_challenge(const struct orange * self, const uint64_t chal
 		return 1;
 	}
 
-	struct orange_challenge * challenge = ORANGE_HASHMAP_GET_INDEX_VALUE(challenges, challenge_idx, struct orange_challenge);
+	struct orange_challenge * challenge = orange_hashmap_get_index_value(challenges, challenge_idx, struct orange_challenge);
 
 	if (challenge == NULL) {
 		ERROR("Challenge is null!\n");
@@ -616,6 +593,7 @@ static int _orange_get_challenge(const struct orange * self, const uint64_t chal
 	}
 
 	*challenge_out = challenge;
+	*idx_out = challenge_idx;
 
 	return 0;
 }
@@ -826,6 +804,12 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 		}
 	}
 
+	char * hash = NULL;
+	if (_get_password_hash("nobody", ORANGE_SHADOW_FILE, &hash, NULL) == 0) {
+		sha256_explicit_bzero(hash, strlen(hash));
+		free(hash);
+	}
+
 	uint8_t digest[SHA256_HASH_SIZE];
 	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
 
@@ -1025,7 +1009,7 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 	return self; 
 }
 
-int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server) {
+int orange_init_lua_worker(struct orange * self, const orange_server_t websocker_server) {
 	if (self == NULL) {
 		ERROR("Self is null!\n");
 		return -1;
@@ -1048,8 +1032,8 @@ void orange_delete(struct orange ** _self) {
 
 	LOG("Cleaning up %zu active sessions...\n", self->sessions->size);
 
-	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->sessions) {
-		struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, i, struct orange_session);
+	orange_hashmap_for_each_not_empty(self->sessions) {
+		struct orange_session * session = orange_hashmap_get_index_value(self->sessions, i, struct orange_session);
 		if (orange_session_delete(session) != 0) {
 			ERROR("Failed to delete session!\n");
 		}
@@ -1061,8 +1045,8 @@ void orange_delete(struct orange ** _self) {
 
 	LOG("Cleaning up %zu users...\n", self->users->size);
 
-	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->users) {
-		struct orange_user * user = ORANGE_HASHMAP_GET_INDEX_VALUE(self->users, i, struct orange_user);
+	orange_hashmap_for_each_not_empty(self->users) {
+		struct orange_user * user = orange_hashmap_get_index_value(self->users, i, struct orange_user);
 		if (orange_user_delete(user) != 0) {
 			ERROR("Failed to delete user!\n");
 		}
@@ -1296,7 +1280,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		return -1;
 	}
 
-	struct orange_user * user = ORANGE_HASHMAP_GET_INDEX_VALUE(self->users, user_index, struct orange_user);
+	struct orange_user * user = orange_hashmap_get_index_value(self->users, user_index, struct orange_user);
 
 	if (user == NULL) {
 		ERROR("User is null!\n");
@@ -1314,7 +1298,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	struct orange_challenge * challenge = NULL;
 
-	if (_orange_get_challenge(self, challenge_id, &challenge) != 0) {
+	size_t challenge_idx = 0;
+	if (_orange_get_challenge(self, challenge_id, &challenge, &challenge_idx) != 0) {
 		_fake_try_auth(self, username_digest, client_response, client_challenge, totp_response);
 
 		pthread_mutex_unlock(&self->lock);
@@ -1368,7 +1353,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		return -1;
 	}
 
-	if (_orange_delete_challenge(self, challenge_id) != 0) {
+	if (orange_hashmap_remove_index(self->authentication_state->challenges, challenge_idx)) {
 		ERROR("Failed to delete pending challenge for user %s!\n", username);
 
 		sha256_explicit_bzero(server_response, sizeof(server_response));
@@ -1416,7 +1401,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 			return -1;
 		}
 
-		struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, session_idx, struct orange_session);
+		struct orange_session * session = orange_hashmap_get_index_value(self->sessions, session_idx, struct orange_session);
 
 		if (orange_session_new(user, ORANGE_SESSION_DEFAULT_TIMEOUT, session, &sid) != 0) {
 			ERROR("Failed to create new session for user %s\n", username);
@@ -1508,7 +1493,7 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * r
 		return -1;
 	}
 
-	struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, session_idx, struct orange_session);
+	struct orange_session * session = orange_hashmap_get_index_value(self->sessions, session_idx, struct orange_session);
 
 	if (orange_session_delete(session) != 0) {
 		ERROR("Failed to delete session!\n");
@@ -1574,7 +1559,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		return 0;
 	}
 
-	struct orange_session * session = ORANGE_HASHMAP_GET_INDEX_VALUE(self->sessions, session_idx, struct orange_session);
+	struct orange_session * session = orange_hashmap_get_index_value(self->sessions, session_idx, struct orange_session);
 
 	bool expired = false;
 	if (orange_session_expired(session, &expired) != 0) {
@@ -1713,6 +1698,9 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 	pthread_mutex_lock(&self->lock);
 
 	// TODO: Filter returned signatures
+	// We can't actually verify the session ID because that breaks the JUCI front-end for some reason.
+	// If we don't respond to unauthenticated requests, the front-end just refuses to load.
+	// This will need to be fixed at some point, but is a TODO for now.
 
 	orange_blob_put_string(response_buffer, "result");
 	orange_blob_put_field(response_buffer, orange_blob_field_first_child(orange_blob_head(&self->lua_worker->plugin_signatures)));

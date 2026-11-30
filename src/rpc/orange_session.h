@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_session.h
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -30,8 +22,11 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
 
+#ifndef ORANGERPCD_ORANGE_SESSION_H
+#define ORANGERPCD_ORANGE_SESSION_H
+
+// ReSharper disable once CppUnusedIncludeDirective
 #include <pthread.h>
 #include "utils/utype/avl.h"
 
@@ -56,3 +51,5 @@ int orange_session_delete(struct orange_session * self);
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result);
 int orange_session_expired(struct orange_session * self, bool * result);
 int orange_session_to_blob(struct orange_session * self, struct orange_blob * buf);
+
+#endif

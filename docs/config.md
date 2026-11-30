@@ -7,7 +7,7 @@ The main config file is installed into uci config directory (usually
 login
 -----
 
-This section defines a login user. Passwords are set in /etc/orange/shadow.
+This section defines a login user. Password hashes are stored in /etc/shadow.
 Under login you can specify a list of acl files that will be loaded for that
 particular user (note that this is not individual acls, but rather acl files
 that contain actual acl definitions). All acls are loaded from

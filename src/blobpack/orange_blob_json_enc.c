@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "blob_json_enc_fast.h"
+#include "orange_blob_json_enc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -182,7 +182,7 @@ static void _buffer_append_int(struct json_buffer * buffer, const int64_t n) {
 
     do {
         *(buffer->offset++) = (char)(48 + (abs % 10));
-    } while (abs /= 10);
+    } while (abs /= 10); // TODO: Make faster
 
     if (n < 0) {
         *(buffer->offset++) = '-';
@@ -200,7 +200,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
     switch (orange_blob_field_type(element)) {
         case ORANGE_BLOB_FIELD_STRING: {
             const size_t length = orange_blob_field_data_length(element);
-            if (_buffer_check_resize(buffer, (length << 3) + 2) != 0) {
+            if (_buffer_check_resize(buffer, length * 6 + 2) != 0) {
                 return -1;
             }
 
@@ -276,7 +276,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
                 }
 
                 const size_t key_len = orange_blob_field_data_length(key);
-                if (_buffer_check_resize(buffer, (key_len << 3) + 4) != 0) {
+                if (_buffer_check_resize(buffer, key_len * 6 + 4) != 0) {
                     return -1;
                 }
 

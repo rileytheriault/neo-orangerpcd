@@ -65,7 +65,7 @@
 #define JSONRPC_RESPONSE_FLAGS_SENSITIVE 0x80
 
 #include "orange_message.h"
-#include "blobpack/blobpack.h"
+#include "blobpack/orange_blob.h"
 
 struct orange_jsonrpc_response {
     struct list_head list;

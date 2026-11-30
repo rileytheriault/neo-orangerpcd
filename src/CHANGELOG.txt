@@ -132,4 +132,6 @@
 
 43. Improved base 10 ASCII to integer decoding in JSON decoder. (commit 03ebcd0)
 
-44. Fixed double free issue when sending data over websocket fails. Cleaned up logging macros.
+44. Fixed double free issue when sending data over websocket fails. Cleaned up logging macros. (commit 15f25e8)
+
+45. Cleaned up project.

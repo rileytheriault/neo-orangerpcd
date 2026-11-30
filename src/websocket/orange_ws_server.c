@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_ws_server.c
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -46,8 +38,8 @@
 #include "utils/internal.h"
 #include "utils/crypto/sha256.h"
 
-#include "blobpack/blob_json_enc_fast.h"
-#include "blobpack/blob_json_dec_fast.h"
+#include "blobpack/orange_blob_json_enc.h"
+#include "blobpack/orange_blob_json_dec.h"
 
 #include "utils/utype/list.h"
 #include "utils/utype/utils.h"
@@ -284,7 +276,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				return -1;
 			}
 
-			struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, client_idx, struct orange_srv_ws_client_ptr);
+			struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, client_idx, struct orange_srv_ws_client_ptr);
 
 			struct orange_srv_ws_client * client = NULL;
 			if (_orange_srv_ws_client_new(&client) != 0) {
@@ -329,8 +321,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			break; 
 		}
 		case LWS_CALLBACK_CLOSED: {
+			// Some versions of libwebsockets fire a LWS_CALLBACK_CLOSED callback
+			// with a null user parameter when the server shuts down
 			if (user == NULL || *user == NULL) {
-				DEBUG("Can't disconnect null client!\n");
 				break;
 			}
 
@@ -392,22 +385,15 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			while (!list_empty(&client->tx_queue)) {
 				struct orange_srv_ws_frame * frame = list_first_entry(&client->tx_queue, struct orange_srv_ws_frame, list);
 
-				if (frame == NULL) {
-					ERROR("Frame is null!\n");
-					break;
-				}
+				list_del_init(&frame->list);
+				client->tx_queue_size--;
 
 				while (frame->sent_bytes < frame->length && lws_partial_buffered(wsi) != 1) {
 					const size_t remaining_bytes = frame->length - frame->sent_bytes;
 					if (remaining_bytes > ORANGE_WS_MAX_WS_FRAME_SIZE || frame->sent_bytes > ORANGE_WS_MAX_WS_FRAME_SIZE) {
 						ERROR("Outgoing frame too large!\n");
 
-						list_del_init(&frame->list);
-						client->tx_queue_size--;
-
-						if (_orange_srv_ws_frame_delete(&frame) != 0) {
-							ERROR("Failed to delete invalid frame!\n");
-						}
+						_orange_srv_ws_frame_delete(&frame);
 
 						pthread_mutex_unlock(&client->lock);
 
@@ -430,12 +416,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					if (read_ptr < frame->buffer || read_ptr + to_write > json_start + frame->length) {
 						ERROR("Read pointer is out of bounds of frame buffer!\n");
 
-						list_del_init(&frame->list);
-						client->tx_queue_size--;
-
-						if (_orange_srv_ws_frame_delete(&frame) != 0) {
-							ERROR("Failed to delete invalid frame!\n");
-						}
+						_orange_srv_ws_frame_delete(&frame);
 
 						pthread_mutex_unlock(&client->lock);
 
@@ -449,12 +430,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					if (written < 0) {
 						ERROR("Error while sending data over websocket!\n");
 
-						list_del_init(&frame->list);
-						client->tx_queue_size--;
-
-						if (_orange_srv_ws_frame_delete(&frame) != 0) {
-							ERROR("Failed to delete invalid frame!\n");
-						}
+						_orange_srv_ws_frame_delete(&frame);
 
 						pthread_mutex_unlock(&client->lock);
 
@@ -476,12 +452,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					return 0;
 				}
 
-				list_del_init(&frame->list);
-				client->tx_queue_size--;
-
-				if (_orange_srv_ws_frame_delete(&frame) != 0) {
-					ERROR("Failed to delete sent frame!\n");
-				}
+				_orange_srv_ws_frame_delete(&frame);
 			}
 
 			pthread_mutex_unlock(&client->lock);
@@ -734,8 +705,8 @@ static void _websocket_destroy(const orange_server_t server) {
 	pthread_mutex_destroy(&self->rx_window_lock);
 	pthread_cond_destroy(&self->rx_signal);
 
-	ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->clients) {
-		struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, i, struct orange_srv_ws_client_ptr);
+	orange_hashmap_for_each_not_empty(self->clients) {
+		struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
 		_orange_srv_ws_client_delete(&client_ptr->client);
 	}
 
@@ -912,12 +883,12 @@ static void * _websocket_server_thread(void * _self) {
 
 			size_t clients_served = 0;
 
-			ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->clients) {
+			orange_hashmap_for_each_not_empty(self->clients) {
 				if (clients_served >= num_clients) {
 					break;
 				}
 
-				const struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, i, struct orange_srv_ws_client_ptr);
+				const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
 
 				if (client_ptr->client == NULL) {
 					continue;
@@ -962,8 +933,8 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 	if (message->peer == 0) {
 		pthread_mutex_lock(&self->qlock);
 
-		ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->clients) {
-			const struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, i, struct orange_srv_ws_client_ptr);
+		orange_hashmap_for_each_not_empty(self->clients) {
+			const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
 			struct orange_srv_ws_client * client = client_ptr->client;
 
 			if (client == NULL) {
@@ -1020,7 +991,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 			return -1;
 		}
 
-		const struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, client_idx, struct orange_srv_ws_client_ptr);
+		const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, client_idx, struct orange_srv_ws_client_ptr);
 		struct orange_srv_ws_client * client = client_ptr->client;
 
 		pthread_mutex_lock(&client->lock);
@@ -1152,12 +1123,12 @@ static int64_t _websocket_recv(const orange_server_t server, const uint64_t time
 			break;
 		}
 
-		ORANGE_HASHMAP_FOR_EACH_NOT_EMPTY(self->clients) {
+		orange_hashmap_for_each_not_empty(self->clients) {
 			if (clients >= self->clients->size) {
 				break;
 			}
 
-			const struct orange_srv_ws_client_ptr * client_ptr = ORANGE_HASHMAP_GET_INDEX_VALUE(self->clients, i, struct orange_srv_ws_client_ptr);
+			const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
 			struct orange_srv_ws_client * client = client_ptr->client;
 
 			if (client == NULL) {

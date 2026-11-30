@@ -1,14 +1,12 @@
 /*
-	JUCI Backend Server
+	Rewritten by Riley J. Theriault (she/her) in 2026
+	Email: rileyjtheriault@gmail.com
 
 	Copyright (C) 2016 Martin K. Schröder <mkschreder.uk@gmail.com>
 
-	Based on code by: 
+	Based on code by:
 	Copyright (C) 2013 Felix Fietkau <nbd@openwrt.org>
 	Copyright (C) 2013-2014 Jo-Philipp Wich <jow@openwrt.org>
-
-	Rewritten by Riley J. Theriault (she/her) in 2026
-	Email: rileyjtheriault@gmail.com
 
 	This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -24,12 +22,11 @@
 	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
-#pragma once 
-
-#include "utils/utype/avl.h"
+#ifndef ORANGERPCD_ORANGE_USER_H
+#define ORANGERPCD_ORANGE_USER_H
 
 #include "utils/string.h"
+#include "utils/utype/avl.h"
 
 struct orange_user {
 	struct orange_string * username;
@@ -47,3 +44,5 @@ int orange_user_add_acl(struct orange_user * self, const char * acl, const char 
 int orange_user_add_totp(struct orange_user * self, struct orange_string * totp_secret, uint32_t time_step);
 
 #define orange_user_for_each_acl(user, var) avl_for_each_element(&(user)->acl_lists, var, avl)
+
+#endif

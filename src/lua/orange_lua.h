@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/orange_lua.h
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -30,7 +22,8 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
+#ifndef ORANGERPCD_ORANGE_LUA_H
+#define ORANGERPCD_ORANGE_LUA_H
 
 #include <lua.h>
 
@@ -44,5 +37,4 @@ int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field
 int orange_lua_table_to_blob_table(lua_State * L, struct orange_blob * buf);
 int orange_lua_table_to_blob_array(lua_State * L, struct orange_blob * buf);
 
-
-
+#endif

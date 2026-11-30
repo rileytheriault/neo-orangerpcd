@@ -13,11 +13,7 @@ struct orange_string {
     size_t len;
 };
 
-#ifndef NULLABLE
-#define NULLABLE
-#endif
-
-int orange_string_new(struct orange_string ** self, const char * NULLABLE str);
+int orange_string_new(struct orange_string ** self, const char /* nullable */ * str);
 int orange_string_delete(struct orange_string ** self);
 
 int orange_string_free_wrapper(struct orange_string ** self);

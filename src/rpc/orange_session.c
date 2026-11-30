@@ -1,14 +1,12 @@
 /*
-	JUCI Backend Server
+	Rewritten by Riley J. Theriault (she/her) in 2026
+	Email: rileyjtheriault@gmail.com
 
 	Copyright (C) 2016 Martin K. Schröder <mkschreder.uk@gmail.com>
 
 	Based on code by: 
 	Copyright (C) 2013 Felix Fietkau <nbd@openwrt.org>
 	Copyright (C) 2013-2014 Jo-Philipp Wich <jow@openwrt.org>
-
-	Rewritten by Riley J. Theriault (she/her) in 2026
-	Email: rileyjtheriault@gmail.com
 
 	This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -34,7 +32,7 @@
 #include "utils/utype/list.h"
 #include "utils/utype/utils.h"
 
-#include "blobpack/blobpack.h"
+#include "blobpack/orange_blob.h"
 
 #include "orange_acl.h"
 #include "orange_session.h"

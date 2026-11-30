@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "blob_json_dec_fast.h"
+#include "orange_blob_json_dec.h"
 
 #include <errno.h>
 #include <stdlib.h>
