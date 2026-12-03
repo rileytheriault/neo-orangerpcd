@@ -33,6 +33,8 @@
 
 #include <uci.h>
 
+#include "config.h"
+
 #include "json_rpc.h"
 #include "orange_user.h"
 
@@ -1441,7 +1443,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	LOG("Login failed for %s! Attempt %u/5 before lockout.\n", username, lockout->failed_attempts + 1);
 
-	if ((lockout->failed_attempts += 1) >= 5) {
+	if ((lockout->failed_attempts += 1) >= ORANGE_LOCKOUT_MAX_ATTEMPTS) {
 		lockout->failed_attempts = 0;
 		lockout->lockout_count += 1;
 

@@ -28,12 +28,17 @@
 #include <unistd.h>
 #include <pthread.h>
 
+#include "config.h"
+
 #include "orange.h"
 #include "json_rpc.h"
+
 #include "utils/internal.h"
 #include "utils/crypto/md5.h"
 #include "utils/crypto/sha256.h"
+
 #include "websocket/orange_ws_server.h"
+
 #include "blobpack/orange_blob_policy.h"
 #include "blobpack/orange_blob_json_enc.h"
 
@@ -371,8 +376,6 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 	return 0;
 }
 
-#define DEFERRED_STATUS -2000
-
 static int _orange_rpc_process_request(const struct orange_rpc * self, const struct orange_message * incoming_message,
 	struct orange_jsonrpc_response ** outgoing_response, struct orange_srv_ws_client * client) {
 	struct timespec tss, tse;
@@ -385,7 +388,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 	if (orange_debug_level >= ORANGE_DBG_TRACE) {
 		char * json = NULL;
 		size_t json_length = 0;
-		if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), incoming_message->buf.buf_size, &json, &json_length) == 0) {
+		if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), incoming_message->buf.buf_size, &json, &json_length) == 0) {
 			TRACE("Got message from %llu: %s\n", incoming_message->peer, json);
 			free(json);
 		}
@@ -436,7 +439,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 
 		if (_rpcmsg_parse_call(params, &sid, &object, &method, &request_arguments_list, &result->buf) == 0) {
 			if (orange_call(self->ctx, sid, object, method, request_arguments_list, jsonrpc_response) == 1) {
-				return DEFERRED_STATUS; // lua worker thread is given ownership of jsonrpc_response
+				return 1; // lua worker thread is given ownership of jsonrpc_response
 			}
 		}
 	} else if (strcmp(rpc_method, "list") == 0) {
@@ -532,7 +535,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		if (orange_debug_level >= ORANGE_DBG_TRACE) {
 			char * json = NULL;
 			size_t json_length = 0;
-			if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)), outgoing_response->message->buf.buf_size, &json, &json_length) == 0) {
+			if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)), outgoing_response->message->buf.buf_size, &json, &json_length) == 0) {
 				TRACE("Sending back: %s\n", json);
 				free(json);
 			}

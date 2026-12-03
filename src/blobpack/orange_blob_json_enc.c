@@ -413,7 +413,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
     return 0;
 }
 
-int orange_blob_field_to_json_fast(const struct orange_blob_field * blob, const size_t blob_size, char ** out_json, size_t * out_length) {
+int orange_blob_field_to_json(const struct orange_blob_field * blob, const size_t blob_size, char ** out_json, size_t * out_length) {
     struct json_buffer buffer = { 0 };
 
     buffer.size = blob_size > 256 ? blob_size : 256;

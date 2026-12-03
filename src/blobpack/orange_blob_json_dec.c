@@ -542,7 +542,7 @@ close_table:
     return 0;
 }
 
-int orange_blob_put_json_fast(struct orange_blob * blob, const char * json, const size_t json_len) {
+int orange_blob_put_json(struct orange_blob * blob, const char * json, const size_t json_len) {
     struct decode_state state = { 0 };
 
     state.buffer = malloc(json_len);

@@ -115,7 +115,7 @@ static void * _orange_lua_worker_thread(void * _self) {
             if (orange_debug_level >= ORANGE_DBG_TRACE) {
                 char * json = NULL;
                 size_t json_length = 0;
-                if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(&response_message->buf)), response_message->buf.buf_size, &json, &json_length) == 0) {
+                if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&response_message->buf)), response_message->buf.buf_size, &json, &json_length) == 0) {
                     TRACE("Sending back: %s\n", json);
                     free(json);
                 }

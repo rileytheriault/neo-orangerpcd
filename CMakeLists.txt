@@ -10,6 +10,7 @@ option(BUILD_ARM32 "Build for ARM:LE:32" OFF)
 option(BUILD_STATIC "Static linking" ON)
 
 option(WITH_UBUS "Include ubus functionality in the lua api" OFF)
+option(WITH_IWINFO "Include iwinfo functionality in the lua api" ON)
 
 if (BUILD_MIPS32 OR BUILD_ARM32)
     if (BUILD_STATIC)
@@ -34,6 +35,10 @@ add_definitions(-DHAVE_UCI_H)
 
 if (WITH_UBUS)
     add_definitions(-DORANGE_WITH_UBUS)
+endif()
+
+if (WITH_IWINFO)
+    add_definitions(-DORANGE_WITH_IWINFO)
 endif()
 
 file(GLOB_RECURSE ALL_SOURCES
@@ -78,6 +83,12 @@ if (WITH_UBUS)
     )
 endif()
 
+if (WITH_IWINFO)
+    target_link_libraries(orange PRIVATE
+            iwinfo
+    )
+endif()
+
 install(TARGETS orange DESTINATION lib)
 
 add_executable(orangerpcd src/main.c)
@@ -114,6 +125,12 @@ if (WITH_UBUS)
             blobmsg_json
             ubox
             ubus
+    )
+endif()
+
+if (WITH_IWINFO)
+    target_link_libraries(orangerpcd PRIVATE
+            iwinfo
     )
 endif()
 

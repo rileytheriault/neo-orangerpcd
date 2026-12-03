@@ -22,24 +22,13 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
+
+#ifndef ORANGERPCD_ORANGE_WS_SERVER_H
+#define ORANGERPCD_ORANGE_WS_SERVER_H
 
 #include <pthread.h>
 
 #include "orange_server.h"
-
-#define ORANGE_WS_MAX_RX_WINDOW 120
-#define ORANGE_WS_MAX_CLIENT_RX_WINDOW 60
-#define ORANGE_WS_RX_WINDOW_RESET_INTERVAL 5
-
-#define ORANGE_WS_RX_QUEUE_SIZE_LIMIT 32
-#define ORANGE_WS_TX_QUEUE_SIZE_LIMIT 32
-
-#define ORANGE_WS_MAX_CLIENTS 10
-#define ORANGE_WS_CLIENT_RX_BUFFER_SIZE 16384
-
-#define ORANGE_WS_MAX_WS_FRAME_SIZE 262144
-#define ORANGE_WS_WS_MTU_SIZE 1500
 
 struct lws_context;
 struct orange_srv_ws {
@@ -101,3 +90,4 @@ struct orange_srv_ws_frame {
 
 orange_server_t orange_ws_server_new();
 
+#endif

@@ -5,31 +5,43 @@ This is the documentation for the lua functionality interface.
 
 # New functionality:
 
-### FILE
-- FILE.read(string directory, string filename)
-
-### UBUS
-- UBUS.call(string object_id, string method_name, table args)
+### IWINFO
+- array IWINFO.devices()
+- table IWINFO.info(string ifname)
+- array IWINFO.scan(string ifname)
+- array IWINFO.assoclist(string ifname)
+- table IWINFO.assoclist(string ifname, string mac)
+- array IWINFO.freqlist(string ifname)
+- array IWINFO.txpowerlist(string ifname)
+- array IWINFO.countrylist(string ifname)
+- array IWINFO.survey(string ifname)
+- string IWINFO.phyname(string section)
 
 ### UCI
-- UCI.configs()
-- UCI.get(string config)
-- UCI.set(string config, table modified_config)
-- UCI.add(string config, bool exist_ok, table new_config)
-- UCI.commit(string config, bool overwrite)
-- UCI.delete(string config, table deleted_config)
+- table UCI.configs()
+- table UCI.get(string config)
+- bool UCI.set(string config, table modified_config)
+- bool UCI.add(string config, bool exist_ok, table new_config)
+- bool UCI.commit(string config, bool overwrite)
+- bool UCI.delete(string config, table deleted_config)
+
+### UBUS
+- table UBUS.call(string object_id, string method_name, table args)
 
 ### EXEC
-- EXEC.run(string executable_path, table args)
+- (int status, string stdout, string stderr) EXEC.run(string executable_path, table args)
+
+### FILE
+- string FILE.read(string directory, string filename)
 
 ### HASH
-- HASH.md5(string input)
-- HASH.sha1(string input)
-- HASH.sha256(string input)
+- string HASH.md5(string input)
+- string HASH.sha1(string input)
+- string HASH.sha256(string input)
 
 ### HMAC
-- HMAC.sha1(string key, string message)
-- HMAC.sha256(string key, string message)
+- string HMAC.sha1(string key, string message)
+- string HMAC.sha256(string key, string message)
 
 # Existing/Legacy functionality:
 
@@ -42,10 +54,10 @@ This is the documentation for the lua functionality interface.
 - CORE.__interrupt
 
 ### JSON
-- JSON.parse(string json)
+- (table | array) JSON.parse(string json)
 
 ### SESSION
-- SESSION.access(string scope, string object, string method, string permission)
+- bool SESSION.access(string scope, string object, string method, string permission)
 - SESSION.get()
 
 ### fs

@@ -31,7 +31,7 @@ static int l_json_parse(lua_State * L) {
         return 1;
     }
 
-    if (!orange_blob_put_json_fast(&tmp, json, strlen(json))) {
+    if (!orange_blob_put_json(&tmp, json, strlen(json))) {
         ERROR("Invalid json!\n");
 
         lua_pushnil(L);

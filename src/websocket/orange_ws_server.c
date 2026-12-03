@@ -32,6 +32,8 @@
 #include <sys/prctl.h>
 #include <sys/socket.h>
 
+#include "config.h"
+
 #include "rpc/orange.h"
 #include "rpc/json_rpc.h"
 
@@ -63,7 +65,7 @@ static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct o
 
 	char * json = NULL;
 	size_t json_length = 0;
-	if (orange_blob_field_to_json_fast(orange_blob_field_first_child(orange_blob_head(message)), message->buf_size, &json, &json_length) != 0) {
+	if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(message)), message->buf_size, &json, &json_length) != 0) {
 		ERROR("Failed to convert binary blob to JSON!\n");
 		free(self);
 		return -1;
@@ -265,7 +267,11 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			pthread_mutex_lock(&self->qlock);
 
-			const uint64_t peer_id = _generate_peer_id();
+			uint64_t peer_id;
+
+			do {
+				peer_id = _generate_peer_id();
+			} while (peer_id == 0);
 
 			size_t client_idx = 0;
 			if (orange_hashmap_emplace(self->clients, &peer_id, NULL, &client_idx) != 0) {
@@ -385,13 +391,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			while (!list_empty(&client->tx_queue)) {
 				struct orange_srv_ws_frame * frame = list_first_entry(&client->tx_queue, struct orange_srv_ws_frame, list);
 
-				list_del_init(&frame->list);
-				client->tx_queue_size--;
-
 				while (frame->sent_bytes < frame->length && lws_partial_buffered(wsi) != 1) {
 					const size_t remaining_bytes = frame->length - frame->sent_bytes;
 					if (remaining_bytes > ORANGE_WS_MAX_WS_FRAME_SIZE || frame->sent_bytes > ORANGE_WS_MAX_WS_FRAME_SIZE) {
 						ERROR("Outgoing frame too large!\n");
+
+						list_del_init(&frame->list);
+						client->tx_queue_size--;
 
 						_orange_srv_ws_frame_delete(&frame);
 
@@ -405,8 +411,8 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					size_t to_write = remaining_bytes;
 					enum lws_write_protocol protocol = frame->sent_bytes > 0 ? LWS_WRITE_CONTINUATION : LWS_WRITE_TEXT;
 
-					if (to_write > 1500) {
-						to_write = 1500;
+					if (to_write > ORANGE_WS_WS_MTU_SIZE) {
+						to_write = ORANGE_WS_WS_MTU_SIZE;
 						protocol |= LWS_WRITE_NO_FIN;
 					}
 
@@ -415,6 +421,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 					if (read_ptr < frame->buffer || read_ptr + to_write > json_start + frame->length) {
 						ERROR("Read pointer is out of bounds of frame buffer!\n");
+
+						list_del_init(&frame->list);
+						client->tx_queue_size--;
 
 						_orange_srv_ws_frame_delete(&frame);
 
@@ -429,6 +438,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 					if (written < 0) {
 						ERROR("Error while sending data over websocket!\n");
+
+						list_del_init(&frame->list);
+						client->tx_queue_size--;
 
 						_orange_srv_ws_frame_delete(&frame);
 
@@ -451,6 +463,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 					return 0;
 				}
+
+				list_del_init(&frame->list);
+				client->tx_queue_size--;
 
 				_orange_srv_ws_frame_delete(&frame);
 			}
@@ -619,7 +634,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				return -1;
 			}
 
-			if (orange_blob_put_json_fast(&incoming_message->buf, client->rx_buffer, json_length) != 0) {
+			if (orange_blob_put_json(&incoming_message->buf, client->rx_buffer, json_length) != 0) {
 				pthread_mutex_unlock(&client->lock);
 
 				if (orange_message_delete(&incoming_message) != 0) {

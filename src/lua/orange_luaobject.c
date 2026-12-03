@@ -40,6 +40,7 @@
 #include "api/session.h"
 #include "api/ubus.h"
 #include "api/uci.h"
+#include "api/iwinfo.h"
 
 #include "utils/internal.h"
 #include "orange_lua.h"
@@ -65,6 +66,9 @@ static lua_State * _luaobject_create_lua_state() {
 	orange_lua_publish_uci_api(L);
 	orange_lua_publish_exec_api(L);
 	orange_lua_publish_hash_api(L);
+#ifdef ORANGE_WITH_IWINFO
+	orange_lua_publish_iwinfo_api(L);
+#endif
 
 	return L; 
 }
@@ -252,7 +256,7 @@ int orange_luaobject_load(struct orange_luaobject * self, const char * file, str
 int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *session, const char *method, const struct orange_blob_field *in, struct orange_blob *out){
 	if(!self || !self->lua) return -1; 
 	
-	char errbuf[255];
+	char errbuf[512] = { 0 };
 
 	pthread_mutex_lock(&self->lock); 
 	// set self pointer of the global lua session object to point to current session

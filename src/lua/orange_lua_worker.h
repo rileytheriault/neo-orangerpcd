@@ -6,7 +6,6 @@
 #ifndef ORANGERPCD_ORANGE_LUA_WORKER_H
 #define ORANGERPCD_ORANGE_LUA_WORKER_H
 
-
 #include <pthread.h>
 
 #include "utils/hashmap.h"

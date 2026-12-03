@@ -15,18 +15,19 @@
 	GNU General Public License for more details.
 */
 
-#pragma once
+#ifndef ORANGERPCD_INTERNAL_H
+#define ORANGERPCD_INTERNAL_H
 
 #include <stdint.h>
 #include <syslog.h>
 #include <stdio.h>
 
+#include "config.h"
+
 #define ORANGE_DBG_NONE 0
 #define ORANGE_DBG_INFO 1
 #define ORANGE_DBG_DEBUG 2
 #define ORANGE_DBG_TRACE 3
-
-#define ORANGE_LOGGING_ENABLED 1
 
 extern int orange_debug_level;
 
@@ -43,7 +44,7 @@ void orange_syslog_verbose(int32_t priority, const char * file, const char * fun
 #define __FILE_NAME__ ((strrchr(__FILE__, '/') ? strrchr(__FILE__, '/') + 1 : __FILE__))
 #endif
 
-#if ORANGE_LOGGING_ENABLED
+#if defined(ORANGE_LOGGING_ENABLED) && ORANGE_LOGGING_ENABLED
 #define TRACE(...) \
 	do { \
 		if (orange_debug_level >= ORANGE_DBG_TRACE) { \
@@ -80,12 +81,11 @@ void orange_syslog_verbose(int32_t priority, const char * file, const char * fun
 		syslog(LOG_NOTICE, __FUNCTION__, __VA_ARGS__); \
 	} while (0)
 #else
-#define TRACE(...) do { } while (false)
-#define DEBUG(...) do { } while (false)
-#define INFO(...) do { } while (false);
-#define ERROR(...) do { } while (false)
-#define LOG(...) do { } while (false);
+#define TRACE(...) do { } while (0)
+#define DEBUG(...) do { } while (0)
+#define INFO(...) do { } while (0)
+#define ERROR(...) do { } while (0)
+#define LOG(...) do { } while (0)
 #endif
 
-
-
+#endif

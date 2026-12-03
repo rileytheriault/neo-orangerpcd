@@ -28,8 +28,9 @@
 
 #include <pthread.h>
 
-#include "orange_session.h"
 #include "lua/orange_lua_worker.h"
+
+#define ORANGE_SERVER_CHALLENGE_LENGTH 64
 
 struct orange_challenge {
 	char server_challenge[72];
@@ -47,28 +48,6 @@ struct orange_authentication_state {
 	struct orange_hashmap * lockouts;
 	uint8_t server_seed[32];
 };
-
-#define ORANGE_MIN_USERNAME_LENGTH 1
-#define ORANGE_MAX_USERNAME_LENGTH 32
-
-#define ORANGE_SHADOW_FILE "/etc/shadow"
-
-/*
- *	WARNING: The MD5 message-digest algorithm is not cryptographically secure!
- *	This option only exists to maintain compatability with the front-end from SmartOS
- */
-#define ORANGE_ALLOW_MD5_AUTHENTICATION 1
-
-#define ORANGE_MIN_CLIENT_CHALLENGE_LENGTH 32
-#define ORANGE_MAX_CLIENT_CHALLENGE_LENGTH 64
-
-#define ORANGE_SERVER_CHALLENGE_LENGTH 64
-
-#define ORANGE_MAX_PENDING_CHALLENGES 128
-#define ORANGE_CHALLENGE_EXPIRATION_TIME 5
-
-#define ORANGE_LOCKOUT_BASE_TIME 90
-#define ORANGE_LOCKOUT_MAX_ATTEMPTS 5
 
 struct orange {
 	struct orange_hashmap * users;

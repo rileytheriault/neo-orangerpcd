@@ -47,6 +47,10 @@ static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * va
 			lua_pushstring(L, string);
 			break;
 		}
+		case ORANGE_BLOB_FIELD_BOOL: {
+			lua_pushboolean(L, orange_blob_field_get_bool(value));
+			break;
+		}
 		case ORANGE_BLOB_FIELD_INT8: {
 			lua_pushinteger(L, orange_blob_field_get_i8(value));
 			break;
@@ -170,7 +174,7 @@ int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field
 			return -1;
 		}
 
-		lua_pushnumber(L, index);
+		lua_pushinteger(L, index);
 		_lua_put_blob_item(L, item);
 
 		lua_settable(L, -3);
@@ -187,7 +191,7 @@ static bool _lua_format_blob_is_array(lua_State * L) {
 
 	lua_pushnil(L); 
 	while (lua_next(L, -2)) {
-		if (lua_type(L, -2) != LUA_TNUMBER && lua_type(L, -2) != LUA_TINT) {
+		if (lua_type(L, -2) != LUA_TINT && lua_type(L, -2) != LUA_TNUMBER) {
 			lua_pop(L, 2);
 			return false;
 		}

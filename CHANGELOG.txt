@@ -42,7 +42,6 @@
     - Modified TRACE, DEBUG, INFO and ERROR macros in internal.h
 
 9. Added proper null checks and error handling across project
-    * This seems to have significantly improved performance.
     - Modified orange_message.c and orange_message.h to add proper null checks and error handling
     - Modified orange_user.c and orange_user.h to add proper null checks and error handling
     - Modified orange_session.c and orange_session.h to add proper null checks and error handling
@@ -93,7 +92,7 @@
 26. Removed unnecessary formatting of peer id to string for challenge and login requests (commit a4a4800)
 
 27. Moved acl loading to startup. Significantly improved lua ubus and uci functionality. Added on demand lua object loading. (commit 652f1af)
-    * On-demand lua object loading is now supported. With 70 lua plugins, this reduces memory usage from 9.2 MiB to 3 MiB on my MIPS32 SmartRG SR905acv.
+    * On-demand lua object loading is now supported.
     * Note that with on-demand loading, lua plugins do not have persistent states. Therefore, it should only be enabled if persistent lua states aren't needed.
     * Renamed blobpack structs and functions to avoid naming conflicts with libubox blob structs and functions.
     * Removed unnecessary memory allocation for every parsed JSON string when converting to blob.
@@ -134,4 +133,6 @@
 
 44. Fixed double free issue when sending data over websocket fails. Cleaned up logging macros. (commit 15f25e8)
 
-45. Cleaned up project.
+45. Cleaned up project. (commit 9c0d645)
+
+46. Added iwinfo functionality to Lua API. Fixed thread safety of logging functions.

@@ -10,45 +10,85 @@
 #include <stdarg.h>
 #include <sys/time.h>
 
+#include <pthread.h>
+
+static pthread_mutex_t g_console_mutex = PTHREAD_MUTEX_INITIALIZER;
+
 void orange_log(FILE * stream, const char * function, const char * level, const char * fmt, ...) {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-
-    const struct tm * tm_info = localtime(&tv.tv_sec);
-
-    if (tm_info != NULL) {
-        char time_buf[64];
-        strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", tm_info);
-
-        fprintf(stream, "[%s.%03i] [%s] %s: ", time_buf, (int)(tv.tv_usec / 1000), level, function);
-    } else {
-        fprintf(stream, "[%s] %s: ", level, function);
+    if (stream == NULL || fmt == NULL) {
+        return;
     }
 
     va_list args;
+
+    struct timespec ts = { 0 };
+    const int gettime_ret = clock_gettime(CLOCK_REALTIME, &ts);
+
+    struct tm tm_info = { 0 };
+    char time_buf[64] = { 0 };
+    if (gettime_ret == 0 && localtime_r(&ts.tv_sec, &tm_info) != NULL) {
+        const size_t strftime_ret = strftime(time_buf, sizeof(time_buf), "%d-%m-%Y %H:%M:%S", &tm_info);
+        if (strftime_ret > 0 && strftime_ret < sizeof(time_buf)) {
+            pthread_mutex_lock(&g_console_mutex);
+
+            int64_t ms = (int64_t)(ts.tv_nsec) / 1000000ull;
+            if (ms < 0) {
+                ms = 0;
+            }
+
+            fprintf(stream, "[%s.%03lli] [%s] %s: ", time_buf, ms, level, function);
+            goto end;
+        }
+    }
+
+    pthread_mutex_lock(&g_console_mutex);
+    fprintf(stream, "[%s] %s: ", level, function);
+
+end:
     va_start(args, fmt);
     vfprintf(stream, fmt, args);
     va_end(args);
+
+    fflush(stream);
+    pthread_mutex_unlock(&g_console_mutex);
 }
+
 void orange_log_verbose(FILE * stream, const char * file, const char * function, const int line, const char * level, const char * fmt, ...) {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-
-    const struct tm * tm_info = localtime(&tv.tv_sec);
-
-    if (tm_info != NULL) {
-        char time_buf[64];
-        strftime(time_buf, sizeof(time_buf), "%Y-%m-%d %H:%M:%S", tm_info);
-
-        fprintf(stream, "[%s.%03i] [%s:%i] [%s] %s: ", time_buf, (int)(tv.tv_usec / 1000), file, line, level, function);
-    } else {
-        fprintf(stream, "[%s:%i] [%s] %s: ", file, line, level, function);
+    if (stream == NULL || fmt == NULL) {
+        return;
     }
 
     va_list args;
+
+    struct timespec ts = { 0 };
+    const int gettime_ret = clock_gettime(CLOCK_REALTIME, &ts);
+
+    struct tm tm_info = { 0 };
+    char time_buf[64] = { 0 };
+    if (gettime_ret == 0 && localtime_r(&ts.tv_sec, &tm_info) != NULL) {
+        const size_t strftime_ret = strftime(time_buf, sizeof(time_buf), "%d-%m-%Y %H:%M:%S", &tm_info);
+        if (strftime_ret > 0 && strftime_ret < sizeof(time_buf)) {
+            pthread_mutex_lock(&g_console_mutex);
+
+            int64_t ms = (int64_t)(ts.tv_nsec) / 1000000ull;
+            if (ms < 0) {
+                ms = 0;
+            }
+
+            fprintf(stream, "[%s.%03lli] [%s:%i] [%s] %s: ", time_buf, ms, file, line, level, function);
+            goto end;
+        }
+    }
+
+    pthread_mutex_lock(&g_console_mutex);
+    fprintf(stream, "[%s:%i] [%s] %s: ", file, line, level, function);
+
+end:
     va_start(args, fmt);
     vfprintf(stream, fmt, args);
     va_end(args);
+
+    pthread_mutex_unlock(&g_console_mutex);
 }
 
 void orange_syslog(const int32_t priority, const char * function, const char * fmt, ...) {
