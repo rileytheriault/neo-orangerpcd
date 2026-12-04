@@ -71,6 +71,7 @@ struct orange_jsonrpc_response {
     struct list_head list;
     struct orange_message * message;
     orange_blob_offset_t response_table;
+    uint32_t id;
     uint8_t status;
     uint8_t flags;
 };

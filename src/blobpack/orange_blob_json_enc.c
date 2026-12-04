@@ -406,6 +406,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         default: {
+            ERROR("Invalid field!\n");
             return -1;
         }
     }

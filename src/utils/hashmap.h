@@ -36,20 +36,23 @@ uint64_t noncryptographic_hash(const void * ptr, size_t size);
 int orange_hashmap_new(struct orange_hashmap ** self, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
 int orange_hashmap_delete(struct orange_hashmap ** self);
 
-int orange_hashmap_resize(struct orange_hashmap * self, size_t new_capacity);
+int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
+int orange_hashmap_free(struct orange_hashmap * hashmap);
 
-int orange_hashmap_find(const struct orange_hashmap * self, const void * key, size_t * out_idx);
-int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void /* nullable */ * value, size_t * out_idx);
-int orange_hashmap_remove(struct orange_hashmap * self, const void * key);
-int orange_hashmap_erase(struct orange_hashmap * self);
+int orange_hashmap_resize(struct orange_hashmap * hashmap, size_t new_capacity);
 
-int orange_hashmap_remove_index(struct orange_hashmap * self, size_t idx);
+int orange_hashmap_find(const struct orange_hashmap * hashmap, const void * key, size_t * out_idx);
+int orange_hashmap_emplace(struct orange_hashmap * hashmap, const void * key, const void /* nullable */ * value, size_t * out_idx);
+int orange_hashmap_remove(struct orange_hashmap * hashmap, const void * key);
+int orange_hashmap_erase(struct orange_hashmap * hashmap);
 
-#define orange_hashmap_get_index_key(hashmap, index, key_type) (key_type *)((uint8_t *)(hashmap->slots) + (index  * (hashmap->key_size + hashmap->value_size)))
-#define orange_hashmap_get_index_value(hashmap, index, value_type) (value_type *)((uint8_t *)(hashmap->slots) + (index * (hashmap->key_size + hashmap->value_size)) + hashmap->key_size)
+int orange_hashmap_remove_index(struct orange_hashmap * hashmap, size_t idx);
+
+#define orange_hashmap_get_index_key(hashmap, index, key_type) (key_type *)((uint8_t *)((hashmap)->slots) + (index * ((hashmap)->key_size + (hashmap)->value_size)))
+#define orange_hashmap_get_index_value(hashmap, index, value_type) (value_type *)((uint8_t *)((hashmap)->slots) + (index * ((hashmap)->key_size + (hashmap)->value_size)) + (hashmap)->key_size)
 
 #define orange_hashmap_for_each_not_empty(hashmap) \
-    for (size_t i = 0; i < hashmap->capacity; ++i) \
-        if (hashmap->controls[i] < ORANGE_HASHMAP_EMPTY)
+    for (size_t i = 0; i < (hashmap)->capacity; ++i) \
+        if ((hashmap)->controls[i] < ORANGE_HASHMAP_EMPTY)
 
 #endif //ORANGERPCD_HASHMAP_H

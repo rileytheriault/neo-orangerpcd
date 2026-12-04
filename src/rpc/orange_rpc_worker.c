@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_lua_worker.h"
+#include "orange_rpc_worker.h"
 
 #include <dirent.h>
 
@@ -12,17 +12,19 @@
 #include "utils/utype/list.h"
 
 #include "rpc/json_rpc.h"
-#include "orange_luaobject.h"
+#include "rpc/impl/orange_rpc_impl.h"
+
+#include "lua/orange_luaobject.h"
 #include "websocket/orange_server.h"
 #include "blobpack/orange_blob_json_enc.h"
 
-static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
+static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
     if (self == NULL || *self == NULL) {
         ERROR("Param is null!\n");
         return -1;
     }
     
-    struct orange_lua_task * task = *self;
+    struct orange_rpc_task * task = *self;
 
     if (orange_jsonrpc_response_delete(&task->jsonrpc_response) != 0) {
         ERROR("Failed to delete sent JSON-RPC response!\n");
@@ -40,8 +42,8 @@ static int _orange_lua_worker_delete_task(struct orange_lua_task ** self) {
     return 0;
 }
 
-static void * _orange_lua_worker_thread(void * _self) {
-    struct orange_lua_worker * self = (struct orange_lua_worker *)(_self);
+static void * _orange_rpc_worker_thread(void * _self) {
+    struct orange_rpc_worker * self = (struct orange_rpc_worker *)(_self);
 
     while (!self->shutdown) {
         pthread_mutex_lock(&self->queue_lock);
@@ -49,7 +51,7 @@ static void * _orange_lua_worker_thread(void * _self) {
         size_t processed_tasks = 0;
 
         while (!list_empty(&self->pending_task_queue)) {
-            struct orange_lua_task * task = list_first_entry(&self->pending_task_queue, struct orange_lua_task, list);
+            struct orange_rpc_task * task = list_first_entry(&self->pending_task_queue, struct orange_rpc_task, list);
             list_del_init(&task->list);
             self->pending_tasks--;
 
@@ -60,16 +62,58 @@ static void * _orange_lua_worker_thread(void * _self) {
 
             struct orange_message * response_message = task->jsonrpc_response->message;
 
+            const size_t object_name_len = strlen(task->object_name);
+
+            struct orange_rpc_id c_impl_id = { 0 };
+            c_impl_id.object_name.ptr = task->object_name;
+            c_impl_id.object_name.len = object_name_len;
+            c_impl_id.method_name.ptr = task->method_name;
+            c_impl_id.method_name.len = strlen(task->method_name);
+
+            size_t c_impl_idx = 0;
+            if (orange_hashmap_find(&self->c_impl_map, &c_impl_id, &c_impl_idx) == 0) {
+                const struct orange_rpc_id * id = orange_hashmap_get_index_key(&self->c_impl_map, c_impl_idx, struct orange_rpc_id);
+                const struct orange_rpc_impl * c_impl = orange_hashmap_get_index_value(&self->c_impl_map, c_impl_idx, struct orange_rpc_impl);
+                if (c_impl->call(id, &task->session, task->args, &response_message->buf) < 0) {
+                    task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
+                    const uint64_t peer = response_message->peer;
+                    const uint32_t res_id = task->jsonrpc_response->id;
+                    orange_jsonrpc_response_delete(&task->jsonrpc_response);
+                    if (orange_jsonrpc_response_new(&task->jsonrpc_response) != 0) {
+                        _orange_rpc_worker_delete_task(&task);
+
+                        pthread_mutex_lock(&self->queue_lock);
+
+                        continue;
+                    }
+                    if (orange_jsonrpc_response_initialize(task->jsonrpc_response, peer) != 0) {
+                        _orange_rpc_worker_delete_task(&task);
+
+                        pthread_mutex_lock(&self->queue_lock);
+
+                        continue;
+                    }
+                    if (orange_jsonrpc_response_enumerate(task->jsonrpc_response, res_id) != 0) {
+                        _orange_rpc_worker_delete_task(&task);
+
+                        pthread_mutex_lock(&self->queue_lock);
+
+                        continue;
+                    }
+                    response_message = task->jsonrpc_response->message;
+                    orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
+                }
+
+                goto finish;
+            }
+
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-            struct orange_string object_name = { .ptr = task->object_name, .len = strlen(task->object_name) };
+            struct orange_string object_name = { .ptr = task->object_name, .len = object_name_len };
 
             size_t out_idx = 0;
-            if (orange_hashmap_find(self->plugins, &object_name, &out_idx) == 0) {
-                struct orange_luaobject * plugin = orange_hashmap_get_index_value(self->plugins, out_idx, struct orange_luaobject);
-
-                if (plugin != NULL) {
-                    orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf);
-                }
+            if (orange_hashmap_find(&self->plugins, &object_name, &out_idx) == 0) {
+                struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->plugins, out_idx, struct orange_luaobject);
+                orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf);
             } else {
                 orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
             }
@@ -101,11 +145,12 @@ static void * _orange_lua_worker_thread(void * _self) {
             }
 #endif
 
+finish:
             if (orange_jsonrpc_response_complete(task->jsonrpc_response) != 0) {
                 ERROR("Failed to complete new JSON-RPC response!\n");
 
                 task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
-                _orange_lua_worker_delete_task(&task);
+                _orange_rpc_worker_delete_task(&task);
 
                 pthread_mutex_lock(&self->queue_lock);
 
@@ -123,7 +168,7 @@ static void * _orange_lua_worker_thread(void * _self) {
 
             orange_server_send(self->websocket_server, task->jsonrpc_response);
 
-            _orange_lua_worker_delete_task(&task);
+            _orange_rpc_worker_delete_task(&task);
             processed_tasks++;
 
             pthread_mutex_lock(&self->queue_lock);
@@ -140,7 +185,7 @@ static void * _orange_lua_worker_thread(void * _self) {
     return NULL;
 }
 
-static int _orange_load_plugins(struct orange_lua_worker * self, const char * path, const char * base_path) {
+static int _orange_load_lua_plugins(struct orange_rpc_worker * self, const char * path, const char * base_path) {
     int ret = 0;
 
     if (base_path == NULL) {
@@ -175,7 +220,7 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
         }
 
         if (ent->d_type == DT_DIR) {
-            ret |= _orange_load_plugins(self, filename, base_path);
+            ret |= _orange_load_lua_plugins(self, filename, base_path);
         } else if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
             const char * extension = strrchr(filename, '.');
             if (extension == NULL) {
@@ -201,17 +246,17 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
 
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
             size_t plugin_idx = 0;
-            if (orange_hashmap_emplace(self->plugins, object_name, NULL, &plugin_idx) != 0) {
+            if (orange_hashmap_emplace(&self->plugins, object_name, NULL, &plugin_idx) != 0) {
                 ERROR("Trying to load plugin for object that already exists in the directory!\n");
                 orange_string_delete(&object_name);
                 continue;
             }
 
-            struct orange_luaobject * plugin = orange_hashmap_get_index_value(self->plugins, plugin_idx, struct orange_luaobject);
+            struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->plugins, plugin_idx, struct orange_luaobject);
             if (orange_luaobject_new(plugin, object_name->ptr) != 0) {
                 ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
 
-                if (orange_hashmap_remove(self->plugins, object_name) != 0) {
+                if (orange_hashmap_remove(&self->plugins, object_name) != 0) {
                     ERROR("Failed to remove plugin that failed to load from map!\n");
                 }
 
@@ -226,7 +271,7 @@ static int _orange_load_plugins(struct orange_lua_worker * self, const char * pa
                     ERROR("Failed to free state for that failed to load!\n");
                 }
 
-                if (orange_hashmap_remove(self->plugins, object_name) != 0) {
+                if (orange_hashmap_remove(&self->plugins, object_name) != 0) {
                     ERROR("Failed to remove plugin that failed to load from map!\n");
                 }
 
@@ -278,21 +323,51 @@ static bool _orange_compare_plugin_name(const void * left, const void * right) {
     const struct orange_string * left_str = (const struct orange_string *)(left);
     const struct orange_string * right_str = (const struct orange_string *)(right);
 
+    if (left_str->len != right_str->len) {
+        return false;
+    }
+
     return strcmp(left_str->ptr, right_str->ptr) == 0;
 }
 
 static uint64_t _orange_hash_plugin_name(const void * key) {
-    const struct orange_string * key_str = (struct orange_string *)(key);
+    const struct orange_string * key_str = (const struct orange_string *)(key);
     return noncryptographic_hash(key_str->ptr, key_str->len);
 }
 
-int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_t websocket_server, const char * plugin_path) {
+static bool _orange_compare_rpc_id(const void * left, const void * right) {
+    const struct orange_rpc_id * left_id = (const struct orange_rpc_id *)(left);
+    const struct orange_rpc_id * right_id = (const struct orange_rpc_id *)(right);
+
+    if (left_id->object_name.len != right_id->object_name.len ||
+        left_id->method_name.len != right_id->method_name.len) {
+        return false;
+    }
+
+    return strcmp(left_id->object_name.ptr, right_id->object_name.ptr) == 0 &&
+        strcmp(left_id->method_name.ptr, right_id->method_name.ptr) == 0;
+}
+
+static uint64_t _orange_hash_rpc_id(const void * key) {
+    const struct orange_rpc_id * key_id = (const struct orange_rpc_id *)(key);
+    uint64_t hash = noncryptographic_hash(key_id->object_name.ptr, key_id->object_name.len);
+    hash ^= noncryptographic_hash(key_id->method_name.ptr, key_id->method_name.len);
+    hash *= 0x9e3779b97f4a7c15ull;
+    hash ^= (hash << 33) | (hash >> 31);
+    hash *= 0xff51afd7ed558ccdull;
+    hash ^= (hash << 29) | (hash >> 35);
+    hash *= 0xc949d7c7509e6557ull;
+    hash ^= (hash << 33) | (hash >> 31);
+    return hash;
+}
+
+int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_t websocket_server, const char * plugin_path) {
     if (out == NULL) {
         ERROR("Param is null!\n");
         return -1;
     }
 
-    struct orange_lua_worker * worker = calloc(1, sizeof(struct orange_lua_worker));
+    struct orange_rpc_worker * worker = calloc(1, sizeof(struct orange_rpc_worker));
     if (worker == NULL) {
         ERROR("Failed to allocate lua worker!\n");
         return -1;
@@ -311,17 +386,55 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
     if (worker->plugin_path == NULL) {
         ERROR("Failed to strdup lua plugin path!\n");
 
+        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_cond_destroy(&worker->task_ready);
+
+        free(worker);
+
+        return -1;
+    }
+
+    if (orange_hashmap_init(&worker->c_impl_map, sizeof(struct orange_rpc_id), sizeof(struct orange_rpc_impl),
+        _orange_compare_rpc_id, _orange_hash_rpc_id) != 0) {
+        ERROR("Failed to create new hashmap for c implementations!\n");
+
+        free(worker->plugin_path);
+
+        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_cond_destroy(&worker->task_ready);
+
+        free(worker);
+
+        return -1;
+    }
+
+    if (orange_rpc_impl_publish_apis(&worker->c_impl_map) != 0) {
+        ERROR("Failed to publish C api implementations!\n");
+
+        orange_hashmap_free(&worker->c_impl_map);
+
+        free(worker->plugin_path);
+
+        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_cond_destroy(&worker->task_ready);
+
         free(worker);
 
         return -1;
     }
 
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-    if (orange_hashmap_new(&worker->plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
-                           _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
+    if (orange_hashmap_init(&worker->plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
+        _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
         ERROR("Failed to create new hashmap for plugins!\n");
 
+        orange_hashmap_free(&worker->c_impl_map);
+
         free(worker->plugin_path);
+
+        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_cond_destroy(&worker->task_ready);
+
         free(worker);
 
         return -1;
@@ -330,15 +443,46 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
 
     if (orange_blob_init(&worker->plugin_signatures,  0) != 0) {
         ERROR("Failed to create blob for plugin signatures!\n");
+
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
+        orange_hashmap_free(&worker->plugins);
+#endif
+        orange_hashmap_free(&worker->c_impl_map);
+
+        free(worker->plugin_path);
+
+        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_cond_destroy(&worker->task_ready);
+
+        free(worker);
+
         return -1;
     }
 
-    _orange_load_plugins(worker, worker->plugin_path, NULL);
+    if (_orange_load_lua_plugins(worker, worker->plugin_path, NULL) != 0) {
+        ERROR("Failed to load lua plugins!\n");
+
+        orange_blob_free(&worker->plugin_signatures);
+
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
+        orange_hashmap_free(&worker->plugins);
+#endif
+        orange_hashmap_free(&worker->c_impl_map);
+
+        free(worker->plugin_path);
+
+        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_cond_destroy(&worker->task_ready);
+
+        free(worker);
+
+        return -1;
+    }
 
     for (size_t i = 0; i < NUM_ORANGE_LUA_WORKER_THREADS; ++i) {
         pthread_t pthread;
 
-        pthread_create(&pthread, NULL, _orange_lua_worker_thread, worker);
+        pthread_create(&pthread, NULL, _orange_rpc_worker_thread, worker);
     }
 
     *out = worker;
@@ -346,38 +490,47 @@ int orange_lua_worker_init(struct orange_lua_worker ** out, const orange_server_
     return 0;
 }
 
-int orange_lua_worker_delete(struct orange_lua_worker ** self) {
+int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     if (self == NULL || *self == NULL) {
         ERROR("Self is null!\n");
         return -1;
     }
 
-    struct orange_lua_worker * worker = *self;
+    struct orange_rpc_worker * worker = *self;
 
     pthread_mutex_lock(&worker->queue_lock);
     worker->shutdown = true;
     pthread_mutex_unlock(&worker->queue_lock);
 
     pthread_mutex_destroy(&worker->queue_lock);
+    pthread_cond_destroy(&worker->task_ready);
 
     orange_blob_free(&worker->plugin_signatures);
 
+    orange_hashmap_for_each_not_empty(&worker->c_impl_map) {
+        struct orange_rpc_id * id = orange_hashmap_get_index_key(&worker->c_impl_map, i, struct orange_rpc_id);
+
+        free(id->object_name.ptr);
+        id->object_name.ptr = NULL;
+
+        free(id->method_name.ptr);
+        id->method_name.ptr = NULL;
+    }
+
+    orange_hashmap_free(&worker->c_impl_map);
+
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-    orange_hashmap_for_each_not_empty(worker->plugins) {
-        struct orange_string * key = orange_hashmap_get_index_key(worker->plugins, i, struct orange_string);
-        struct orange_luaobject * value = orange_hashmap_get_index_value(worker->plugins, i, struct orange_luaobject);
+    orange_hashmap_for_each_not_empty(&worker->plugins) {
+        struct orange_string * key = orange_hashmap_get_index_key(&worker->plugins, i, struct orange_string);
+        struct orange_luaobject * value = orange_hashmap_get_index_value(&worker->plugins, i, struct orange_luaobject);
 
         free(key->ptr);
         key->ptr = NULL;
 
-        if (orange_luaobject_delete(value) != 0) {
-            ERROR("Failed to delete plugin!\n");
-        }
+        orange_luaobject_delete(value);
     }
 
-    if (orange_hashmap_delete(&worker->plugins) != 0) {
-        ERROR("Failed to delete plugin hashmap!\n");
-    }
+    orange_hashmap_free(&worker->plugins);
 #endif
 
     list_del_init(&worker->pending_task_queue);
@@ -390,7 +543,7 @@ int orange_lua_worker_delete(struct orange_lua_worker ** self) {
     return 0;
 }
 
-int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,
+int orange_rpc_worker_create_task(struct orange_rpc_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,
     struct orange_blob * args_blob, const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
 
     if (self == NULL || object_name == NULL || session == NULL || method_name == NULL || args == NULL) {
@@ -398,14 +551,14 @@ int orange_lua_worker_create_task(struct orange_lua_worker ** self, const struct
         return -1;
     }
 
-    struct orange_lua_worker * worker = *self;
+    struct orange_rpc_worker * worker = *self;
 
     if (worker == NULL) {
         ERROR("Worker is null!\n");
         return -1;
     }
 
-    struct orange_lua_task * task = calloc(1, sizeof(struct orange_lua_task));
+    struct orange_rpc_task * task = calloc(1, sizeof(struct orange_rpc_task));
     if (task == NULL) {
         ERROR("Failed to allocate task!\n");
 

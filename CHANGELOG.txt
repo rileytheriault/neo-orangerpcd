@@ -135,4 +135,6 @@
 
 45. Cleaned up project. (commit 9c0d645)
 
-46. Added iwinfo functionality to Lua API. Fixed thread safety of logging functions.
+46. Added iwinfo functionality to Lua API. Fixed thread safety of logging functions. (commit 1487248)
+
+47. Added support for C implementations of RPC methods. Added iwinfo C api.

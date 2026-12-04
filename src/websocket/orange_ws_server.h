@@ -29,6 +29,7 @@
 #include <pthread.h>
 
 #include "orange_server.h"
+#include "utils/hashmap.h"
 
 struct lws_context;
 struct orange_srv_ws {
@@ -43,7 +44,7 @@ struct orange_srv_ws {
 
     pthread_cond_t rx_signal;
 
-    struct orange_hashmap * clients;
+    struct orange_hashmap clients;
 
     uint64_t rx_window_tracker;
     uint64_t rx_window_tracker_last_reset;

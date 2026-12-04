@@ -249,7 +249,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			}
 
 			pthread_mutex_lock(&self->qlock);
-			const bool max_clients_reached = (self->clients->size >= ORANGE_WS_MAX_CLIENTS);
+			const bool max_clients_reached = (self->clients.size >= ORANGE_WS_MAX_CLIENTS);
 			pthread_mutex_unlock(&self->qlock);
 
 			if (max_clients_reached) {
@@ -274,7 +274,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			} while (peer_id == 0);
 
 			size_t client_idx = 0;
-			if (orange_hashmap_emplace(self->clients, &peer_id, NULL, &client_idx) != 0) {
+			if (orange_hashmap_emplace(&self->clients, &peer_id, NULL, &client_idx) != 0) {
 				ERROR("Failed to add client to map!\n");
 
 				pthread_mutex_unlock(&self->qlock);
@@ -282,13 +282,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				return -1;
 			}
 
-			struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, client_idx, struct orange_srv_ws_client_ptr);
+			struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(&self->clients, client_idx, struct orange_srv_ws_client_ptr);
 
 			struct orange_srv_ws_client * client = NULL;
 			if (_orange_srv_ws_client_new(&client) != 0) {
 				ERROR("Failed to create new websocket client!\n");
 
-				orange_hashmap_remove(self->clients, &peer_id);
+				orange_hashmap_remove(&self->clients, &peer_id);
 
 				pthread_mutex_unlock(&self->qlock);
 
@@ -311,7 +311,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				ERROR("Failed to strdup client ip address!\n");
 
 				_orange_srv_ws_client_delete(&client);
-				orange_hashmap_remove(self->clients, &peer_id);
+				orange_hashmap_remove(&self->clients, &peer_id);
 
 				pthread_mutex_unlock(&self->qlock);
 
@@ -350,7 +350,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			_orange_srv_ws_client_delete(&client);
 
-			if (orange_hashmap_remove(self->clients, &peer_id) != 0) {
+			if (orange_hashmap_remove(&self->clients, &peer_id) != 0) {
 				ERROR("Failed to remove client from map!\n");
 			}
 
@@ -720,12 +720,12 @@ static void _websocket_destroy(const orange_server_t server) {
 	pthread_mutex_destroy(&self->rx_window_lock);
 	pthread_cond_destroy(&self->rx_signal);
 
-	orange_hashmap_for_each_not_empty(self->clients) {
-		struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
+	orange_hashmap_for_each_not_empty(&self->clients) {
+		struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(&self->clients, i, struct orange_srv_ws_client_ptr);
 		_orange_srv_ws_client_delete(&client_ptr->client);
 	}
 
-	if (orange_hashmap_delete(&self->clients) != 0) {
+	if (orange_hashmap_free(&self->clients) != 0) {
 		ERROR("Failed to delete client map!\n");
 	}
 
@@ -890,7 +890,7 @@ static void * _websocket_server_thread(void * _self) {
 
 			pthread_mutex_lock(&self->qlock);
 
-			const size_t num_clients = self->clients->size;
+			const size_t num_clients = self->clients.size;
 			if (num_clients == 0) {
 				pthread_mutex_unlock(&self->qlock);
 				continue;
@@ -898,12 +898,12 @@ static void * _websocket_server_thread(void * _self) {
 
 			size_t clients_served = 0;
 
-			orange_hashmap_for_each_not_empty(self->clients) {
+			orange_hashmap_for_each_not_empty(&self->clients) {
 				if (clients_served >= num_clients) {
 					break;
 				}
 
-				const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
+				const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(&self->clients, i, struct orange_srv_ws_client_ptr);
 
 				if (client_ptr->client == NULL) {
 					continue;
@@ -948,8 +948,8 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 	if (message->peer == 0) {
 		pthread_mutex_lock(&self->qlock);
 
-		orange_hashmap_for_each_not_empty(self->clients) {
-			const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
+		orange_hashmap_for_each_not_empty(&self->clients) {
+			const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(&self->clients, i, struct orange_srv_ws_client_ptr);
 			struct orange_srv_ws_client * client = client_ptr->client;
 
 			if (client == NULL) {
@@ -1000,13 +1000,13 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 		pthread_mutex_lock(&self->qlock);
 
 		size_t client_idx = 0;
-		if (orange_hashmap_find(self->clients, &message->peer, &client_idx) != 0) {
+		if (orange_hashmap_find(&self->clients, &message->peer, &client_idx) != 0) {
 			pthread_mutex_unlock(&self->qlock);
 
 			return -1;
 		}
 
-		const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, client_idx, struct orange_srv_ws_client_ptr);
+		const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(&self->clients, client_idx, struct orange_srv_ws_client_ptr);
 		struct orange_srv_ws_client * client = client_ptr->client;
 
 		pthread_mutex_lock(&client->lock);
@@ -1134,16 +1134,16 @@ static int64_t _websocket_recv(const orange_server_t server, const uint64_t time
 		size_t clients = 0;
 		size_t empty_clients = 0;
 
-		if (self->clients->size == 0) {
+		if (self->clients.size == 0) {
 			break;
 		}
 
-		orange_hashmap_for_each_not_empty(self->clients) {
-			if (clients >= self->clients->size) {
+		orange_hashmap_for_each_not_empty(&self->clients) {
+			if (clients >= self->clients.size) {
 				break;
 			}
 
-			const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(self->clients, i, struct orange_srv_ws_client_ptr);
+			const struct orange_srv_ws_client_ptr * client_ptr = orange_hashmap_get_index_value(&self->clients, i, struct orange_srv_ws_client_ptr);
 			struct orange_srv_ws_client * client = client_ptr->client;
 
 			if (client == NULL) {
@@ -1241,7 +1241,7 @@ orange_server_t orange_ws_server_new() {
 	self->rx_window_tracker_last_reset = 0;
 	self->logged_overload = false;
 
-	if (orange_hashmap_new(&self->clients, sizeof(uint64_t), sizeof(struct orange_srv_ws_client_ptr), _cmp_peer_id, _hash_peer_id) != 0) {
+	if (orange_hashmap_init(&self->clients, sizeof(uint64_t), sizeof(struct orange_srv_ws_client_ptr), _cmp_peer_id, _hash_peer_id) != 0) {
 		ERROR("Failed to create new hashmap for clients!\n");
 
 		free(self->protocols);

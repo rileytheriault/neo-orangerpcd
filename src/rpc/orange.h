@@ -28,7 +28,7 @@
 
 #include <pthread.h>
 
-#include "lua/orange_lua_worker.h"
+#include "orange_rpc_worker.h"
 
 #define ORANGE_SERVER_CHALLENGE_LENGTH 64
 
@@ -44,14 +44,14 @@ struct orange_lockout {
 };
 
 struct orange_authentication_state {
-	struct orange_hashmap * challenges;
-	struct orange_hashmap * lockouts;
+	struct orange_hashmap challenges;
+	struct orange_hashmap lockouts;
 	uint8_t server_seed[32];
 };
 
 struct orange {
-	struct orange_hashmap * users;
-	struct orange_hashmap * sessions;
+	struct orange_hashmap users;
+	struct orange_hashmap sessions;
 
 	char * plugin_path;
 	char * acl_path;
@@ -60,7 +60,7 @@ struct orange {
 
 	struct orange_authentication_state * authentication_state;
 
-	struct orange_lua_worker * lua_worker;
+	struct orange_rpc_worker * lua_worker;
 };
 
 enum orange_shadow_hash_type {
@@ -72,7 +72,7 @@ enum orange_shadow_hash_type {
 struct orange* orange_new(const char * plugin_path, const char * acl_dir);
 void orange_delete(struct orange ** _self);
 
-int orange_init_lua_worker(struct orange * self, orange_server_t websocker_server);
+int orange_init_rpc_worker(struct orange * self, orange_server_t websocker_server);
 
 int orange_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_blob * response_buffer);
 

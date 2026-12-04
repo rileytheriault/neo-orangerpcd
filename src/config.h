@@ -55,18 +55,27 @@
 #define ORANGE_LOCKOUT_MAX_ATTEMPTS 5
 
 /* ===================
- * Lua
+ * RPC C Impl
  * =================== */
-#ifndef ORANGE_WITH_DEPRECATED_LUA_API
-//#define ORANGE_WITH_DEPRECATED_LUA_API
-#endif
 
+#define ORANGE_WITH_IWINFO_RPC_IMPL
+
+/* ===================
+ * Lua API
+ * =================== */
+
+//#define ORANGE_WITH_DEPRECATED_LUA_API
+#define ORANGE_WITH_LUA_IWINFO_API
+
+/* ===================
+ * Misc
+ * =================== */
 #ifndef ORANGE_WITH_UBUS
 //#define ORANGE_WITH_UBUS
 #endif
 
 #ifndef ORANGE_WITH_IWINFO
-#define ORANGE_WITH_IWINFO
+//#define ORANGE_WITH_IWINFO
 #endif
 
 #endif //ORANGERPCD_CONFIG_H

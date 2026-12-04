@@ -62,15 +62,15 @@ static int _rpcmsg_parse_message(const struct orange_blob * message, uint32_t * 
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .name = "jsonrpc", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL },
-		{ .name = "id", .type = ORANGE_BLOB_FIELD_INT32, .value = NULL },
-		{ .name = "method", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL },
-		{ .name = "params", .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL }
+		{ .name = "jsonrpc", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
+		{ .name = "id", .type = ORANGE_BLOB_FIELD_INT32, .value = NULL, .required = true },
+		{ .name = "method", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
+		{ .name = "params", .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL, .required = true }
 	};
 
 	const struct orange_blob_field * blob = orange_blob_field_first_child(orange_blob_head(message));
 
-	if (orange_blob_field_parse_table_values(blob, policy, 4, true) != 0) {
+	if (orange_blob_field_parse_table_values(blob, policy, 4) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_REQUEST);
 
 		return -1;
@@ -123,13 +123,13 @@ static int _rpcmsg_parse_call(const struct orange_blob_field * params, const cha
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // sid
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // object
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // method
-		{ .type = ORANGE_BLOB_FIELD_TABLE, .value = NULL } // args
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // sid
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // object
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // method
+		{ .type = ORANGE_BLOB_FIELD_TABLE, .value = NULL, .required = true } // args
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 4, true) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 4) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -170,11 +170,11 @@ static int _rpcmsg_parse_list(const struct orange_blob_field * params, const cha
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // sid
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL } // path
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // sid
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true } // path
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 2, true) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 2) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -213,10 +213,10 @@ static int _rpcmsg_parse_challenge(const struct orange_blob_field * params, cons
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL } // username
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true } // username
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 1) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -262,13 +262,13 @@ static int _rpcmsg_parse_login(const struct orange_blob_field * params, const ch
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // username
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // challenge response
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // client challenge
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL } // totp response
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // username
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // challenge response
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // client challenge
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = false } // totp response
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 4, false) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 4) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -350,10 +350,10 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 	}
 
 	struct orange_blob_policy policy[] = {
-		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL }, // sid
+		{ .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // sid
 	};
 
-	if (orange_blob_field_parse_array_values(params, policy, 1, true) != 0) {
+	if (orange_blob_field_parse_array_values(params, policy, 1) != 0) {
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INVALID_PARAMS);
 
 		return -1;
@@ -380,7 +380,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 	struct orange_jsonrpc_response ** outgoing_response, struct orange_srv_ws_client * client) {
 	struct timespec tss, tse;
 
-	if (self == NULL || incoming_message == NULL || outgoing_response == NULL) {
+	if (self == NULL || incoming_message == NULL || outgoing_response == NULL || client == NULL) {
 		ERROR("Param is null!\n");
 		return -1;
 	}
@@ -622,7 +622,7 @@ int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct oran
 
 	pthread_mutex_init(&self->lock, NULL);
 
-	if (orange_init_lua_worker(self->ctx, server) != 0) {
+	if (orange_init_rpc_worker(self->ctx, server) != 0) {
 		ERROR("Failed to initialize lua worker!\n");
 		return -1;
 	}

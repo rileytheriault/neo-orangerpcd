@@ -133,8 +133,9 @@ int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, con
     }
 
     orange_blob_put_string(&message->buf, "id");
-    orange_blob_put_int(&message->buf, request_id);
+    orange_blob_put_u32(&message->buf, request_id);
 
+    self->id = request_id;
     self->status = JSONRPC_RESPONSE_STATUS_ENUMERATED;
 
     return 0;

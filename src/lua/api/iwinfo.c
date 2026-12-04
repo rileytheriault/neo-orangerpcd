@@ -7,6 +7,7 @@
 #include "iwinfo.h"
 
 #ifdef ORANGE_WITH_IWINFO
+#ifdef ORANGE_WITH_LUA_IWINFO_API
 
 #include <dirent.h>
 #include <iwinfo.h>
@@ -463,7 +464,7 @@ static int l_iwinfo_scan(lua_State * L) {
 
     char buf[IWINFO_BUFSIZE] = { 0 };
     int len = 0;
-    if (iwinfo->scanlist(ifname, buf, &len) != 0 || len < sizeof(struct iwinfo_scanlist_entry) || (size_t)(len) > sizeof(buf)) {
+    if (iwinfo->scanlist(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call scanlist!\n");
 
         iwinfo_finish();
@@ -508,7 +509,7 @@ static int l_iwinfo_scan(lua_State * L) {
         lua_pushstring(L, IWINFO_OPMODE_NAMES[entry->mode]);
         lua_settable(L, -3);
 
-        const int band = iwinfo_band2ghz(entry->band);
+        const uint32_t band = iwinfo_band2ghz(entry->band);
         if (band > 0) {
             lua_pushstring(L, "band");
             lua_pushinteger(L, (lua_Integer)(band));
@@ -638,18 +639,9 @@ static int l_iwinfo_assoclist(lua_State * L) {
         return 1;
     }
 
-    struct ether_addr mac_ether_addr = { 0 };
-    const struct ether_addr * mac_addr = NULL;
-
-    if (mac != NULL) {
-        if (ether_aton_r(mac, &mac_ether_addr) != NULL) {
-            mac_addr = &mac_ether_addr;
-        }
-    }
-
     char buf[IWINFO_BUFSIZE] = { 0 };
     int len = 0;
-    if (iwinfo->assoclist(ifname, buf, &len) != 0 || len < sizeof(struct iwinfo_assoclist_entry) || (size_t)(len) > sizeof(buf)) {
+    if (iwinfo->assoclist(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call assoclist!\n");
 
         iwinfo_finish();
@@ -657,6 +649,15 @@ static int l_iwinfo_assoclist(lua_State * L) {
 
         lua_pushnil(L);
         return 1;
+    }
+
+    struct ether_addr mac_ether_addr = { 0 };
+    const struct ether_addr * mac_addr = NULL;
+
+    if (mac != NULL) {
+        if (ether_aton_r(mac, &mac_ether_addr) != NULL) {
+            mac_addr = &mac_ether_addr;
+        }
     }
 
     lua_newtable(L);
@@ -819,7 +820,7 @@ static int l_iwinfo_freqlist(lua_State * L) {
 
     char buf[IWINFO_BUFSIZE] = { 0 };
     int len = 0;
-    if (iwinfo->freqlist(ifname, buf, &len) != 0 || len < sizeof(struct iwinfo_freqlist_entry) || (size_t)(len) > sizeof(buf)) {
+    if (iwinfo->freqlist(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call freqlist!\n");
 
         iwinfo_finish();
@@ -903,7 +904,7 @@ static int l_iwinfo_txpowerlist(lua_State * L) {
 
     char buf[IWINFO_BUFSIZE] = { 0 };
     int len = 0;
-    if (iwinfo->txpwrlist(ifname, buf, &len) != 0 || len < sizeof(struct iwinfo_txpwrlist_entry) || (size_t)(len) > sizeof(buf)) {
+    if (iwinfo->txpwrlist(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call freqlist!\n");
 
         iwinfo_finish();
@@ -982,7 +983,7 @@ static int l_iwinfo_countrylist(lua_State * L) {
 
     char buf[IWINFO_BUFSIZE] = { 0 };
     int len = 0;
-    if (iwinfo->countrylist(ifname, buf, &len) != 0 || len < sizeof(struct iwinfo_country_entry) || (size_t)(len) > sizeof(buf)) {
+    if (iwinfo->countrylist(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call countrylist!\n");
 
         iwinfo_finish();
@@ -1021,12 +1022,6 @@ static int l_iwinfo_countrylist(lua_State * L) {
         }
 
         if (lua_checkstack(L, 16) != 1) {
-            iwinfo_finish();
-            pthread_mutex_unlock(&g_iwinfo_lock);
-
-            ERROR("Failed to grow lua stack!\n");
-            luaL_error(L, "Failed to grow lua stack!");
-        }if (lua_checkstack(L, 16) != 1) {
             iwinfo_finish();
             pthread_mutex_unlock(&g_iwinfo_lock);
 
@@ -1087,7 +1082,7 @@ static int l_iwinfo_survey(lua_State * L) {
 
     char buf[IWINFO_BUFSIZE] = { 0 };
     int len = 0;
-    if (iwinfo->survey(ifname, buf, &len) != 0 || len < sizeof(struct iwinfo_survey_entry) || (size_t)(len) > sizeof(buf)) {
+    if (iwinfo->survey(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call survey!\n");
 
         iwinfo_finish();
@@ -1218,4 +1213,5 @@ void orange_lua_publish_iwinfo_api(lua_State * L) {
     lua_setglobal(L, "IWINFO");
 }
 
+#endif
 #endif

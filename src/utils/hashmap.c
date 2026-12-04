@@ -199,8 +199,9 @@ static int _check_rehash(struct orange_hashmap * self) {
     return 0;
 }
 
-int orange_hashmap_new(struct orange_hashmap ** self, const size_t key_size, const size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *)) {
-    if (self == NULL || key_size == 0 || value_size == 0 || equ == NULL || hash == NULL) {
+int orange_hashmap_new(struct orange_hashmap ** self, const size_t key_size, const size_t value_size,
+                       bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *)) {
+    if (self == NULL || key_size == 0 || equ == NULL || hash == NULL) {
         return -1;
     }
 
@@ -266,24 +267,80 @@ int orange_hashmap_delete(struct orange_hashmap ** self) {
     return 0;
 }
 
-int orange_hashmap_resize(struct orange_hashmap * self, const size_t new_capacity) {
-    return _do_rehash(self, new_capacity);
-}
-
-int orange_hashmap_find(const struct orange_hashmap * self, const void * key, size_t * out_idx) {
-    if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t value_size,
+                        bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *)) {
+    if (hashmap == NULL || key_size == 0 || equ == NULL || hash == NULL) {
         return -1;
     }
 
-    const uint64_t hash = self->hash(key);
+    const size_t item_size = key_size + value_size;
+
+    hashmap->controls = calloc(ORANGE_HASHMAP_STARTING_SIZE, sizeof(uint8_t));
+    if (hashmap->controls == NULL) {
+        return -1;
+    }
+
+    hashmap->slots = calloc(ORANGE_HASHMAP_STARTING_SIZE, item_size);
+    if (hashmap->slots == NULL) {
+        return -1;
+    }
+
+    memset(hashmap->controls, ORANGE_HASHMAP_EMPTY, ORANGE_HASHMAP_STARTING_SIZE);
+
+    hashmap->size = 0;
+    hashmap->capacity = ORANGE_HASHMAP_STARTING_SIZE;
+    hashmap->tombstones = 0;
+    hashmap->key_size = key_size;
+    hashmap->value_size = value_size;
+    hashmap->equ = equ;
+    hashmap->hash = hash;
+
+    return 0;
+}
+
+int orange_hashmap_free(struct orange_hashmap * hashmap) {
+    if (hashmap == NULL) {
+        return -1;
+    }
+
+    if (hashmap->controls != NULL) {
+        free(hashmap->controls);
+        hashmap->controls = NULL;
+    }
+
+    if (hashmap->slots != NULL) {
+        free(hashmap->slots);
+        hashmap->slots = NULL;
+    }
+
+    hashmap->size = 0;
+    hashmap->capacity = 0;
+    hashmap->tombstones = 0;
+
+    return 0;
+}
+
+int orange_hashmap_resize(struct orange_hashmap * hashmap, const size_t new_capacity) {
+    if (hashmap->capacity < new_capacity) {
+        return -1;
+    }
+    return _do_rehash(hashmap, new_capacity);
+}
+
+int orange_hashmap_find(const struct orange_hashmap * hashmap, const void * key, size_t * out_idx) {
+    if (hashmap == NULL || key == NULL || out_idx == NULL || hashmap->capacity == 0 || hashmap->controls == NULL || hashmap->slots == NULL) {
+        return -1;
+    }
+
+    const uint64_t hash = hashmap->hash(key);
     const uint8_t target_h2 = _get_h2(hash);
 
-    const size_t mask = self->capacity - 1;
+    const size_t mask = hashmap->capacity - 1;
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
     uint8_t out_h2 = 0xfe;
 
-    if (_probe(self, key, idx, target_h2, out_idx, &out_h2) == 0) {
+    if (_probe(hashmap, key, idx, target_h2, out_idx, &out_h2) == 0) {
         return 0;
     }
 
@@ -294,103 +351,103 @@ int orange_hashmap_find(const struct orange_hashmap * self, const void * key, si
     return -1;
 }
 
-int orange_hashmap_emplace(struct orange_hashmap * self, const void * key, const void /* nullable */ * value, size_t * out_idx) {
-    if (self == NULL || key == NULL || out_idx == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+int orange_hashmap_emplace(struct orange_hashmap * hashmap, const void * key, const void /* nullable */ * value, size_t * out_idx) {
+    if (hashmap == NULL || key == NULL || out_idx == NULL || hashmap->capacity == 0 || hashmap->controls == NULL || hashmap->slots == NULL) {
         ERROR("Param is null!\n");
         return -1;
     }
 
-    if (_check_rehash(self) != 0) {
+    if (_check_rehash(hashmap) != 0) {
         ERROR("_check_rehash returned non 0 status code!\n");
         return -1;
     }
 
-    const uint64_t hash = self->hash(key);
+    const uint64_t hash = hashmap->hash(key);
     const uint8_t target_h2 = _get_h2(hash);
 
-    const size_t mask = self->capacity - 1;
+    const size_t mask = hashmap->capacity - 1;
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
     uint8_t out_h2 = 0xfe;
 
-    if (_probe(self, key, idx, target_h2, out_idx, &out_h2) != 1) {
+    if (_probe(hashmap, key, idx, target_h2, out_idx, &out_h2) != 1) {
         return 1;
     }
 
-    memcpy(orange_hashmap_get_index_key(self, *out_idx, void), key, self->key_size);
+    memcpy(orange_hashmap_get_index_key(hashmap, *out_idx, void), key, hashmap->key_size);
     if (value != NULL) {
-        memcpy(orange_hashmap_get_index_value(self, *out_idx, void), value, self->value_size);
+        memcpy(orange_hashmap_get_index_value(hashmap, *out_idx, void), value, hashmap->value_size);
     }
 
-    self->controls[*out_idx] = target_h2;
-    self->size++;
+    hashmap->controls[*out_idx] = target_h2;
+    hashmap->size++;
 
     if (out_h2 == ORANGE_HASHMAP_DELETED) {
-        self->tombstones--;
+        hashmap->tombstones--;
     }
 
     return 0;
 }
 
-int orange_hashmap_remove(struct orange_hashmap * self, const void * key) {
-    if (self == NULL || key == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+int orange_hashmap_remove(struct orange_hashmap * hashmap, const void * key) {
+    if (hashmap == NULL || key == NULL || hashmap->capacity == 0 || hashmap->controls == NULL || hashmap->slots == NULL) {
         ERROR("Param is null!\n");
         return -1;
     }
 
-    if (self->size == 0) {
+    if (hashmap->size == 0) {
         ERROR("Size is 0!\n");
         return -1;
     }
 
-    const uint64_t hash = self->hash(key);
+    const uint64_t hash = hashmap->hash(key);
     const uint8_t target_h2 = _get_h2(hash);
 
-    const size_t mask = self->capacity - 1;
+    const size_t mask = hashmap->capacity - 1;
     const size_t idx = (size_t)(hash & (uint64_t)(mask));
 
     size_t out_idx = 0;
     uint8_t out_h2 = 0xfe;
 
-    if (_probe(self, key, idx, target_h2, &out_idx, &out_h2) != 0) {
+    if (_probe(hashmap, key, idx, target_h2, &out_idx, &out_h2) != 0) {
         return 1;
     }
 
-    sha256_explicit_bzero(orange_hashmap_get_index_key(self, out_idx, void), self->key_size + self->value_size);
+    sha256_explicit_bzero(orange_hashmap_get_index_key(hashmap, out_idx, void), hashmap->key_size + hashmap->value_size);
 
-    self->controls[out_idx] = ORANGE_HASHMAP_DELETED;
-    self->size--;
-    self->tombstones++;
-
-    return 0;
-}
-
-int orange_hashmap_erase(struct orange_hashmap * self) {
-    if (self == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
-        ERROR("Param is null!\n");
-        return -1;
-    }
-
-    memset(self->controls, ORANGE_HASHMAP_EMPTY, self->capacity);
-    sha256_explicit_bzero(self->slots, self->capacity * (self->key_size + self->value_size));
-
-    self->size = 0;
-    self->tombstones = 0;
+    hashmap->controls[out_idx] = ORANGE_HASHMAP_DELETED;
+    hashmap->size--;
+    hashmap->tombstones++;
 
     return 0;
 }
 
-int orange_hashmap_remove_index(struct orange_hashmap * self, const size_t idx) {
-    if (self == NULL || self->capacity == 0 || self->controls == NULL || self->slots == NULL) {
+int orange_hashmap_erase(struct orange_hashmap * hashmap) {
+    if (hashmap == NULL || hashmap->capacity == 0 || hashmap->controls == NULL || hashmap->slots == NULL) {
         ERROR("Param is null!\n");
         return -1;
     }
 
-    sha256_explicit_bzero(orange_hashmap_get_index_key(self, idx, void), self->key_size + self->value_size);
+    memset(hashmap->controls, ORANGE_HASHMAP_EMPTY, hashmap->capacity);
+    sha256_explicit_bzero(hashmap->slots, hashmap->capacity * (hashmap->key_size + hashmap->value_size));
 
-    self->controls[idx] = ORANGE_HASHMAP_DELETED;
-    self->size--;
-    self->tombstones++;
+    hashmap->size = 0;
+    hashmap->tombstones = 0;
+
+    return 0;
+}
+
+int orange_hashmap_remove_index(struct orange_hashmap * hashmap, const size_t idx) {
+    if (hashmap == NULL || hashmap->capacity == 0 || hashmap->controls == NULL || hashmap->slots == NULL) {
+        ERROR("Param is null!\n");
+        return -1;
+    }
+
+    sha256_explicit_bzero(orange_hashmap_get_index_key(hashmap, idx, void), hashmap->key_size + hashmap->value_size);
+
+    hashmap->controls[idx] = ORANGE_HASHMAP_DELETED;
+    hashmap->size--;
+    hashmap->tombstones++;
 
     return 0;
 }
