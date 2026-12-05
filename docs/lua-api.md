@@ -34,6 +34,9 @@ This is the documentation for the lua functionality interface.
 ### FILE
 - string FILE.read(string directory, string filename)
 
+### SYSTEM
+- bool SYSTEM.reboot()
+
 ### HASH
 - string HASH.md5(string input)
 - string HASH.sha1(string input)

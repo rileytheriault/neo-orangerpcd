@@ -44,6 +44,7 @@
 
 #include "utils/internal.h"
 #include "orange_lua.h"
+#include "api/system.h"
 
 #define JUCI_LUA_LIB_PATH "/usr/lib/orange/lib/"
 
@@ -69,6 +70,7 @@ static lua_State * _luaobject_create_lua_state() {
 #ifdef ORANGE_WITH_IWINFO
 	orange_lua_publish_iwinfo_api(L);
 #endif
+	orange_lua_publish_system_api(L);
 
 	return L; 
 }

@@ -7,10 +7,12 @@
 
 #include "iwinfo.h"
 #include "ping.h"
+#include "system.h"
 
 int orange_rpc_impl_publish_apis(struct orange_hashmap * method_map) {
     int ret = 0;
     ret |= orange_rpc_impl_publish_ping_api(method_map);
     ret |= orange_rpc_impl_publish_iwinfo_api(method_map);
+    ret |= orange_rpc_impl_publish_system_api(method_map);
     return ret;
 }

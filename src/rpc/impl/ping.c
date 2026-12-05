@@ -5,7 +5,7 @@
 
 #include "ping.h"
 
-#include "rpc/impl/orange_rpc_impl.h"
+#include "orange_rpc_impl.h"
 
 static int r_juci_ping(const struct orange_rpc_id * id, const struct orange_session * session,
                        const struct orange_blob_field * args, struct orange_blob * blob) {

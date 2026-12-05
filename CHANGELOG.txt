@@ -137,4 +137,6 @@
 
 46. Added iwinfo functionality to Lua API. Fixed thread safety of logging functions. (commit 1487248)
 
-47. Added support for C implementations of RPC methods. Added iwinfo C api.
+47. Added support for C implementations of RPC methods. Added iwinfo C api. (commit 13d8d1f)
+
+48. Improved base 10 ASCII integer encoding. Added system api to RPC and Lua apis.
