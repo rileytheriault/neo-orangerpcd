@@ -3,8 +3,8 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#ifndef ORANGERPCD_IMPL_IWINFO_H
-#define ORANGERPCD_IMPL_IWINFO_H
+#ifndef ORANGERPCD_RPC_IMPL_IWINFO_H
+#define ORANGERPCD_RPC_IMPL_IWINFO_H
 
 #include "config.h"
 
@@ -18,4 +18,4 @@ int orange_rpc_impl_publish_iwinfo_api(struct orange_hashmap * method_map);
 #endif
 #endif
 
-#endif //ORANGERPCD_IMPL_IWINFO_H
+#endif //ORANGERPCD_RPC_IMPL_IWINFO_H

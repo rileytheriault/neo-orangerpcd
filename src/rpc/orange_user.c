@@ -164,6 +164,23 @@ static int _revoke_acl(const struct orange_user * self, const char * scope, cons
 	return 0;
 }
 
+static bool _is_whitespace(const char c) {
+	switch (c) {
+		case ' ': {
+			return true;
+		} case '\t': {
+			return true;
+		}
+		default: {
+			return false;
+		}
+	}
+}
+
+static bool _is_valid_character(const char c) {
+	return c >= '!' && c <= '~';
+}
+
 static int _load_acl_file(struct orange_user * user, const char * acl_path) {
 	if (user == NULL || acl_path == NULL) {
 		ERROR("Param is null!\n");
@@ -184,63 +201,166 @@ static int _load_acl_file(struct orange_user * user, const char * acl_path) {
 
 		line_number++;
 
-		if (strcspn(line, " ") == 0) {
+		if (strcspn(line, " \t") == 0) {
 			continue;
 		}
 
 		char * line_copy = strdup(line);
 		if (line_copy == NULL) {
 			ERROR("Failed to strdup line!\n");
-
 			fclose(acl_file);
-
 			return -1;
 		}
 
-		char * save_ptr = NULL;
-		char * scope = strtok_r(line_copy, " ", &save_ptr);
-		if (scope == NULL || strlen(scope) == 0) {
+		char * c = line_copy;
+		for (; _is_whitespace(*c); ++c) {
+
+		}
+
+		// Skip comments
+		if (*c == '/' && *(c + 1) == '/') {
+			free(line_copy);
+			continue;
+		}
+
+		if (!_is_valid_character(*c)) {
 			ERROR("Failed to parse acl scope on line %zu of acl file %s!\n", line_number, acl_path);
-
 			free(line_copy);
-
 			continue;
 		}
 
-		char * object = strtok_r(NULL, " ", &save_ptr);
-		if (object == NULL || strlen(object) == 0) {
+		char * scope = c;
+		c++;
+
+		for (; _is_valid_character(*c); ++c) {
+
+		}
+
+		if (!_is_whitespace(*c)) {
+			ERROR("Failed to parse acl scope on line %zu of acl file %s!\n", line_number, acl_path);
+			free(line_copy);
+			continue;
+		}
+
+		*c = '\0';
+		c++;
+
+		for (; _is_whitespace(*c); ++c) {
+
+		}
+
+		if (!_is_valid_character(*c)) {
 			ERROR("Failed to parse object name on line %zu of acl file %s!\n", line_number, acl_path);
-
 			free(line_copy);
-
 			continue;
 		}
 
-		char * method = strtok_r(NULL, " ", &save_ptr);
-		if (method == NULL || strlen(method) == 0) {
+		char * object = c;
+		c++;
+
+		for (; _is_valid_character(*c); ++c) {
+
+		}
+
+		if (!_is_whitespace(*c)) {
+			ERROR("Failed to parse object name on line %zu of acl file %s!\n", line_number, acl_path);
+			free(line_copy);
+			continue;
+		}
+
+		*c = '\0';
+		c++;
+
+		for (; _is_whitespace(*c); ++c) {
+
+		}
+
+		if (!_is_valid_character(*c)) {
 			ERROR("Failed to parse method name on line %zu of acl file %s!\n", line_number, acl_path);
-
 			free(line_copy);
-
 			continue;
 		}
 
-		char * permissions = strtok_r(NULL, " ", &save_ptr);
-		if (permissions == NULL || strlen(permissions) == 0) {
+		char * method = c;
+		c++;
+
+		for (; _is_valid_character(*c); ++c) {
+
+		}
+
+		if (!_is_whitespace(*c)) {
+			ERROR("Failed to parse method name on line %zu of acl file %s!\n", line_number, acl_path);
+			free(line_copy);
+			continue;
+		}
+
+		*c = '\0';
+		c++;
+
+		for (; _is_whitespace(*c); ++c) {
+
+		}
+
+		if (!_is_valid_character(*c)) {
 			ERROR("Failed to parse permissions on line %zu of acl file %s!\n", line_number, acl_path);
-
 			free(line_copy);
-
 			continue;
 		}
 
-		if (scope[0] == '!') {
+		char * permissions = c;
+		c++;
+
+		for (; _is_valid_character(*c); ++c) {
+
+		}
+
+		bool valid = false;
+
+		if (_is_whitespace(*c)) {
+			*c = '\0';
+			c++;
+
+			for (; _is_whitespace(*c); ++c) {
+
+			}
+
+			valid = true;
+		}
+
+		if (*c == '/') {
+			if (*(c + 1) != '/') {
+				if (valid) {
+					ERROR("Trailing garbage on line %zu of acl file %s! Comments require two '/' characters.\n", line_number, acl_path);
+					free(line_copy);
+					continue;
+				}
+
+				ERROR("Failed to parse permissions on line %zu of acl file %s! Comments require two '/' characters.\n", line_number, acl_path);
+				free(line_copy);
+				continue;
+			}
+			*c = '\0';
+		} else if (*c != '\0' && !valid) {
+			if (valid) {
+				ERROR("Trailing garbage on line %zu of acl file %s! Comment it out with '//' and it will be ignored.\n", line_number, acl_path);
+				free(line_copy);
+				continue;
+			}
+
+			ERROR("Failed to parse permissions on line %zu of acl file %s!\n", line_number, acl_path);
+			free(line_copy);
+			continue;
+		}
+
+		if (*scope == '!') {
+			TRACE("Revoking acl '%s %s %s %s' from acl file %s\n", scope, object, method, permissions, acl_path);
 			if (_revoke_acl(user, scope, object, method, permissions) != 0) {
-				ERROR("Failed to revoke session acl '%s %s %s %s'\n", scope, object, method, permissions);
+				ERROR("Failed to revoke session acl '%s %s %s %s' from acl file %s!\n", scope, object, method, permissions, acl_path);
 			}
 		} else {
+			TRACE("Granting acl '%s %s %s %s' from acl file %s\n", scope, object, method, permissions, acl_path);
 			if (_grant_acl(user, scope, object, method, permissions) != 0) {
-				ERROR("Failed to grant user acl '%s %s %s %s'\n", scope, object, method, permissions);
+				ERROR("Failed to grant user acl '%s %s %s %s' from acl file %s!\n", scope, object, method, permissions, acl_path);
 			}
 		}
 
@@ -258,13 +378,21 @@ static int _load_user_acls(struct orange_user * user, const char * directory, co
 		return -1;
 	}
 
-	char glob_path[PATH_MAX + 1];
-	if (strlen(directory) + strlen(acl_name) + 5 > sizeof(glob_path)) {
+	char glob_path[PATH_MAX + 1] = { 0 };
+	const size_t dir_path_len = strlen(directory);
+	const size_t acl_name_len = strlen(acl_name);
+	if (dir_path_len + acl_name_len + 5 > sizeof(glob_path)) {
 		ERROR("Glob path too long for buffer!\n");
 		return -1;
 	}
 
-	const int snprintf_ret = snprintf(glob_path, sizeof(glob_path), "%s/%s.acl", directory, acl_name);
+	int snprintf_ret;
+	if (directory[dir_path_len - 1] == '/') {
+		snprintf_ret = snprintf(glob_path, sizeof(glob_path), "%s%s.acl", directory, acl_name);
+	} else {
+		snprintf_ret = snprintf(glob_path, sizeof(glob_path), "%s/%s.acl", directory, acl_name);
+	}
+
 	if (snprintf_ret < 0 || snprintf_ret >= sizeof(glob_path)) {
 		ERROR("Failed to format acl path!\n");
 		return -1;

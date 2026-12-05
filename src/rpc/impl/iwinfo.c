@@ -199,7 +199,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_devices(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_devices(const struct orange_rpc_id * id, struct orange_session * session,
                             const struct orange_blob_field * args, struct orange_blob * blob) {
     pthread_mutex_lock(&g_iwinfo_lock);
 
@@ -249,7 +249,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_info(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_info(const struct orange_rpc_id * id, struct orange_session * session,
                          const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -381,7 +381,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_scan(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_scan(const struct orange_rpc_id * id, struct orange_session * session,
                          const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -506,7 +506,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_assoclist(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_assoclist(const struct orange_rpc_id * id, struct orange_session * session,
                               const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
@@ -654,7 +654,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_freqlist(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_freqlist(const struct orange_rpc_id * id, struct orange_session * session,
                              const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -737,7 +737,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_txpowerlist(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_txpowerlist(const struct orange_rpc_id * id, struct orange_session * session,
                                 const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -818,7 +818,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_countrylist(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_countrylist(const struct orange_rpc_id * id, struct orange_session * session,
                                 const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -917,7 +917,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_survey(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_survey(const struct orange_rpc_id * id, struct orange_session * session,
                            const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -994,7 +994,7 @@ error:
     return -1;
 }
 
-static int r_iwinfo_phyname(const struct orange_rpc_id * id, const struct orange_session * session,
+static int r_iwinfo_phyname(const struct orange_rpc_id * id, struct orange_session * session,
                             const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "section", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }

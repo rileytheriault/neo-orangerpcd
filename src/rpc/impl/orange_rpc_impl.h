@@ -97,12 +97,12 @@ struct orange_rpc_id {
 };
 
 struct orange_rpc_impl {
-    int (*call)(const struct orange_rpc_id * id, const struct orange_session * session,
+    int (*call)(const struct orange_rpc_id * id, struct orange_session * session,
         const struct orange_blob_field * args, struct orange_blob * blob);
 };
 
 static int orange_rpc_impl_publish_method(struct orange_hashmap * method_map, const char * object_name, const char * method_name,
-    int (*call)(const struct orange_rpc_id * id, const struct orange_session * session,
+    int (*call)(const struct orange_rpc_id * id, struct orange_session * session,
         const struct orange_blob_field * args, struct orange_blob * blob)) {
 
     struct orange_rpc_id id = { 0 };

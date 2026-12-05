@@ -4,462 +4,14 @@
 //
 
 #include "uci.h"
+#include "shared/uci.h"
 
 #include <uci.h>
 #include <lauxlib.h>
-#include <stdlib.h>
 
-#include "blobpack/orange_blob.h"
-#include "utils/internal.h"
 #include "lua/orange_lua.h"
-
-static void _orange_uci_option_to_blob(const struct uci_option * option, struct orange_blob * buf) {
-    switch (option->type) {
-        case UCI_TYPE_STRING: {
-            orange_blob_put_string(buf, option->v.string);
-            break;
-        }
-        case UCI_TYPE_LIST: {
-            const orange_blob_offset_t array_offset = orange_blob_open_array(buf);
-
-            const struct uci_element * element = NULL;
-            uci_foreach_element(&option->v.list, element) {
-                orange_blob_put_string(buf, element->name);
-            }
-
-            orange_blob_close_array(buf, array_offset);
-            break;
-        }
-        default: {
-            break;
-        }
-    }
-}
-
-static void _orange_uci_section_to_blob(const struct uci_section * section, const char * name, const size_t index, struct orange_blob * buf) {
-    orange_blob_put_string(buf, section->e.name);
-    const orange_blob_offset_t section_table = orange_blob_open_table(buf);
-
-    orange_blob_put_string(buf, ".anonymous");
-    orange_blob_put_bool(buf, section->anonymous);
-    orange_blob_put_string(buf, ".type");
-    orange_blob_put_string(buf, section->type);
-    orange_blob_put_string(buf, ".name");
-    orange_blob_put_string(buf, section->e.name);
-    orange_blob_put_string(buf, ".index");
-    orange_blob_put_int(buf, index);
-
-    struct uci_element * element = NULL;
-    uci_foreach_element(&section->options, element){
-        const struct uci_option * option = uci_to_option(element);
-        orange_blob_put_string(buf, option->e.name);
-        _orange_uci_option_to_blob(option, buf);
-    }
-
-    orange_blob_close_table(buf, section_table);
-}
-
-static void _uci_config_to_blob(const struct uci_package * package, const char * name, struct orange_blob * buf) {
-    struct uci_element * element = NULL;
-    size_t index = 0;
-
-    const orange_blob_offset_t package_table = orange_blob_open_table(buf);
-    orange_blob_put_string(buf, "values");
-
-    const orange_blob_offset_t section_table = orange_blob_open_table(buf);
-    uci_foreach_element(&package->sections, element) {
-        _orange_uci_section_to_blob(uci_to_section(element), element->name, index, buf);
-        index++;
-    }
-
-    orange_blob_close_table(buf, section_table);
-
-    orange_blob_close_table(buf, package_table);
-}
-
-static int _orange_uci_load_config(const char * config, struct orange_blob * buf) {
-    struct uci_context * context = uci_alloc_context();
-    if (context == NULL) {
-        ERROR("Failed to allocate new uci context!\n");
-        return -1;
-    }
-
-    struct uci_package * package = NULL;
-    const struct uci_ptr ptr = { .package = config };
-
-    if (uci_load(context, ptr.package, &package) != 0) {
-        ERROR("Failed to load config for package %s!\n", config);
-    }
-
-    if (package == NULL) {
-        ERROR("Failed to load uci config for package: %s!\n", config);
-        uci_free_context(context);
-        return -1;
-    }
-
-    _uci_config_to_blob(package, config, buf);
-
-    uci_free_context(context);
-
-    return 0;
-}
-
-static int _orange_uci_configs(struct orange_blob * buf) {
-    struct uci_context * context = uci_alloc_context();
-    if (context == NULL) {
-        ERROR("Failed to allocate new uci context!\n");
-        return -1;
-    }
-
-    char ** configs = NULL;
-
-    if (uci_list_configs(context, &configs) != UCI_OK || configs == NULL) {
-        ERROR("Failed to list uci configs!\n");
-
-        uci_free_context(context);
-
-        return -1;
-    }
-
-    const orange_blob_offset_t result_table = orange_blob_open_table(buf);
-    orange_blob_put_string(buf, "configs");
-
-    const orange_blob_offset_t configs_array = orange_blob_open_array(buf);
-
-    for (char ** ptr = configs; *ptr != NULL; ++ptr) {
-        orange_blob_put_string(buf, *ptr);
-    }
-
-    if (configs != NULL) {
-        free(configs);
-    }
-
-    orange_blob_close_array(buf, configs_array);
-    orange_blob_close_table(buf, result_table);
-
-    uci_free_context(context);
-
-    return 0;
-}
-
-static int _orange_uci_modify_options(struct uci_package * package, struct uci_section * section, const struct orange_blob_field * modified_section,
-    struct uci_context * context, const bool exist_ok, const bool create_if_not_exist) {
-
-    int ret = 0;
-
-    const struct orange_blob_field * modified_option_key = NULL;
-    const struct orange_blob_field * modified_option_value = NULL;
-
-    orange_blob_field_for_each_kv(modified_section, modified_option_key, modified_option_value) {
-        if (orange_blob_field_type(modified_option_key) != ORANGE_BLOB_FIELD_STRING) {
-            continue;
-        }
-
-        const char * modified_option_name = orange_blob_field_get_string(modified_option_key);
-        if (modified_option_name == NULL || strlen(modified_option_name) == 0 || modified_option_name[0] == '.') {
-            continue;
-        }
-
-        struct uci_ptr ptr = { 0 };
-        ptr.p = package;
-        ptr.s = section;
-
-        struct uci_element * option_element = NULL;
-
-        uci_foreach_element(&section->options, option_element) {
-            struct uci_option * option = uci_to_option(option_element);
-
-            if (option->e.name != NULL && strcmp(option->e.name, modified_option_name) == 0) {
-                ptr.o = option;
-                break;
-            }
-        }
-
-        if (!exist_ok && ptr.o != NULL) {
-            ERROR("Option %s.%s.%s already exists!\n", package->e.name, section->e.name, modified_option_name);
-            ret |= -1;
-            continue;
-        }
-
-        if (ptr.o == NULL) {
-            if (!create_if_not_exist) {
-                ERROR("Option %s.%s.%s does not exist!\n", package->e.name, section->e.name, modified_option_name);
-                ret |= -1;
-                continue;
-            }
-
-            ptr.option = modified_option_name;
-        }
-
-        DEBUG("Setting option: %s.%s.%s\n", package->e.name, section->e.name, modified_option_name);
-
-        switch (orange_blob_field_type(modified_option_value)) {
-            case ORANGE_BLOB_FIELD_STRING: {
-                ptr.value = orange_blob_field_get_string(modified_option_value);
-
-                if (uci_set(context, &ptr) != UCI_OK) {
-                    ERROR("Failed to modify option: %s.%s.%s!\n", package->e.name, section->e.name, modified_option_name);
-                    ret |= -1;
-                }
-
-                break;
-            }
-            case ORANGE_BLOB_FIELD_ARRAY: {
-                if (ptr.o != NULL) {
-                    uci_delete(context, &ptr);
-                }
-
-                const struct orange_blob_field * item = NULL;
-
-                orange_blob_field_for_each_child(modified_option_value, item) {
-                    ptr.value = orange_blob_field_get_string(item);
-
-                    if (uci_add_list(context, &ptr) != UCI_OK) {
-                        ERROR("Failed to add item to option list: %s.%s.%s!\n", package->e.name, section->e.name, modified_option_name);
-                        ret |= -1;
-                    }
-                }
-
-                break;
-            }
-            default: {
-                break;
-            }
-        }
-    }
-
-    return ret;
-}
-
-static int _orange_uci_modify_sections(const char * config_name, const struct orange_blob_field * modified_config, const bool exist_ok, const bool create_if_not_exist) {
-    if (config_name == NULL || modified_config == NULL) {
-        ERROR("Param is null!\n");
-        return -1;
-    }
-
-    struct uci_context * context = uci_alloc_context();
-    if (context == NULL) {
-        ERROR("Failed to allocate uci context!\n");
-        return -1;
-    }
-
-    struct uci_package * package = NULL;
-    const struct uci_ptr package_ptr = { .package = config_name };
-
-    if (uci_load(context, package_ptr.package, &package) != 0) {
-        ERROR("Failed to load config for package %s!\n", config_name);
-
-        uci_free_context(context);
-
-        return -1;
-    }
-
-    int ret = 0;
-
-    const struct orange_blob_field * modified_section_key = NULL;
-    const struct orange_blob_field * modified_section_value = NULL;
-
-    orange_blob_field_for_each_kv(modified_config, modified_section_key, modified_section_value) {
-        if (orange_blob_field_type(modified_section_key) != ORANGE_BLOB_FIELD_STRING) {
-            continue;
-        }
-
-        if (orange_blob_field_type(modified_section_value) != ORANGE_BLOB_FIELD_TABLE) {
-            continue;
-        }
-
-        const char * modified_section_name = orange_blob_field_get_string(modified_section_key);
-        if (modified_section_name == NULL || strlen(modified_section_name) == 0 || modified_section_name[0] == '.') {
-            continue;
-        }
-
-        struct uci_section * section = NULL;
-
-        struct uci_element * section_element = NULL;
-
-        uci_foreach_element(&package->sections, section_element) {
-            struct uci_section * config_section = uci_to_section(section_element);
-
-            if (config_section->e.name != NULL && strcmp(config_section->e.name, modified_section_name) == 0) {
-                section = config_section;
-                break;
-            }
-        }
-
-        if (section == NULL) {
-            if (!create_if_not_exist) {
-                ERROR("_orange_uci_modify_sections: Section %s.%s does not exist!\n", config_name, modified_section_name);
-                ret |= -1;
-                continue;
-            }
-
-            struct uci_ptr ptr = { 0 };
-            ptr.p = package;
-            ptr.section = modified_section_name;
-            ptr.value = modified_section_name;
-
-            if (uci_set(context, &ptr) != UCI_OK) {
-                ERROR("Failed to create new section!\n");
-                ret |= -1;
-                continue;
-            }
-
-            section = ptr.s;
-        }
-
-        ret |= _orange_uci_modify_options(package, section, modified_section_value, context, exist_ok, create_if_not_exist);
-    }
-
-    if (ret == 0) {
-        if (uci_save(context, package) != UCI_OK) {
-            ERROR("Failed to save changes!\n");
-            ret |= -1;
-        }
-    }
-
-    uci_free_context(context);
-
-    return ret;
-}
-
-static int _orange_uci_delete_options(struct uci_package * package, struct uci_section * section,
-    const struct orange_blob_field * deleted_options, struct uci_context * context) {
-
-    int ret = 0;
-
-    const struct orange_blob_field * deleted_option = NULL;
-
-    orange_blob_field_for_each_child(deleted_options, deleted_option) {
-        if (orange_blob_field_type(deleted_option) != ORANGE_BLOB_FIELD_STRING) {
-            continue;
-        }
-
-        const char * deleted_option_name = orange_blob_field_get_string(deleted_option);
-        if (deleted_option_name == NULL || strlen(deleted_option_name) == 0 || deleted_option_name[0] == '.') {
-            continue;
-        }
-
-        struct uci_ptr ptr = { 0 };
-        ptr.p = package;
-        ptr.s = section;
-
-        struct uci_element * option_element = NULL;
-        struct uci_element * temp_option_element = NULL;
-
-        uci_foreach_element_safe(&section->options, temp_option_element, option_element) {
-            struct uci_option * option = uci_to_option(option_element);
-
-            if (option->e.name != NULL && strcmp(option->e.name, deleted_option_name) == 0) {
-                ptr.o = option;
-                break;
-            }
-        }
-
-        if (ptr.o == NULL) {
-            ERROR("Option %s.%s.%s does not exist!\n", package->e.name, section->e.name, deleted_option_name);
-            ret |= -1;
-            continue;
-        }
-
-        DEBUG("Deleting option: %s.%s.%s\n", package->e.name, section->e.name, deleted_option_name);
-
-        if (uci_delete(context, &ptr) != UCI_OK) {
-            ERROR("Failed to delete option: %s.%s.%s!\n", package->e.name, section->e.name, deleted_option_name);
-        }
-    }
-
-    return ret;
-}
-
-static int _orange_uci_delete_sections(const char * config_name, const struct orange_blob_field * deleted_config) {
-    struct uci_context * context = uci_alloc_context();
-    if (context == NULL) {
-        ERROR("Failed to allocate uci context!\n");
-        return -1;
-    }
-
-    struct uci_package * package = NULL;
-    const struct uci_ptr package_ptr = { .package = config_name };
-
-    if (uci_load(context, package_ptr.package, &package) != 0) {
-        ERROR("Failed to load config for package %s!\n", config_name);
-
-        uci_free_context(context);
-
-        return -1;
-    }
-
-    int ret = 0;
-
-    const struct orange_blob_field * section_key = NULL;
-    const struct orange_blob_field * section_value = NULL;
-
-    orange_blob_field_for_each_kv(deleted_config, section_key, section_value) {
-        if (orange_blob_field_type(section_key) != ORANGE_BLOB_FIELD_STRING) {
-            continue;
-        }
-
-        const char * section_name = orange_blob_field_get_string(section_key);
-        if (section_name == NULL || strlen(section_name) == 0 || section_name[0] == '.') {
-            continue;
-        }
-
-        struct uci_section * section = NULL;
-
-        struct uci_element * section_element = NULL;
-        struct uci_element * temp_section_element = NULL;
-
-        uci_foreach_element_safe(&package->sections, temp_section_element, section_element) {
-            struct uci_section * config_section = uci_to_section(section_element);
-
-            if (config_section->e.name != NULL && strcmp(config_section->e.name, section_name) == 0) {
-                section = config_section;
-                break;
-            }
-        }
-
-        if (section == NULL) {
-            ERROR("Section %s.%s does not exist!\n", config_name, section_name);
-            ret |= -1;
-            continue;
-        }
-
-        switch (orange_blob_field_type(section_value)) {
-            case ORANGE_BLOB_FIELD_ARRAY: {
-                ret |= _orange_uci_delete_options(package, section, section_value, context);
-                break;
-            }
-            case ORANGE_BLOB_FIELD_STRING: {
-                DEBUG("Deleting section: %s.%s\n", config_name, section_name);
-
-                struct uci_ptr ptr = { 0 };
-                ptr.p = package;
-                ptr.s = section;
-
-                if (uci_delete(context, &ptr) != UCI_OK) {
-                    ERROR("Failed to delete section: %s.%s!\n", config_name, section_name);
-                    ret |= -1;
-                }
-
-                break;
-            }
-            default: {
-                break;
-            }
-        }
-    }
-
-    if (ret == 0) {
-        if (uci_save(context, package) != UCI_OK) {
-            ERROR("Failed to save changes!\n");
-            ret |= -1;
-        }
-    }
-
-    uci_free_context(context);
-
-    return ret;
-}
+#include "utils/internal.h"
+#include "blobpack/orange_blob.h"
 
 static int _orange_uci_get_modified_config(lua_State * L, struct orange_blob * modified_config_blob) {
     if (orange_blob_init(modified_config_blob, 0) != 0) {
@@ -479,15 +31,21 @@ static int _orange_uci_get_modified_config(lua_State * L, struct orange_blob * m
 }
 
 static int l_uci_configs(lua_State * L) {
-    struct orange_blob buf = { 0 };
+    struct orange_session * session = orange_lua_get_session(L);
+    if (session == NULL) {
+        ERROR("Failed to get session!\n");
+        lua_pushnil(L);
+        return 1;
+    }
 
+    struct orange_blob buf = { 0 };
     if (orange_blob_init(&buf, 0) != 0) {
         ERROR("Failed to create new blob buffer!\n");
         lua_pushnil(L);
         return 1;
     }
 
-    if (_orange_uci_configs(&buf) != 0) {
+    if (orange_uci_configs(&buf, session) != 0) {
         ERROR("Failed to get uci config list!\n");
 
         orange_blob_free(&buf);
@@ -508,6 +66,13 @@ static int l_uci_configs(lua_State * L) {
 static int l_uci_get(lua_State * L) {
     const char * config_name = luaL_checkstring(L, 1);
 
+    struct orange_session * session = orange_lua_get_session(L);
+    if (session == NULL) {
+        ERROR("Failed to get session!\n");
+        lua_pushnil(L);
+        return 1;
+    }
+
     struct orange_blob buf = { 0 };
     if (orange_blob_init(&buf, 0) != 0) {
         ERROR("Failed to create new blob buffer!\n");
@@ -515,7 +80,7 @@ static int l_uci_get(lua_State * L) {
         return 1;
     }
 
-    if (_orange_uci_load_config(config_name, &buf) != 0) {
+    if (orange_uci_load_config(config_name, &buf, session) != 0) {
         ERROR("Failed to get config for: %s!\n", config_name);
 
         orange_blob_free(&buf);
@@ -537,32 +102,29 @@ static int l_uci_set(lua_State * L) {
     const char * config_name = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
 
+    struct orange_session * session = orange_lua_get_session(L);
+    if (session == NULL) {
+        ERROR("Failed to get session!\n");
+        lua_pushboolean(L, false);
+        return 1;
+    }
+
     struct orange_blob modified_config_blob = { 0 };
     if (_orange_uci_get_modified_config(L, &modified_config_blob) != 0) {
         ERROR("Failed to get modified config!\n");
-
         lua_pushboolean(L, false);
         return 1;
     }
 
     const struct orange_blob_field * modified_config_table = orange_blob_field_first_child(orange_blob_head(&modified_config_blob));
-    if (modified_config_table == NULL) {
+    if (modified_config_table == NULL || orange_blob_field_type(modified_config_table) != ORANGE_BLOB_FIELD_TABLE) {
         ERROR("Modified config must be passed as a table!\n");
-
         orange_blob_free(&modified_config_blob);
-
         lua_pushboolean(L, false);
         return 1;
     }
 
-    if (orange_blob_field_type(modified_config_table) != ORANGE_BLOB_FIELD_TABLE) {
-        ERROR("Modified config must be passed as a table!\n");
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
-
-    if (_orange_uci_modify_sections(config_name, modified_config_table, true, false) != 0) {
+    if (orange_uci_modify_sections(config_name, modified_config_table, true, false, session) != 0) {
         ERROR("Failed to modify uci config!\n");
 
         orange_blob_free(&modified_config_blob);
@@ -583,32 +145,29 @@ static int l_uci_add(lua_State * L) {
     const bool exist_ok = (bool)(lua_toboolean(L, 2));
     luaL_checktype(L, 3, LUA_TTABLE);
 
+    struct orange_session * session = orange_lua_get_session(L);
+    if (session == NULL) {
+        ERROR("Failed to get session!\n");
+        lua_pushboolean(L, false);
+        return 1;
+    }
+
     struct orange_blob modified_config_blob = { 0 };
     if (_orange_uci_get_modified_config(L, &modified_config_blob) != 0) {
         ERROR("Failed to get modified config!\n");
-
         lua_pushboolean(L, false);
         return 1;
     }
 
     const struct orange_blob_field * modified_config_table = orange_blob_field_first_child(orange_blob_head(&modified_config_blob));
-    if (modified_config_table == NULL) {
+    if (modified_config_table == NULL || orange_blob_field_type(modified_config_table) != ORANGE_BLOB_FIELD_TABLE) {
         ERROR("Modified config must be passed as a table!\n");
-
         orange_blob_free(&modified_config_blob);
-
         lua_pushboolean(L, false);
         return 1;
     }
 
-    if (orange_blob_field_type(modified_config_table) != ORANGE_BLOB_FIELD_TABLE) {
-        ERROR("Modified config must be passed as a table!\n");
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
-
-    if (_orange_uci_modify_sections(config_name, modified_config_table, exist_ok, true) != 0) {
+    if (orange_uci_modify_sections(config_name, modified_config_table, exist_ok, true, session) != 0) {
         ERROR("Failed to modify uci config!\n");
 
         orange_blob_free(&modified_config_blob);
@@ -628,47 +187,17 @@ static int l_uci_commit(lua_State * L) {
     luaL_checktype(L, 2, LUA_TBOOLEAN);
     const bool overwrite = (bool)(lua_toboolean(L, 2));
 
-    struct uci_context * context = uci_alloc_context();
-    if (context == NULL) {
-        ERROR("Failed to allocate uci context!\n");
-
+    struct orange_session * session = orange_lua_get_session(L);
+    if (session == NULL) {
+        ERROR("Failed to get session!\n");
         lua_pushboolean(L, false);
         return 1;
     }
 
-    char * config_name_copy = strdup(config_name);
-    if (config_name_copy == NULL) {
-        ERROR("Failed to strdup config name!\n");
-
-        uci_free_context(context);
-
+    if (orange_uci_commit(config_name, overwrite, session) != 0) {
         lua_pushboolean(L, false);
         return 1;
     }
-
-    struct uci_ptr ptr;
-    if (uci_lookup_ptr(context, &ptr, config_name_copy, true) != UCI_OK) {
-        ERROR("Failed to lookup config: %s!\n", config_name);
-
-        free(config_name_copy);
-        uci_free_context(context);
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
-
-    free(config_name_copy);
-
-    if (uci_commit(context, &ptr.p, overwrite) != UCI_OK) {
-        ERROR("Failed to commit uci config changes for config: %s!\n", config_name);
-
-        uci_free_context(context);
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
-
-    uci_free_context(context);
 
     lua_pushboolean(L, true);
     return 1;
@@ -678,15 +207,14 @@ static int l_uci_delete(lua_State * L) {
     const char * config_name = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
 
-    if (config_name == NULL) {
-        ERROR("Config name is null!\n");
-
+    struct orange_session * session = orange_lua_get_session(L);
+    if (session == NULL) {
+        ERROR("Failed to get session!\n");
         lua_pushboolean(L, false);
         return 1;
     }
 
     struct orange_blob deleted_config_blob = { 0 };
-
     if (orange_blob_init(&deleted_config_blob, 0) != 0) {
         ERROR("Failed to create new blob buffer!\n");
 
@@ -704,16 +232,7 @@ static int l_uci_delete(lua_State * L) {
     }
 
     const struct orange_blob_field * deleted_config = orange_blob_field_first_child(orange_blob_head(&deleted_config_blob));
-    if (deleted_config == NULL) {
-        ERROR("Deletions must be passed as a table!\n");
-
-        orange_blob_free(&deleted_config_blob);
-
-        lua_pushboolean(L, false);
-        return 1;
-    }
-
-    if (orange_blob_field_type(deleted_config) != ORANGE_BLOB_FIELD_TABLE) {
+    if (deleted_config == NULL || orange_blob_field_type(deleted_config) != ORANGE_BLOB_FIELD_TABLE) {
         ERROR("Deletions must be passed as a table!\n");
 
         orange_blob_free(&deleted_config_blob);
@@ -723,7 +242,7 @@ static int l_uci_delete(lua_State * L) {
     }
 
 
-    if (_orange_uci_delete_sections(config_name, deleted_config) != 0) {
+    if (orange_uci_delete_sections(config_name, deleted_config, session) != 0) {
         ERROR("Failed to modify uci config!\n");
 
         orange_blob_free(&deleted_config_blob);

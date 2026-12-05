@@ -343,3 +343,19 @@ int orange_lua_table_to_blob_array(lua_State * L, struct orange_blob * buf) {
 
 	return 0;
 }
+
+struct orange_session * orange_lua_get_session(lua_State * L) {
+	lua_getglobal(L, "SESSION");
+	luaL_checktype(L, -1, LUA_TTABLE);
+
+	lua_getfield(L, -1, "_self");
+	struct orange_session * self = (struct orange_session *)(lua_touserdata(L, -1));
+	lua_pop(L, 2);
+
+	if (self == NULL) {
+		ERROR("Invalid SESSION._self pointer!\n");
+		return NULL;
+	}
+
+	return self;
+}

@@ -20,8 +20,8 @@ This is the documentation for the lua functionality interface.
 ### UCI
 - table UCI.configs()
 - table UCI.get(string config)
-- bool UCI.set(string config, table modified_config)
-- bool UCI.add(string config, bool exist_ok, table new_config)
+- bool UCI.set(string config, table modifications)
+- bool UCI.add(string config, bool exist_ok, table modifications)
 - bool UCI.commit(string config, bool overwrite)
 - bool UCI.delete(string config, table deleted_config)
 

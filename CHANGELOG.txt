@@ -139,4 +139,6 @@
 
 47. Added support for C implementations of RPC methods. Added iwinfo C api. (commit 13d8d1f)
 
-48. Improved base 10 ASCII integer encoding. Added system api to RPC and Lua apis.
+48. Improved base 10 ASCII integer encoding. Added system api to RPC and Lua apis. (commit d7fff7f)
+
+49. Added UCI api to base api. Improved UCI lua api. Improved acl parsing.
