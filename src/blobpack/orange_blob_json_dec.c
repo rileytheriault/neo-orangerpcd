@@ -271,7 +271,7 @@ decode_real:
             return -1;
         }
 
-        return orange_blob_put_real(state->blob, d) == NULL;
+        return orange_blob_put_f64(state->blob, d) == NULL;
     }
 
     if (ull > INT32_MAX + sign) {

@@ -352,7 +352,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         case ORANGE_BLOB_FIELD_INT8: {
-            if (_buffer_check_resize(buffer, 4) != 0) {
+            if (_buffer_check_resize(buffer, 8) != 0) {
                 return -1;
             }
 
@@ -365,7 +365,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         case ORANGE_BLOB_FIELD_INT16: {
-            if (_buffer_check_resize(buffer, 6) != 0) {
+            if (_buffer_check_resize(buffer, 12) != 0) {
                 return -1;
             }
 
@@ -378,7 +378,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         case ORANGE_BLOB_FIELD_INT32: {
-            if (_buffer_check_resize(buffer, 11) != 0) {
+            if (_buffer_check_resize(buffer, 16) != 0) {
                 return -1;
             }
 
@@ -391,7 +391,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             break;
         }
         case ORANGE_BLOB_FIELD_INT64: {
-            if (_buffer_check_resize(buffer, 20) != 0) {
+            if (_buffer_check_resize(buffer, 32) != 0) {
                 return -1;
             }
 

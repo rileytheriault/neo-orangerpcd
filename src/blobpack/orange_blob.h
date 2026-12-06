@@ -132,31 +132,9 @@ static struct orange_blob_field * orange_blob_put_u64(struct orange_blob * blob,
     return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT64, sizeof(uint64_t), 1);
 }
 
-static struct orange_blob_field * orange_blob_put_int(struct orange_blob * blob, const int64_t val) {
-    if (val >= INT8_MIN && val <= INT8_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT8, sizeof(int8_t), 0);
-    }
-    if (val >= INT16_MIN && val <= INT16_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT16, sizeof(int16_t), 0);
-    }
-    if (val >= INT32_MIN && val <= INT32_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT32, sizeof(int32_t), 0);
-    }
-    return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT64, sizeof(int64_t), 0);
-}
+struct orange_blob_field * orange_blob_put_int(struct orange_blob * blob, int64_t val);
 
-static struct orange_blob_field * orange_blob_put_uint(struct orange_blob * blob, const uint64_t val) {
-    if (val <= UINT8_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT8, sizeof(uint8_t), 1);
-    }
-    if (val <= UINT16_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT16, sizeof(uint16_t), 1);
-    }
-    if (val <= UINT32_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT32, sizeof(uint32_t), 1);
-    }
-    return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT64, sizeof(uint64_t), 1);
-}
+struct orange_blob_field * orange_blob_put_uint(struct orange_blob * blob, uint64_t val);
 
 static struct orange_blob_field * orange_blob_put_f32(struct orange_blob * blob, const float val) {
     return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_FLOAT32, sizeof(float), 0);

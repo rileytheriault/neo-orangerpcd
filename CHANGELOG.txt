@@ -141,4 +141,6 @@
 
 48. Improved base 10 ASCII integer encoding. Added system api to RPC and Lua apis. (commit d7fff7f)
 
-49. Added UCI api to base api. Improved UCI lua api. Improved acl parsing.
+49. Added UCI api to base api. Improved UCI lua api. Improved acl parsing. (commit 8adb80d)
+
+50. Small binary size optimization.
