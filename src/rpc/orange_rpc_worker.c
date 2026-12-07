@@ -15,9 +15,12 @@
 #include "rpc/json_rpc.h"
 #include "rpc/impl/orange_rpc_impl.h"
 
+#ifdef ORANGE_WITH_LUA
 #include "lua/orange_luaobject.h"
+#endif
 #include "websocket/orange_server.h"
 #include "blobpack/orange_blob_json_enc.h"
+#include "ucode/orange_ucobject.h"
 
 static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
     if (self == NULL || *self == NULL) {
@@ -112,15 +115,17 @@ static void * _orange_rpc_thread(void * _thread) {
                 goto finish;
             }
 
-#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
             struct orange_string object_name = { .ptr = task->object_name, .len = object_name_len };
+            size_t plugin_idx = 0;
 
-            size_t out_idx = 0;
-            if (orange_hashmap_find(&self->plugins, &object_name, &out_idx) == 0) {
-                struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->plugins, out_idx, struct orange_luaobject);
-                orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf);
-            } else {
-                orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
+#ifdef ORANGE_WITH_LUA
+#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
+            if (orange_hashmap_find(&self->lua_plugins, &object_name, &plugin_idx) == 0) {
+                struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->lua_plugins, plugin_idx, struct orange_luaobject);
+                if (orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf) != 0) {
+                    goto not_found;
+                }
+                goto finish;
             }
 #else
             char plugin_path[PATH_MAX];
@@ -134,22 +139,29 @@ static void * _orange_rpc_thread(void * _thread) {
 
                 if (orange_luaobject_new(&plugin, task->object_name) == 0) {
                     if (orange_luaobject_load(&plugin, plugin_path, NULL) == 0) {
-                        orange_luaobject_call(&plugin, &task->session, task->method_name, task->args, &response_message->buf);
-                    } else {
-                        orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
+                        if (orange_luaobject_call(&plugin, &task->session, task->method_name, task->args, &response_message->buf) != 0) {
+                            orange_luaobject_delete(&plugin)
+                            goto not_found;
+                        }
+                        orange_luaobject_delete(&plugin);
+                        goto finish;
                     }
-
-                    if (orange_luaobject_delete(&plugin) != 0) {
-                        ERROR("Failed to free on-demand loaded plugin: %s!\n", task->object_name);
-                    }
+                    orange_luaobject_delete(&plugin);
+                    goto not_found;
                 } else {
                     ERROR("Failed to create new luaobject for plugin: %s!\n", task->object_name);
-
                     orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
                 }
             }
 #endif
-
+#endif
+not_found:
+#ifdef ORANGE_WITH_UCODE
+            if (orange_hashmap_find(&self->ucode_plugins, &object_name, &plugin_idx) == 0) {
+                struct orange_ucobject * plugin = orange_hashmap_get_index_value(&self->ucode_plugins, plugin_idx, struct orange_ucobject);
+                orange_ucobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf);
+            }
+#endif
 finish:
             if (orange_jsonrpc_response_complete(task->jsonrpc_response) != 0) {
                 ERROR("Failed to complete new JSON-RPC response!\n");
@@ -186,7 +198,12 @@ finish:
     return NULL;
 }
 
-static int _orange_load_lua_plugins(struct orange_rpc_worker * self, const char * path, const char * base_path) {
+enum orange_plugin_type {
+    LUA_PLUGIN = 0,
+    UCODE_PLUGIN = 1
+};
+
+static int _orange_load_plugins(struct orange_rpc_worker * self, const char * path, const char * base_path) {
     int ret = 0;
 
     if (base_path == NULL) {
@@ -221,16 +238,31 @@ static int _orange_load_lua_plugins(struct orange_rpc_worker * self, const char 
         }
 
         if (ent->d_type == DT_DIR) {
-            ret |= _orange_load_lua_plugins(self, filename, base_path);
+            ret |= _orange_load_plugins(self, filename, base_path);
         } else if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
             const char * extension = strrchr(filename, '.');
             if (extension == NULL) {
                 continue;
             }
 
-            if (strcmp(extension, ".lua") != 0) {
-                continue;
+            enum orange_plugin_type type;
+#ifdef ORANGE_WITH_LUA
+            if (strcmp(extension, ".lua") == 0) {
+                type = LUA_PLUGIN;
+            } else {
+#endif
+#ifdef ORANGE_WITH_UCODE
+                if (strcmp(extension, ".uc") == 0) {
+                    type = UCODE_PLUGIN;
+                } else {
+#endif
+                    continue;
+#ifdef ORANGE_WITH_UCODE
+                }
+#endif
+#ifdef ORANGE_WITH_LUA
             }
+#endif
 
             const char * name = filename + base_path_length;
             if (base_path_has_trailing_slash) {
@@ -242,73 +274,104 @@ static int _orange_load_lua_plugins(struct orange_rpc_worker * self, const char 
                 ERROR("Failed to create new string for object name!\n");
                 continue;
             }
-            object_name->ptr[object_name->len - 4] = '\0';
-            object_name->len -= 4;
+
+            size_t plugin_idx = 0;
+
+#ifdef ORANGE_WITH_LUA
+            if (type == LUA_PLUGIN) {
+                object_name->ptr[object_name->len - 4] = '\0';
+                object_name->len -= 4;
+
+                TRACE("Loading lua plugin: %s\n", object_name->ptr);
 
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-            size_t plugin_idx = 0;
-            if (orange_hashmap_emplace(&self->plugins, object_name, NULL, &plugin_idx) != 0) {
-                ERROR("Trying to load plugin for object that already exists in the directory!\n");
-                orange_string_delete(&object_name);
-                continue;
-            }
-
-            struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->plugins, plugin_idx, struct orange_luaobject);
-            if (orange_luaobject_new(plugin, object_name->ptr) != 0) {
-                ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
-
-                if (orange_hashmap_remove(&self->plugins, object_name) != 0) {
-                    ERROR("Failed to remove plugin that failed to load from map!\n");
+                if (orange_hashmap_emplace(&self->lua_plugins, object_name, NULL, &plugin_idx) != 0) {
+                    ERROR("Duplicate object names in map!\n");
+                    orange_string_delete(&object_name);
+                    continue;
                 }
 
-                orange_string_delete(&object_name);
-                continue;
-            }
-
-            if (orange_luaobject_load(plugin, filename, &self->plugin_signatures) != 0) {
-                ERROR("Could not load plugin %s\n", filename);
-
-                if (orange_luaobject_delete(plugin) != 0) {
-                    ERROR("Failed to free state for that failed to load!\n");
+                struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->lua_plugins, plugin_idx, struct orange_luaobject);
+                if (orange_luaobject_new(plugin, object_name->ptr) != 0) {
+                    ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
+                    orange_hashmap_remove(&self->lua_plugins, object_name);
+                    orange_string_delete(&object_name);
+                    continue;
                 }
 
-                if (orange_hashmap_remove(&self->plugins, object_name) != 0) {
-                    ERROR("Failed to remove plugin that failed to load from map!\n");
+                if (orange_luaobject_load(plugin, filename, &self->plugin_signatures) != 0) {
+                    ERROR("Could not load plugin %s\n", filename);
+                    orange_luaobject_delete(plugin);
+                    orange_hashmap_remove(&self->lua_plugins, object_name);
+                    orange_string_delete(&object_name);
+                    continue;
                 }
 
-                orange_string_delete(&object_name);
-                continue;
-            }
+                if (orange_string_free_wrapper(&object_name) != 0) {
+                    ERROR("Failed to free temporary object name string wrapper!\n");
+                }
+    #else
+                struct orange_luaobject plugin = { 0 };
+                if (orange_luaobject_new(&plugin, object_name->ptr) != 0) {
+                    ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
 
-            if (orange_string_free_wrapper(&object_name) != 0) {
-                ERROR("Failed to free temporary object name string wrapper!\n");
-            }
-#else
-            struct orange_luaobject plugin = { 0 };
-            if (orange_luaobject_new(&plugin, object_name->ptr) != 0) {
-                ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
+                    orange_string_delete(&object_name);
+                    continue;
+                }
 
-                orange_string_delete(&object_name);
-                continue;
-            }
+                if (orange_luaobject_load(&plugin, filename, &self->plugin_signatures) != 0) {
+                    ERROR("Could not load plugin %s\n", filename);
 
-            if (orange_luaobject_load(&plugin, filename, &self->plugin_signatures) != 0) {
-                ERROR("Could not load plugin %s\n", filename);
+                    if (orange_luaobject_delete(&plugin) != 0) {
+                        ERROR("Failed to free state for that failed to load!\n");
+                    }
+
+                    orange_string_delete(&object_name);
+                    continue;
+                }
 
                 if (orange_luaobject_delete(&plugin) != 0) {
-                    ERROR("Failed to free state for that failed to load!\n");
+                    ERROR("Failed to free temporarily loaded plugin!\n");
                 }
 
-                orange_string_delete(&object_name);
-                continue;
-            }
+                if (orange_string_delete(&object_name) != 0) {
+                    ERROR("Failed to delete object name string!\n");
+                }
+#endif
+            } else {
+#endif
+#ifdef ORANGE_WITH_UCODE
+                object_name->ptr[object_name->len - 3] = '\0';
+                object_name->len -= 3;
 
-            if (orange_luaobject_delete(&plugin) != 0) {
-                ERROR("Failed to free temporarily loaded plugin!\n");
-            }
+                TRACE("Loading ucode plugin: %s\n", object_name->ptr);
 
-            if (orange_string_delete(&object_name) != 0) {
-                ERROR("Failed to delete object name string!\n");
+                if (orange_hashmap_emplace(&self->ucode_plugins, object_name, NULL, &plugin_idx) != 0) {
+                    ERROR("Duplicate object names in map!\n");
+                    orange_string_delete(&object_name);
+                    continue;
+                }
+
+                struct orange_ucobject * plugin = orange_hashmap_get_index_value(&self->ucode_plugins, plugin_idx, struct orange_ucobject);
+                if (orange_ucobject_init(plugin, object_name->ptr) != 0) {
+                    ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
+                    orange_hashmap_remove(&self->lua_plugins, object_name);
+                    orange_string_delete(&object_name);
+                    continue;
+                }
+
+                if (orange_ucobject_load(plugin, filename, &self->plugin_signatures) != 0) {
+                    ERROR("Could not load plugin %s\n", filename);
+                    orange_ucobject_free(plugin);
+                    orange_hashmap_remove(&self->lua_plugins, object_name);
+                    continue;
+                }
+
+                if (orange_string_free_wrapper(&object_name) != 0) {
+                    ERROR("Failed to free temporary object name string wrapper!\n");
+                }
+#endif
+#ifdef ORANGE_WITH_LUA
             }
 #endif
         }
@@ -434,13 +497,33 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
         return -1;
     }
 
+#ifdef ORANGE_WITH_LUA
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-    if (orange_hashmap_init(&worker->plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
+    if (orange_hashmap_init(&worker->lua_plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
         _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
-        ERROR("Failed to create new hashmap for plugins!\n");
+        ERROR("Failed to create new hashmap for lua plugins!\n");
 
         orange_blob_free(&worker->plugin_signatures);
+        orange_hashmap_free(&worker->c_impl_map);
 
+        free(worker->plugin_path);
+
+        pthread_mutex_destroy(&worker->lock);
+        pthread_cond_destroy(&worker->task_ready);
+
+        free(worker);
+
+        return -1;
+    }
+#endif
+#endif
+#ifdef ORANGE_WITH_UCODE
+    if (orange_hashmap_init(&worker->ucode_plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
+        _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
+        ERROR("Failed to create new hashmap for ucode plugins!\n");
+
+        orange_hashmap_free(&worker->lua_plugins);
+        orange_blob_free(&worker->plugin_signatures);
         orange_hashmap_free(&worker->c_impl_map);
 
         free(worker->plugin_path);
@@ -459,12 +542,14 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
         goto error;
     }
 
-    if (_orange_load_lua_plugins(worker, worker->plugin_path, NULL) != 0) {
+#if defined(ORANGE_WITH_LUA) || defined(ORANGE_WITH_UCODE)
+    if (_orange_load_plugins(worker, worker->plugin_path, NULL) != 0) {
         ERROR("Failed to load lua plugins!\n");
         goto error;
     }
+#endif
 
-    for (size_t i = 0; i < NUM_ORANGE_LUA_WORKER_THREADS; ++i) {
+    for (size_t i = 0; i < NUM_ORANGE_RPC_WORKER_THREADS; ++i) {
         struct orange_rpc_thread * thread = calloc(1, sizeof(struct orange_rpc_thread));
         thread->tid = i;
         thread->worker = worker;
@@ -537,18 +622,26 @@ int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
 
     orange_hashmap_free(&worker->c_impl_map);
 
+#ifdef ORANGE_WITH_LUA
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-    orange_hashmap_for_each_not_empty(&worker->plugins) {
-        struct orange_string * key = orange_hashmap_get_index_key(&worker->plugins, i, struct orange_string);
-        struct orange_luaobject * value = orange_hashmap_get_index_value(&worker->plugins, i, struct orange_luaobject);
+    orange_hashmap_for_each_not_empty(&worker->lua_plugins) {
+        struct orange_string * key = orange_hashmap_get_index_key(&worker->lua_plugins, i, struct orange_string);
+        struct orange_luaobject * value = orange_hashmap_get_index_value(&worker->lua_plugins, i, struct orange_luaobject);
 
         free(key->ptr);
         key->ptr = NULL;
 
         orange_luaobject_delete(value);
     }
-
-    orange_hashmap_free(&worker->plugins);
+    orange_hashmap_free(&worker->lua_plugins);
+#endif
+#endif
+#ifdef ORANGE_WITH_UCODE
+    orange_hashmap_for_each_not_empty(&worker->ucode_plugins) {
+        struct orange_ucobject * plugin = orange_hashmap_get_index_value(&worker->ucode_plugins, i, struct orange_ucobject);
+        orange_ucobject_free(plugin);
+    }
+    orange_hashmap_free(&worker->ucode_plugins);
 #endif
 
     struct orange_rpc_task * task = NULL;

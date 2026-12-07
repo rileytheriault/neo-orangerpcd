@@ -4,13 +4,16 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+option(WITH_LUA "Include lua plugin support" ON)
+option(WITH_UCODE "Include ucode plugin support" ON)
+
+option(WITH_UBUS "Include ubus functionality in the lua api" OFF)
+option(WITH_IWINFO "Include iwinfo functionality in the lua api" ON)
+
 option(BUILD_MIPS32 "Build for MIPS:BE:32" ON)
 option(BUILD_ARM32 "Build for ARM:LE:32" OFF)
 
 option(BUILD_STATIC "Static linking" ON)
-
-option(WITH_UBUS "Include ubus functionality in the lua api" OFF)
-option(WITH_IWINFO "Include iwinfo functionality in the lua api" ON)
 
 if (BUILD_MIPS32 OR BUILD_ARM32)
     if (BUILD_STATIC)
@@ -30,13 +33,18 @@ if (BUILD_STATIC)
     add_definitions(-DORANGE_BUILD_STATIC)
 endif()
 
-add_definitions(-DHAVE_LUA_H)
 add_definitions(-DHAVE_UCI_H)
 
+if (WITH_LUA)
+    add_definitions(-DHAVE_LUA_H)
+    add_definitions(-DORANGE_WITH_LUA)
+endif()
+if (WITH_UCODE)
+    add_definitions(-DORANGE_WITH_UCODE)
+endif()
 if (WITH_UBUS)
     add_definitions(-DORANGE_WITH_UBUS)
 endif()
-
 if (WITH_IWINFO)
     add_definitions(-DORANGE_WITH_IWINFO)
 endif()
@@ -69,11 +77,22 @@ endif()
 
 target_link_libraries(orange PRIVATE
         uci
-        lua
         pthread
         m
         websockets
 )
+
+if (WITH_LUA)
+    target_link_libraries(orange PRIVATE
+            lua
+    )
+endif()
+
+if (WITH_UCODE)
+    target_link_libraries(orange PRIVATE
+            ucode
+    )
+endif()
 
 if (WITH_UBUS)
     target_link_libraries(orange PRIVATE
@@ -97,7 +116,6 @@ if (NOT BUILD_STATIC)
     target_link_libraries(orangerpcd PRIVATE
             orange
             uci
-            lua
             pthread
             m
             websockets
@@ -105,7 +123,6 @@ if (NOT BUILD_STATIC)
 else()
     target_link_libraries(orangerpcd PRIVATE
             -Wl,--start-group
-            lua
             orange
             websockets
             uci
@@ -117,6 +134,18 @@ else()
             gcc
             gcc_eh
             -Wl,--end-group
+    )
+endif()
+
+if (WITH_LUA)
+    target_link_libraries(orangerpcd PRIVATE
+            lua
+    )
+endif()
+
+if (WITH_UCODE)
+    target_link_libraries(orangerpcd PRIVATE
+            ucode
     )
 endif()
 

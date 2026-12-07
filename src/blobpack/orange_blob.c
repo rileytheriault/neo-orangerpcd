@@ -122,19 +122,3 @@ struct orange_blob_field * orange_blob_put_field(struct orange_blob * blob, cons
     return new_field;
 }
 
-struct orange_blob_field * orange_blob_put_int(struct orange_blob * blob, const int64_t ll) {
-    if (ll >= INT32_MIN && ll <= INT32_MAX) {
-        const int32_t i = (int32_t)(ll);
-        return orange_blob_put(blob, &i, ORANGE_BLOB_FIELD_INT32, sizeof(int32_t), 0);
-    }
-    return orange_blob_put(blob, &ll, ORANGE_BLOB_FIELD_INT64, sizeof(int64_t), 0);
-}
-
-struct orange_blob_field * orange_blob_put_uint(struct orange_blob * blob, const uint64_t ull) {
-    if (ull <= UINT32_MAX) {
-        const uint32_t ui = (uint32_t)(ull);
-        return orange_blob_put(blob, &ui, ORANGE_BLOB_FIELD_INT32, sizeof(uint32_t), 1);
-    }
-    return orange_blob_put(blob, &ull, ORANGE_BLOB_FIELD_INT64, sizeof(uint64_t), 1);
-}
-

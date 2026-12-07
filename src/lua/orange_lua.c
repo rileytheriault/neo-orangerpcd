@@ -210,7 +210,7 @@ static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * va
 			break;
 		}
 	}
-
+	
 	return 0;
 }
 

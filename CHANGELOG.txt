@@ -151,4 +151,6 @@
 
 53. Added authentication docs. (commit 57f69ba)
 
-54. Update README.
+54. Update README. (commit 2946ff0)
+
+55. Added ucode plugin support.

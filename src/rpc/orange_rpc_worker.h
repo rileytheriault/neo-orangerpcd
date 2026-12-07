@@ -8,6 +8,8 @@
 
 #include <pthread.h>
 
+#include "config.h"
+
 #include "utils/hashmap.h"
 #include "utils/utype/list.h"
 #include "rpc/orange_session.h"
@@ -27,7 +29,12 @@ struct orange_rpc_worker {
     struct orange * ctx;
 
     struct orange_hashmap c_impl_map;
-    struct orange_hashmap plugins;
+#ifdef ORANGE_WITH_LUA
+    struct orange_hashmap lua_plugins;
+#endif
+#ifdef ORANGE_WITH_UCODE
+    struct orange_hashmap ucode_plugins;
+#endif
     struct orange_blob plugin_signatures;
 
     pthread_mutex_t lock;
@@ -54,7 +61,7 @@ struct orange_rpc_thread {
 };
 
 #define TASK_LIST_CAPACITY 256
-#define NUM_ORANGE_LUA_WORKER_THREADS 1
+#define NUM_ORANGE_RPC_WORKER_THREADS 1
 
 #define ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND 0
 

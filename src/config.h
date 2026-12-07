@@ -9,8 +9,21 @@
 /* ===================
  * Logging
  * =================== */
-
 #define ORANGE_LOGGING_ENABLED 1
+
+/* ===================
+ * Lua
+ * =================== */
+#ifndef ORANGE_WITH_LUA
+#define ORANGE_WITH_LUA
+#endif
+
+/* ===================
+ * ucode
+ * =================== */
+#ifndef ORANGE_WITH_UCODE
+#define ORANGE_WITH_UCODE
+#endif
 
 /* ===================
  * Websocket
@@ -32,7 +45,6 @@
 /* ===================
  * RPC
  * =================== */
-
 #define ORANGE_MIN_USERNAME_LENGTH 1
 #define ORANGE_MAX_USERNAME_LENGTH 32
 
@@ -57,13 +69,11 @@
 /* ===================
  * RPC C Impl
  * =================== */
-
 #define ORANGE_WITH_IWINFO_RPC_IMPL
 
 /* ===================
  * Lua API
  * =================== */
-
 //#define ORANGE_WITH_DEPRECATED_LUA_API
 #define ORANGE_WITH_LUA_IWINFO_API
 
