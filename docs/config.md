@@ -15,8 +15,11 @@ that contain actual acl definitions). All acls are loaded from
 
 ````
 config login admin
-	list acls 'juci*'
-	list acls 'user-admin'
+    list acls 'juci*'
+    list acls 'user-admin'
+    option totp_enabled '1'
+    option totp_time_step '30'
+    option totp_secret 'PCDQYB4XIMAIMQPKASAE5W4N2T26KP25'
 ````
 
 The above section defines a user 'admin' and first adds all acl files that
@@ -26,3 +29,12 @@ acls as you like. The order of acls matter in this case because we can 'negate'
 acls in subsequent files (ie disable them) by using the '!' character in the
 acl file (see documentation about acls). 
 
+### Example acl:
+```
+// Scope | Object | Method | Permissions
+rpc        /iwinfo  devices  x
+rpc        /iwinfo  info     x
+rpc        /uci     *        x
+uci        orange   *        rw
+uci        firewall *        r
+```

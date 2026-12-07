@@ -1,22 +1,18 @@
-Juci RPC Server (OrangeRPCD)
+JSON-RPC Over Websocket Server - neo-orangerpcd
 --------------------------
 
-[![Build Status](https://travis-ci.org/mkschreder/orangerpcd.svg?branch=master)](https://travis-ci.org/mkschreder/orangerpcd)
-[![Coverage Status](https://coveralls.io/repos/github/mkschreder/orangerpcd/badge.svg?branch=master)](https://coveralls.io/github/mkschreder/orangerpcd?branch=master)
+neo-orangerpcd is a lua scriptable and multithreaded JSON-RPC application server
+with websocket support on the frontend made for OpenWrt. neo-orangerpcd is a rewrite
+of mkschreder/orangerpcd.
 
-OrangeRPCD is a lua scriptable and multithreaded JSONRPC application server
-with websocket support on the frontend. It is fully portable and builds as part
-of OpenWRT. 
-
-
-[![Design](diagram.jpg)](diagram.jpg)
 
 Building
 --------
-
-	./autogen.sh
-	./configure 
-	make 
+```shell
+mkdir build && cd build
+cmake -DCMAKE_TOOLCHAIN_FILE=<toolchain file> -DCMAKE_BUILD_TYPE=Release .. 
+make
+```
 
 Core RPC API
 ------------
@@ -38,28 +34,7 @@ The top level RPC object is used for basic operations such as authentication,
 listing available objects and calling application methods. Most of these are
 implemented directly by the server.  
 
-*challenge*
-
-Used to get a login challenge for current connection. This challenge should
-then be combined with sha1 digest of the user password and sent back to login
-method for authentication.  
-
-FORMAT: 
-	"method":"challenge","params":[]
-
-RESPONSE: 
-	"result":{"token":"auth_token"}
-
-*login*
-
-Used to autneticate with the server. On successful login, this method responds
-with session id for current session. 
-
-FORMAT: 
-	"method":"login","params":[username,chresponse]
-
-RESULT: 
-	"result":{"sid":"sessionid"}
+*challenge* and *login* moved to [docs/authentication.md](docs/authentication.md).
 
 *call*
 

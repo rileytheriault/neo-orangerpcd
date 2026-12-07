@@ -749,7 +749,7 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 		return 0;
 	}
 
-	totp_base32_to_bytes("AAAAAAAAAAAAAAAA", secret_bytes, &secret_size);
+	totp_base32_to_bytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", secret_bytes, &secret_size);
 
 	totp_generate_hmac_sha1(secret_bytes, 10, 30, 6, expected_totp, sizeof(expected_totp));
 
@@ -859,7 +859,7 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 
 	uint8_t secret_bytes[128] = { 0 };
 	size_t secret_size = sizeof(secret_bytes);
-	totp_base32_to_bytes("AAAAAAAAAAAAAAAA", secret_bytes, &secret_size);
+	totp_base32_to_bytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", secret_bytes, &secret_size);
 
 	char expected_totp[32] = { 0 };
 	totp_generate_hmac_sha1(secret_bytes, 10, 30, 6, expected_totp, sizeof(expected_totp));
