@@ -5,40 +5,31 @@
 
 #include "json.h"
 
+#include <lauxlib.h>
+#include <stdlib.h>
+
 #include "lua/orange_lua.h"
 #include "utils/internal.h"
-#include "blobpack/orange_blob_json_dec.h"
+#include "blobpack/orange_blob_json.h"
 
 static int l_json_parse(lua_State * L) {
-    const char * json = lua_tostring(L, 1);
-
-    if (json == NULL) {
-        ERROR("Json input is null!\n");
-
-        lua_pushnil(L);
-        return 1;
-    }
-
+    const char * json = luaL_checkstring(L, 1);
     const size_t json_len = strlen(json);
 
-    struct orange_blob tmp = { 0 };
-    orange_blob_init(&tmp, json_len);
+    struct orange_blob blob = { 0 };
 
-    if (orange_blob_init(&tmp, json_len) != 0) {
-        ERROR("Failed to allocate new blob buffer!\n");
-
-        lua_pushnil(L);
-        return 1;
+    if (orange_blob_init(&blob, json_len) != 0) {
+        lua_error(L);
     }
 
-    if (!orange_blob_put_json(&tmp, json, strlen(json))) {
+    if (orange_blob_put_json(&blob, json, json_len) != 0) {
         ERROR("Invalid json!\n");
-
+        orange_blob_free(&blob);
         lua_pushnil(L);
         return 1;
     }
 
-    const struct orange_blob_field * object = orange_blob_field_first_child(orange_blob_head(&tmp));
+    const struct orange_blob_field * object = orange_blob_field_first_child(orange_blob_head(&blob));
 
     switch (orange_blob_field_type(object)) {
         case ORANGE_BLOB_FIELD_TABLE: {
@@ -59,7 +50,45 @@ static int l_json_parse(lua_State * L) {
         }
     }
 
-    orange_blob_free(&tmp);
+    orange_blob_free(&blob);
+    return 1;
+}
+
+static int l_json_encode(lua_State * L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+
+    struct orange_blob blob = { 0 };
+    if (orange_blob_init(&blob, 0) != 0) {
+        lua_error(L);
+    }
+
+    if (orange_lua_format_blob_is_array(L)) {
+        if (orange_lua_table_to_blob_array(L, &blob) != 0) {
+            ERROR("Failed to convert lua array to blob array!\n");
+            orange_blob_free(&blob);
+            luaL_error(L, "Failed to convert lua array to blob array!");
+        }
+    } else {
+        if (orange_lua_table_to_blob_table(L, &blob) != 0) {
+            ERROR("Failed to convert lua table to blob table!\n");
+            orange_blob_free(&blob);
+            luaL_error(L, "Failed to convert lua table to blob table!");
+        }
+    }
+
+    char * json = NULL;
+    size_t json_len = 0;
+    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&blob)),
+        orange_blob_size(&blob), &json, &json_len) != 0) {
+        ERROR("Failed to convert binary blob to JSON!\n");
+        orange_blob_free(&blob);
+        luaL_error(L, "Failed to convert binary blob to JSON!");
+    }
+
+    orange_blob_free(&blob);
+
+    lua_pushstring(L, json);
+    free(json);
     return 1;
 }
 
@@ -68,6 +97,10 @@ void orange_lua_publish_json_api(lua_State * L) {
 
     lua_pushstring(L, "parse");
     lua_pushcfunction(L, l_json_parse);
+    lua_settable(L, -3);
+
+    lua_pushstring(L, "encode");
+    lua_pushcfunction(L, l_json_encode);
     lua_settable(L, -3);
 
     lua_setglobal(L, "JSON");

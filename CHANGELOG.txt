@@ -145,4 +145,6 @@
 
 50. Small binary size optimization. (commit 47503f9)
 
-51. Cleaned up duplicate iwinfo code. Improved lua to blob conversion. Fixed thread shutdowns.
+51. Cleaned up duplicate iwinfo code. Improved lua to blob conversion. Fixed thread shutdowns. (commit 9f4e484)
+
+52. Added JSON encoding functionality to lua api. Fixed blob integer -> lua integer conversion.

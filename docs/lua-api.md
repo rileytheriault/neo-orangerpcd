@@ -46,6 +46,9 @@ This is the documentation for the lua functionality interface.
 - string HMAC.sha1(string key, string message)
 - string HMAC.sha256(string key, string message)
 
+### JSON
+- string JSON.encode((table | array) input)
+
 # Existing/Legacy functionality:
 
 ### CORE
@@ -61,7 +64,6 @@ This is the documentation for the lua functionality interface.
 
 ### SESSION
 - bool SESSION.access(string scope, string object, string method, string permission)
-- SESSION.get()
 
 ### fs
 - fs.writeFragment(string filename, int seek, int length, string base64_data)
