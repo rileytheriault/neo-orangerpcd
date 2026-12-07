@@ -96,6 +96,8 @@ This software is distributed under GPLv3 license (see COPYING file) together
 with additional permissions specified in the LICENSE file as authorized by
 copyright holders below: 
 
+Copyright (c) 2026 Riley J. Theriault <rileyjtheriault@gmail.com>
+
 Copyright (c) 2016 Martin K. Schröder <mkschreder.uk@gmail.com>
 
 This program is free software: you can redistribute it and/or modify it under

@@ -149,4 +149,6 @@
 
 52. Added JSON encoding functionality to lua api. Fixed blob integer -> lua integer conversion. (commit debe692)
 
-53. Added authentication docs.
+53. Added authentication docs. (commit 57f69ba)
+
+54. Update README.
