@@ -10,7 +10,7 @@
 
 #include "orange_rpc_impl.h"
 
-static int r_system_reboot(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_system_reboot(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                            const struct orange_blob_field * args, struct orange_blob * blob) {
     const pid_t pid = fork();
     if (pid < 0) {

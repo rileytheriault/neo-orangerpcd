@@ -36,11 +36,11 @@ struct orange_server_api {
 	int 	(*listen)(orange_server_t server, const char * path);
 	int 	(*send)(orange_server_t server, const struct orange_jsonrpc_response * response);
 	int		(*send_to)(orange_server_t server, const struct orange_jsonrpc_response * response, struct orange_srv_ws_client * client);
-	int64_t (*recv)(orange_server_t server, uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
+	int64_t (*recv)(orange_server_t server, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
 };
 
 #define orange_server_delete(server) {(*server)->destroy(server); server = NULL;} 
 #define orange_server_listen(server, path) (*server)->listen(server, path)
 #define orange_server_send(server, msg) (*server)->send(server, msg)
 #define orange_server_send_to(server, msg, client) (*server)->send_to(server, msg, client)
-#define orange_server_recv(server, timeout, rpc, rpc_callback) (*server)->recv(server, timeout, rpc, rpc_callback)
+#define orange_server_recv(server, rpc, rpc_callback) (*server)->recv(server, rpc, rpc_callback)

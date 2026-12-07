@@ -708,8 +708,9 @@ static void _websocket_destroy(const orange_server_t server) {
 	lws_cancel_service(self->ctx); 
 	pthread_mutex_unlock(&self->lock); 
 
-	LOG("Joining worker thread..\n");
-	pthread_join(self->thread, NULL);
+	if (pthread_join(self->thread, NULL) != 0) {
+		ERROR("Failed to join websocket thread!\n");
+	}
 
 	if (self->ctx != NULL) {
 		lws_context_destroy(self->ctx);
@@ -1116,7 +1117,7 @@ static int _websocket_send_to(const orange_server_t server, const struct orange_
 	return 0;
 }
 
-static int64_t _websocket_recv(const orange_server_t server, const uint64_t timeout_us, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *)) {
+static int64_t _websocket_recv(const orange_server_t server, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *)) {
 	struct orange_srv_ws * self = container_of(server, struct orange_srv_ws, api);
 
 	pthread_mutex_lock(&self->lock); 
@@ -1193,7 +1194,6 @@ static int64_t _websocket_recv(const orange_server_t server, const uint64_t time
 
 	if (received_messages == 0) {
 		pthread_cond_wait(&self->rx_signal, &self->qlock);
-
 		pthread_mutex_unlock(&self->qlock);
 
 		return -EAGAIN;
@@ -1249,8 +1249,6 @@ orange_server_t orange_ws_server_new() {
 
 		return NULL;
 	}
-
-	self->timeout = 50;
 
 	pthread_mutex_init(&self->lock, NULL);
 	pthread_mutex_init(&self->qlock, NULL);

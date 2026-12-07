@@ -50,8 +50,6 @@ struct orange_srv_ws {
     uint64_t rx_window_tracker_last_reset;
     pthread_mutex_t rx_window_lock;
     bool logged_overload;
-
-    uint64_t timeout;
 };
 
 struct orange_srv_ws_client {

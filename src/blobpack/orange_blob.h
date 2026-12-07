@@ -11,12 +11,12 @@
 
 #include "orange_blob_field.h"
 
-#define ORANGE_BLOB_MAX_SIZE 0x800000
-
 struct orange_blob {
     void * buffer;
     size_t buf_size;
 };
+
+#define ORANGE_BLOB_MAX_SIZE ((1 << 24) - 1)
 
 typedef uint32_t orange_blob_offset_t;
 #define ORANGE_BLOB_INVALID_OFFSET 0xffffffff
@@ -29,6 +29,14 @@ int orange_blob_resize(struct orange_blob * blob, size_t new_size);
 
 static struct orange_blob_field * orange_blob_head(const struct orange_blob * blob) {
     return (struct orange_blob_field *)(blob->buffer);
+}
+
+static size_t orange_blob_size(const struct orange_blob * blob) {
+    return orange_blob_field_data_length(orange_blob_head(blob));
+}
+
+static size_t orange_blob_capacity(const struct orange_blob * blob) {
+    return blob->buf_size;
 }
 
 static orange_blob_offset_t orange_blob_field_to_offset(const struct orange_blob * blob, const struct orange_blob_field * field) {

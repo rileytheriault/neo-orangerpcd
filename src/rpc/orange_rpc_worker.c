@@ -6,6 +6,7 @@
 #include "orange_rpc_worker.h"
 
 #include <dirent.h>
+#include <sys/prctl.h>
 
 #include "utils/string.h"
 #include "utils/internal.h"
@@ -42,20 +43,24 @@ static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
     return 0;
 }
 
-static void * _orange_rpc_worker_thread(void * _self) {
-    struct orange_rpc_worker * self = (struct orange_rpc_worker *)(_self);
+// ReSharper disable once CppParameterMayBeConstPtrOrRef
+static void * _orange_rpc_thread(void * _thread) {
+    const struct orange_rpc_thread * thread = (const struct orange_rpc_thread *)(_thread);
 
+    char thread_name[32];
+    snprintf(thread_name, sizeof(thread_name), "rpc_worker_%u", thread->tid);
+    prctl(PR_SET_NAME, thread_name);
+
+    struct orange_rpc_worker * self = thread->worker;
+
+    pthread_mutex_lock(&self->lock);
     while (!self->shutdown) {
-        pthread_mutex_lock(&self->queue_lock);
-
-        size_t processed_tasks = 0;
-
-        while (!list_empty(&self->pending_task_queue)) {
-            struct orange_rpc_task * task = list_first_entry(&self->pending_task_queue, struct orange_rpc_task, list);
+        while (!list_empty(&self->task_queue)) {
+            struct orange_rpc_task * task = list_first_entry(&self->task_queue, struct orange_rpc_task, list);
             list_del_init(&task->list);
             self->pending_tasks--;
 
-            pthread_mutex_unlock(&self->queue_lock);
+            pthread_mutex_unlock(&self->lock);
 
             TRACE("Processing task for %s method from %s object. Pending tasks: %zu\n",
                   task->method_name, task->object_name, self->pending_tasks);
@@ -74,7 +79,7 @@ static void * _orange_rpc_worker_thread(void * _self) {
             if (orange_hashmap_find(&self->c_impl_map, &c_impl_id, &c_impl_idx) == 0) {
                 const struct orange_rpc_id * id = orange_hashmap_get_index_key(&self->c_impl_map, c_impl_idx, struct orange_rpc_id);
                 const struct orange_rpc_impl * c_impl = orange_hashmap_get_index_value(&self->c_impl_map, c_impl_idx, struct orange_rpc_impl);
-                if (c_impl->call(id, &task->session, task->args, &response_message->buf) < 0) {
+                if (c_impl->call(id, self->ctx, &task->session, task->args, &response_message->buf) < 0) {
                     task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
                     const uint64_t peer = response_message->peer;
                     const uint32_t res_id = task->jsonrpc_response->id;
@@ -82,21 +87,21 @@ static void * _orange_rpc_worker_thread(void * _self) {
                     if (orange_jsonrpc_response_new(&task->jsonrpc_response) != 0) {
                         _orange_rpc_worker_delete_task(&task);
 
-                        pthread_mutex_lock(&self->queue_lock);
+                        pthread_mutex_lock(&self->lock);
 
                         continue;
                     }
                     if (orange_jsonrpc_response_initialize(task->jsonrpc_response, peer) != 0) {
                         _orange_rpc_worker_delete_task(&task);
 
-                        pthread_mutex_lock(&self->queue_lock);
+                        pthread_mutex_lock(&self->lock);
 
                         continue;
                     }
                     if (orange_jsonrpc_response_enumerate(task->jsonrpc_response, res_id) != 0) {
                         _orange_rpc_worker_delete_task(&task);
 
-                        pthread_mutex_lock(&self->queue_lock);
+                        pthread_mutex_lock(&self->lock);
 
                         continue;
                     }
@@ -152,7 +157,7 @@ finish:
                 task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
                 _orange_rpc_worker_delete_task(&task);
 
-                pthread_mutex_lock(&self->queue_lock);
+                pthread_mutex_lock(&self->lock);
 
                 continue;
             }
@@ -169,17 +174,13 @@ finish:
             orange_server_send(self->websocket_server, task->jsonrpc_response);
 
             _orange_rpc_worker_delete_task(&task);
-            processed_tasks++;
 
-            pthread_mutex_lock(&self->queue_lock);
+            pthread_mutex_lock(&self->lock);
         }
 
-        if (processed_tasks == 0) {
-            pthread_cond_wait(&self->task_ready, &self->queue_lock);
-        }
-
-        pthread_mutex_unlock(&self->queue_lock);
+        pthread_cond_wait(&self->task_ready, &self->lock);
     }
+    pthread_mutex_unlock(&self->lock);
 
     pthread_exit(NULL);
     return NULL;
@@ -361,7 +362,7 @@ static uint64_t _orange_hash_rpc_id(const void * key) {
     return hash;
 }
 
-int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_t websocket_server, const char * plugin_path) {
+int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t websocket_server, struct orange * ctx, const char * plugin_path) {
     if (out == NULL) {
         ERROR("Param is null!\n");
         return -1;
@@ -373,20 +374,30 @@ int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_
         return -1;
     }
 
-    pthread_mutex_init(&worker->queue_lock, NULL);
-    pthread_cond_init(&worker->task_ready, NULL);
+    if (pthread_mutex_init(&worker->lock, NULL) != 0) {
+        ERROR("Failed to initialize pthread mutex!\n");
+        free(worker);
+        return -1;
+    }
 
-    INIT_LIST_HEAD(&worker->pending_task_queue);
+    if (pthread_cond_init(&worker->task_ready, NULL) != 0) {
+        ERROR("Failed to initialize pthread cond!\n");
+        free(worker);
+        return -1;
+    }
 
+    INIT_LIST_HEAD(&worker->task_queue);
+    INIT_LIST_HEAD(&worker->threads);
+
+    worker->ctx = ctx;
     worker->websocket_server = websocket_server;
     worker->shutdown = false;
-    worker->timeout = 500000;
 
     worker->plugin_path = strdup(plugin_path);
     if (worker->plugin_path == NULL) {
         ERROR("Failed to strdup lua plugin path!\n");
 
-        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_mutex_destroy(&worker->lock);
         pthread_cond_destroy(&worker->task_ready);
 
         free(worker);
@@ -400,7 +411,7 @@ int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_
 
         free(worker->plugin_path);
 
-        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_mutex_destroy(&worker->lock);
         pthread_cond_destroy(&worker->task_ready);
 
         free(worker);
@@ -408,14 +419,14 @@ int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_
         return -1;
     }
 
-    if (orange_rpc_impl_publish_apis(&worker->c_impl_map) != 0) {
-        ERROR("Failed to publish C api implementations!\n");
+    if (orange_blob_init(&worker->plugin_signatures,  0) != 0) {
+        ERROR("Failed to create blob for plugin signatures!\n");
 
         orange_hashmap_free(&worker->c_impl_map);
 
         free(worker->plugin_path);
 
-        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_mutex_destroy(&worker->lock);
         pthread_cond_destroy(&worker->task_ready);
 
         free(worker);
@@ -428,11 +439,13 @@ int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_
         _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
         ERROR("Failed to create new hashmap for plugins!\n");
 
+        orange_blob_free(&worker->plugin_signatures);
+
         orange_hashmap_free(&worker->c_impl_map);
 
         free(worker->plugin_path);
 
-        pthread_mutex_destroy(&worker->queue_lock);
+        pthread_mutex_destroy(&worker->lock);
         pthread_cond_destroy(&worker->task_ready);
 
         free(worker);
@@ -441,53 +454,36 @@ int orange_rpc_worker_init(struct orange_rpc_worker ** out, const orange_server_
     }
 #endif
 
-    if (orange_blob_init(&worker->plugin_signatures,  0) != 0) {
-        ERROR("Failed to create blob for plugin signatures!\n");
-
-#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-        orange_hashmap_free(&worker->plugins);
-#endif
-        orange_hashmap_free(&worker->c_impl_map);
-
-        free(worker->plugin_path);
-
-        pthread_mutex_destroy(&worker->queue_lock);
-        pthread_cond_destroy(&worker->task_ready);
-
-        free(worker);
-
-        return -1;
+    if (orange_rpc_impl_publish_apis(&worker->c_impl_map) != 0) {
+        ERROR("Failed to publish C api implementations!\n");
+        goto error;
     }
 
     if (_orange_load_lua_plugins(worker, worker->plugin_path, NULL) != 0) {
         ERROR("Failed to load lua plugins!\n");
-
-        orange_blob_free(&worker->plugin_signatures);
-
-#if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
-        orange_hashmap_free(&worker->plugins);
-#endif
-        orange_hashmap_free(&worker->c_impl_map);
-
-        free(worker->plugin_path);
-
-        pthread_mutex_destroy(&worker->queue_lock);
-        pthread_cond_destroy(&worker->task_ready);
-
-        free(worker);
-
-        return -1;
+        goto error;
     }
 
     for (size_t i = 0; i < NUM_ORANGE_LUA_WORKER_THREADS; ++i) {
-        pthread_t pthread;
+        struct orange_rpc_thread * thread = calloc(1, sizeof(struct orange_rpc_thread));
+        thread->tid = i;
+        thread->worker = worker;
 
-        pthread_create(&pthread, NULL, _orange_rpc_worker_thread, worker);
+        if (pthread_create(&thread->pthread, NULL, _orange_rpc_thread, thread) != 0) {
+            ERROR("Failed to create worker thread #%zu!\n", i);
+            goto error;
+        }
+
+        list_add_tail(&thread->list, &worker->threads);
     }
 
     *out = worker;
 
     return 0;
+
+error:
+    orange_rpc_worker_delete(&worker);
+    return -1;
 }
 
 int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
@@ -498,11 +494,33 @@ int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
 
     struct orange_rpc_worker * worker = *self;
 
-    pthread_mutex_lock(&worker->queue_lock);
-    worker->shutdown = true;
-    pthread_mutex_unlock(&worker->queue_lock);
+    struct orange_rpc_thread * thread = NULL;
+    struct orange_rpc_thread * tmp_thread = NULL;
 
-    pthread_mutex_destroy(&worker->queue_lock);
+    pthread_mutex_lock(&worker->lock);
+    worker->shutdown = true;
+    list_for_each_entry(thread, &worker->threads, list) {
+        pthread_cond_signal(&worker->task_ready);
+    }
+    pthread_mutex_unlock(&worker->lock);
+
+    int ret = 0;
+
+    list_for_each_entry_safe(thread, tmp_thread, &worker->threads, list) {
+        if (pthread_join(thread->pthread, NULL) != 0) {
+            ERROR("Failed to join worker thread #%u!\n", thread->tid);
+            ret |= -1;
+            continue;
+        }
+
+        free(thread);
+    }
+
+    if (ret != 0) {
+        return -1;
+    }
+
+    pthread_mutex_destroy(&worker->lock);
     pthread_cond_destroy(&worker->task_ready);
 
     orange_blob_free(&worker->plugin_signatures);
@@ -533,7 +551,12 @@ int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     orange_hashmap_free(&worker->plugins);
 #endif
 
-    list_del_init(&worker->pending_task_queue);
+    struct orange_rpc_task * task = NULL;
+    struct orange_rpc_task * tmp_task = NULL;
+
+    list_for_each_entry_safe(task, tmp_task, &worker->task_queue, list) {
+        _orange_rpc_worker_delete_task(&task);
+    }
 
     free(worker->plugin_path);
     free(worker);
@@ -604,13 +627,13 @@ int orange_rpc_worker_create_task(struct orange_rpc_worker ** self, const struct
     task->args = args;
     task->jsonrpc_response = response;
 
-    pthread_mutex_lock(&worker->queue_lock);
+    pthread_mutex_lock(&worker->lock);
 
-    list_add_tail(&task->list, &worker->pending_task_queue);
+    list_add_tail(&task->list, &worker->task_queue);
     worker->pending_tasks++;
     pthread_cond_signal(&worker->task_ready);
 
-    pthread_mutex_unlock(&worker->queue_lock);
+    pthread_mutex_unlock(&worker->lock);
 
     return 0;
 }

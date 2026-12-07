@@ -1,6 +1,6 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
@@ -34,16 +34,14 @@ struct orange;
 
 struct orange_rpc {
 	orange_server_t server;
-
 	struct orange * ctx;
-	unsigned long long timeout_us;
-
 	pthread_mutex_t lock;
 
 	int shutdown;
+	pthread_t thread;
 };
 
-int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, uint64_t timeout_us);
+int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx);
 void orange_rpc_delete(struct orange_rpc ** self);
 
 #endif

@@ -56,9 +56,21 @@ static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * va
 			break;
 		}
 		case ORANGE_BLOB_FIELD_INT16: {
-			if (sizeof(lua_Integer) < sizeof(int16_t)) {
-				ERROR("This lua implementation does not support 16 bit integers!\n");
-				lua_pushnil(L);
+			if (orange_blob_field_flag(value)) {
+				const uint16_t val = orange_blob_field_get_u16(value);
+
+				if (sizeof(lua_Integer) < sizeof(int32_t)) {
+					if (val <= INT16_MAX) {
+						lua_pushinteger(L, (lua_Integer)(val));
+						break;
+					}
+
+					ERROR("This lua implementation does not support 16 bit unsigned integers! Value would overflow a 16 bit signed integer (max supported)!\n");
+					lua_pushnil(L);
+					break;
+				}
+
+				lua_pushinteger(L, (lua_Integer)(val));
 				break;
 			}
 
@@ -66,23 +78,112 @@ static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * va
 			break;
 		}
 		case ORANGE_BLOB_FIELD_INT32: {
+			if (orange_blob_field_flag(value)) {
+				const uint32_t val = orange_blob_field_get_u32(value);
+
+				if (sizeof(lua_Integer) < sizeof(int64_t)) {
+					if (sizeof(lua_Integer) < sizeof(int32_t)) {
+						if (val <= INT16_MAX) {
+							lua_pushinteger(L, (lua_Integer)(val));
+							break;
+						}
+
+						ERROR("This lua implementation does not support 32 bit unsigned integers! Value would overflow a 16 bit signed integer (max supported)!\n");
+						lua_pushnil(L);
+						break;
+					}
+
+					if (val <= INT32_MAX) {
+						lua_pushinteger(L, (lua_Integer)(val));
+						break;
+					}
+
+					ERROR("This lua implementation does not support 32 bit unsigned integers! Value would overflow a 32 bit signed integer (max supported)!\n");
+					lua_pushnil(L);
+					break;
+				}
+
+				lua_pushinteger(L, (lua_Integer)(val));
+				break;
+			}
+
+			const int32_t val = orange_blob_field_get_i32(value);
+
 			if (sizeof(lua_Integer) < sizeof(int32_t)) {
-				ERROR("This lua implementation does not support 32 bit integers!\n");
+				if (val <= INT16_MAX) {
+					lua_pushinteger(L, (lua_Integer)(val));
+					break;
+				}
+
+				ERROR("This lua implementation does not support 32 bit signed integers! Value would overflow a 16 bit signed integer (max supported)!\n");
 				lua_pushnil(L);
 				break;
 			}
 
-			lua_pushinteger(L, orange_blob_field_get_i32(value));
+			lua_pushinteger(L, val);
 			break;
 		}
 		case ORANGE_BLOB_FIELD_INT64: {
-			if (sizeof(lua_Integer) < sizeof(int64_t)) {
-				ERROR("This lua implementation does not support 64 bit integers!\n");
+			if (orange_blob_field_flag(value)) {
+				const uint64_t val = orange_blob_field_get_u64(value);
+
+				if (sizeof(lua_Integer) < sizeof(int64_t)) {
+					if (sizeof(lua_Integer) < sizeof(int32_t)) {
+						if (val <= INT16_MAX) {
+							lua_pushinteger(L, (lua_Integer)(val));
+							break;
+						}
+
+						ERROR("This lua implementation does not support 64 bit unsigned integers! Value would overflow a 16 bit signed integer (max supported)!\n");
+						lua_pushnil(L);
+						break;
+					}
+
+					if (val <= INT32_MAX) {
+						lua_pushinteger(L, (lua_Integer)(val));
+						break;
+					}
+
+					ERROR("This lua implementation does not support 64 bit unsigned integers! Value would overflow a 32 bit signed integer (max supported)!\n");
+					lua_pushnil(L);
+					break;
+				}
+
+				if (val <= INT64_MAX) {
+					lua_pushinteger(L, (lua_Integer)(val));
+					break;
+				}
+
+				ERROR("64 bit unsigned integer value would overflow a 64 bit signed integer (max supported)!\n");
 				lua_pushnil(L);
 				break;
 			}
 
-			lua_pushinteger(L, orange_blob_field_get_i64(value));
+			const int64_t val = orange_blob_field_get_i64(value);
+
+			if (sizeof(lua_Integer) < sizeof(int64_t)) {
+				if (sizeof(lua_Integer) < sizeof(int32_t)) {
+					if (val <= INT16_MAX) {
+						lua_pushinteger(L, (lua_Integer)(val));
+						break;
+					}
+
+					ERROR("This lua implementation does not support 64 bit signed integers! Value would overflow a 16 bit signed integer (max supported)!\n");
+					lua_pushnil(L);
+					break;
+				}
+
+				if (val <= INT32_MAX) {
+					lua_pushinteger(L, (lua_Integer)(val));
+					break;
+				}
+
+				ERROR("This lua implementation does not support 64 bit signed integers! Value would overflow a 32 bit signed integer (max supported)!\n");
+				lua_pushnil(L);
+				break;
+			}
+
+			lua_pushinteger(L, val);
 			break;
 		}
 		case ORANGE_BLOB_FIELD_ARRAY: {
@@ -97,6 +198,10 @@ static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * va
 				ERROR("Failed to put blob table in lua table!\n");
 				return -1;
 			}
+			break;
+		}
+		case ORANGE_BLOB_FIELD_NULL: {
+			lua_pushnil(L);
 			break;
 		}
 		default: {
@@ -137,7 +242,7 @@ int orange_lua_blob_table_to_table(lua_State * L, const struct orange_blob_field
 			continue;
 		}
 
-		if (lua_checkstack(L, 2 + LUA_STACK_PADDING) != 1) {
+		if (lua_checkstack(L, 32) != 1) {
 			ERROR("Failed to grow lua stack!\n");
 			return -1;
 		}
@@ -169,7 +274,7 @@ int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field
 	lua_Integer index = 1;
 
 	orange_blob_field_for_each_child(array, item) {
-		if (lua_checkstack(L, LUA_STACK_PADDING) != 1) {
+		if (lua_checkstack(L, 32) != 1) {
 			ERROR("Failed to grow lua stack!\n");
 			return -1;
 		}
@@ -210,27 +315,27 @@ static bool _lua_format_blob_is_array(lua_State * L) {
 	return true;
 }
 
-static int _blob_put_lua_item(lua_State * L, struct orange_blob * buf) {
+static int _blob_put_lua_item(lua_State * L, struct orange_blob * blob) {
 	switch (lua_type(L, -2)) {
 		case LUA_TBOOLEAN: {
-			if (orange_blob_put_bool(buf, lua_toboolean(L, -2)) == NULL) {
+			if (orange_blob_put_bool(blob, lua_toboolean(L, -2)) == NULL) {
 				return -1;
 			}
 			break;
 		}
 		case LUA_TINT: {
-			if (orange_blob_put_int(buf, lua_tointeger(L, -2)) == NULL) {
+			if (orange_blob_put_int(blob, lua_tointeger(L, -2)) == NULL) {
 				return -1;
 			}
 			break;
 		}
 		case LUA_TNUMBER: {
 			if (fabs((lua_Number)(lua_tointeger(L, -2)) - lua_tonumber(L, -2)) < FLT_EPSILON) {
-				if (orange_blob_put_int(buf, lua_tointeger(L, -2)) == NULL) {
+				if (orange_blob_put_int(blob, lua_tointeger(L, -2)) == NULL) {
 					return -1;
 				}
 			} else {
-				if (orange_blob_put_real(buf, (double)(lua_tonumber(L, -2))) == NULL) {
+				if (orange_blob_put_real(blob, (double)(lua_tonumber(L, -2))) == NULL) {
 					return -1;
 				}
 			}
@@ -246,13 +351,13 @@ static int _blob_put_lua_item(lua_State * L, struct orange_blob * buf) {
 		case LUA_TLIGHTUSERDATA: {
 			const char * string = lua_tostring(L, -2);
 			if (string == NULL) {
-				if (orange_blob_put_string(buf, "") == NULL) {
+				if (orange_blob_put_string(blob, "") == NULL) {
 					return -1;
 				}
 				break;
 			}
 
-			if (orange_blob_put_string(buf, string) == NULL) {
+			if (orange_blob_put_string(blob, string) == NULL) {
 				return -1;
 			}
 			break;
@@ -261,18 +366,25 @@ static int _blob_put_lua_item(lua_State * L, struct orange_blob * buf) {
 			lua_pushvalue(L, -2);
 
 			if (_lua_format_blob_is_array(L)) {
-				if (orange_lua_table_to_blob_array(L, buf) != 0) {
+				if (orange_lua_table_to_blob_array(L, blob) != 0) {
 					ERROR("Failed to put lua array-table in blob!\n");
 					return -1;
 				}
 			} else {
-				if (orange_lua_table_to_blob_table(L, buf) != 0) {
+				if (orange_lua_table_to_blob_table(L, blob) != 0) {
 					ERROR("Failed to put lua table in blob!\n");
 					return -1;
 				}
 			}
 
 			lua_pop(L, 1);
+			break;
+		}
+		case LUA_TNIL: {
+			if (orange_blob_put_null(blob) == NULL) {
+				return -1;
+			}
+
 			break;
 		}
 		default: {

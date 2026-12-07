@@ -24,26 +24,33 @@ struct orange_rpc_task {
 };
 
 struct orange_rpc_worker {
-    struct avl_tree objects;
+    struct orange * ctx;
 
     struct orange_hashmap c_impl_map;
     struct orange_hashmap plugins;
     struct orange_blob plugin_signatures;
 
-    pthread_t thread;
-    pthread_mutex_t queue_lock;
+    pthread_mutex_t lock;
     pthread_cond_t task_ready;
 
     orange_server_t websocket_server;
 
-    struct list_head pending_task_queue;
+    struct list_head task_queue;
     size_t pending_tasks;
 
     char * plugin_path;
 
     bool shutdown;
-
     uint64_t timeout;
+
+    struct list_head threads;
+};
+
+struct orange_rpc_thread {
+    struct list_head list;
+    uint32_t tid;
+    struct orange_rpc_worker * worker;
+    pthread_t pthread;
 };
 
 #define TASK_LIST_CAPACITY 256
@@ -51,7 +58,7 @@ struct orange_rpc_worker {
 
 #define ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND 0
 
-int orange_rpc_worker_init(struct orange_rpc_worker ** out, orange_server_t websocket_server, const char * plugin_path);
+int orange_rpc_worker_new(struct orange_rpc_worker ** out, orange_server_t websocket_server, struct orange * ctx, const char * plugin_path);
 int orange_rpc_worker_delete(struct orange_rpc_worker ** self);
 
 int orange_rpc_worker_create_task(struct orange_rpc_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,

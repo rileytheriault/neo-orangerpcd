@@ -1,15 +1,7 @@
 /** :ms-top-comment
 *
-* REWRITTEN BY: Riley J. Theriault (she/her)
+* REWRITTEN BY: Riley J. Theriault (she/her) in 2026
 * EMAIL: rileyjtheriault@gmail.com
-*
-* FILE ............... src/main.c
-* AUTHOR ............. Martin K. Schröder
-* VERSION ............ Not tagged
-* DATE ............... 2019-05-26
-* GIT ................ https://github.com/mkschreder/orangerpcd
-* WEBSITE ............ http://swedishembedded.com
-* LICENSE ............ Swedish Embedded Open Source License
 *
 *          Copyright (C) 2014-2019 Martin Schröder. All rights reserved.
 *
@@ -38,8 +30,6 @@
 #include <unistd.h>
 #include <signal.h>
 
-#include "blobpack/orange_blob_json_dec.h"
-#include "blobpack/orange_blob_json_enc.h"
 #include "rpc/orange.h"
 #include "rpc/orange_rpc.h"
 #include "utils/internal.h"
@@ -136,7 +126,7 @@ int main(const int argc, char ** argv) {
 
 	struct orange_rpc * rpc = NULL;
 
-	if (orange_rpc_new(&rpc, server, app, 5000000UL) != 0) {
+	if (orange_rpc_new(&rpc, server, app) != 0) {
 		ERROR("Failed to initialize RPC thread!\n");
 		orange_delete(&app);
 		orange_server_delete(server);

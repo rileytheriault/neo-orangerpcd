@@ -32,7 +32,7 @@ void orange_blob_reset(const struct orange_blob * blob) {
 }
 
 int orange_blob_resize(struct orange_blob * blob, const size_t new_size) {
-    if (new_size < blob->buf_size || new_size > ORANGE_BLOB_MAX_SIZE) {
+    if (new_size < blob->buf_size) {
         return -1;
     }
 
@@ -53,23 +53,31 @@ static struct orange_blob_field * orange_blob_new_field(struct orange_blob * blo
         return NULL;
     }
 
-    const size_t raw_length = length + sizeof(struct orange_blob_field);
-    const size_t padded_length = (raw_length + ORANGE_BLOB_FIELD_ALIGN - 1u) & ~(ORANGE_BLOB_FIELD_ALIGN - 1u);
+    const uint32_t raw_length = length + sizeof(struct orange_blob_field);
+    const uint32_t padded_length = (raw_length + ORANGE_BLOB_FIELD_ALIGN - 1u) & ~(ORANGE_BLOB_FIELD_ALIGN - 1u);
 
-    const size_t data_length = orange_blob_field_data_length(orange_blob_head(blob));
+    struct orange_blob_field * head = orange_blob_head(blob);
+    const uint32_t data_length = orange_blob_field_data_length(head);
+    const uint64_t new_data_length = data_length + padded_length;
+
+    if (new_data_length > ORANGE_BLOB_MAX_SIZE) {
+        return NULL;
+    }
+
     const size_t current_length = data_length + sizeof(struct orange_blob_field);
-
     const size_t new_length = current_length + padded_length;
 
-    if (blob->buf_size < new_length && orange_blob_resize(blob, new_length << 1) != 0) {
-        return NULL;
+    if (blob->buf_size < new_length) {
+        if (orange_blob_resize(blob, new_length << 1) != 0) {
+            return NULL;
+        }
+        head = orange_blob_head(blob);
     }
 
     struct orange_blob_field * field = (struct orange_blob_field *)((uint8_t *)(blob->buffer) + current_length);
     orange_blob_field_init(field, type, length, flag);
 
-    struct orange_blob_field * head = orange_blob_head(blob);
-    head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | ((data_length + padded_length) & ORANGE_BLOB_FIELD_LENGTH_MASK);
+    head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_data_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
 
     return field;
 }
@@ -87,47 +95,46 @@ struct orange_blob_field * orange_blob_put(struct orange_blob * blob, const void
 struct orange_blob_field * orange_blob_put_field(struct orange_blob * blob, const struct orange_blob_field * field) {
     const size_t padded_length = orange_blob_field_padded_length(field);
 
-    const size_t current_length = orange_blob_field_data_length(orange_blob_head(blob));
+    struct orange_blob_field * head = orange_blob_head(blob);
+    const uint32_t data_length = orange_blob_field_data_length(head);
+    const uint64_t new_data_length = data_length + padded_length;
+
+    if (new_data_length > ORANGE_BLOB_MAX_SIZE) {
+        return NULL;
+    }
+
+    const size_t current_length = data_length + sizeof(struct orange_blob_field);
     const size_t new_length = current_length + padded_length;
 
-    if (blob->buf_size < new_length && orange_blob_resize(blob, new_length << 1) != 0) {
-        return NULL;
+    if (blob->buf_size < new_length) {
+        if (orange_blob_resize(blob, new_length << 1) != 0) {
+            return NULL;
+        }
+        head = orange_blob_head(blob);
     }
 
     struct orange_blob_field * new_field = (struct orange_blob_field *)((uint8_t *)(blob->buffer) + current_length);
     new_field->meta = field->meta;
-
-    struct orange_blob_field * head = orange_blob_head(blob);
-    head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
-
     memcpy(new_field->data, field->data, orange_blob_field_data_length(field));
+
+    head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_data_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
 
     return new_field;
 }
 
-struct orange_blob_field * orange_blob_put_int(struct orange_blob * blob, const int64_t val) {
-    if (val >= INT8_MIN && val <= INT8_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT8, sizeof(int8_t), 0);
+struct orange_blob_field * orange_blob_put_int(struct orange_blob * blob, const int64_t ll) {
+    if (ll >= INT32_MIN && ll <= INT32_MAX) {
+        const int32_t i = (int32_t)(ll);
+        return orange_blob_put(blob, &i, ORANGE_BLOB_FIELD_INT32, sizeof(int32_t), 0);
     }
-    if (val >= INT16_MIN && val <= INT16_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT16, sizeof(int16_t), 0);
-    }
-    if (val >= INT32_MIN && val <= INT32_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT32, sizeof(int32_t), 0);
-    }
-    return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT64, sizeof(int64_t), 0);
+    return orange_blob_put(blob, &ll, ORANGE_BLOB_FIELD_INT64, sizeof(int64_t), 0);
 }
 
-struct orange_blob_field * orange_blob_put_uint(struct orange_blob * blob, const uint64_t val) {
-    if (val <= UINT8_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT8, sizeof(uint8_t), 1);
+struct orange_blob_field * orange_blob_put_uint(struct orange_blob * blob, const uint64_t ull) {
+    if (ull <= UINT32_MAX) {
+        const uint32_t ui = (uint32_t)(ull);
+        return orange_blob_put(blob, &ui, ORANGE_BLOB_FIELD_INT32, sizeof(uint32_t), 1);
     }
-    if (val <= UINT16_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT16, sizeof(uint16_t), 1);
-    }
-    if (val <= UINT32_MAX) {
-        return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT32, sizeof(uint32_t), 1);
-    }
-    return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_INT64, sizeof(uint64_t), 1);
+    return orange_blob_put(blob, &ull, ORANGE_BLOB_FIELD_INT64, sizeof(uint64_t), 1);
 }
 

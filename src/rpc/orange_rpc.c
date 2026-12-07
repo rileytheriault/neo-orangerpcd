@@ -27,6 +27,7 @@
 
 #include <unistd.h>
 #include <pthread.h>
+#include <sys/prctl.h>
 
 #include "config.h"
 
@@ -567,7 +568,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 	return 0;
 }
 
-static void * _orange_rpc_worker_thread(void * _self) {
+static void * _orange_rpc_thread(void * _self) {
 	if (_self == NULL) {
 		ERROR("Self is null!\n");
 		pthread_exit(NULL);
@@ -581,11 +582,13 @@ static void * _orange_rpc_worker_thread(void * _self) {
 		return NULL;
 	}
 
+	prctl(PR_SET_NAME, "rpc_thread");
+
 	pthread_mutex_lock(&self->lock);
 	while (!self->shutdown) {
 		pthread_mutex_unlock(&self->lock);
 
-		const int64_t received_messages = orange_server_recv(self->server, self->timeout_us, self, _orange_rpc_serve_client_callback);
+		const int64_t received_messages = orange_server_recv(self->server, self, _orange_rpc_serve_client_callback);
 		if (received_messages > 0) {
 			DEBUG("Processed %lli messages\n", received_messages);
 		}
@@ -598,7 +601,7 @@ static void * _orange_rpc_worker_thread(void * _self) {
 	return NULL;
 }
 
-int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct orange * ctx, const uint64_t timeout_us) {
+int orange_rpc_new(struct orange_rpc ** out, const orange_server_t server, struct orange * ctx) {
 	if (out == NULL) {
 		ERROR("Self is null!\n");
 		return -1;
@@ -615,21 +618,28 @@ int orange_rpc_new(struct orange_rpc ** out, orange_server_t server, struct oran
 		return -1;
 	}
 
-	self->server = server; 
-	self->ctx = ctx; 
-	self->timeout_us = timeout_us; 
+	self->server = server;
+	self->ctx = ctx;
 	self->shutdown = 0;
 
-	pthread_mutex_init(&self->lock, NULL);
-
 	if (orange_init_rpc_worker(self->ctx, server) != 0) {
-		ERROR("Failed to initialize lua worker!\n");
+		ERROR("Failed to initialize RPC workers!\n");
+		free(self);
 		return -1;
 	}
 
-	pthread_t pthread;
+	if (pthread_mutex_init(&self->lock, NULL) != 0) {
+		ERROR("Failed to initialize pthread mutex!\n");
+		free(self);
+		return -1;
+	}
 
-	pthread_create(&pthread, NULL, _orange_rpc_worker_thread, self);
+	if (pthread_create(&self->thread, NULL, _orange_rpc_thread, self) != 0) {
+		ERROR("Failed to initialize RPC pthread!\n");
+		pthread_mutex_destroy(&self->lock);
+		free(self);
+		return -1;
+	}
 
 	*out = self;
 
@@ -649,6 +659,16 @@ void orange_rpc_delete(struct orange_rpc ** _self) {
 	pthread_mutex_lock(&self->lock);
 	self->shutdown = 1;
 	pthread_mutex_unlock(&self->lock);
+
+	struct orange_srv_ws * ws = container_of(self->server, struct orange_srv_ws, api);
+	pthread_mutex_lock(&ws->qlock);
+	pthread_cond_signal(&ws->rx_signal);
+	pthread_mutex_unlock(&ws->qlock);
+
+	if (pthread_join(self->thread, NULL) != 0) {
+		ERROR("Failed to join RPC thread!\n");
+		return;
+	}
 
 	pthread_mutex_destroy(&self->lock);
 

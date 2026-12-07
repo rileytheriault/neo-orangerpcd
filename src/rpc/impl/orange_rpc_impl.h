@@ -10,7 +10,7 @@
 #include "utils/hashmap.h"
 #include "utils/internal.h"
 
-#include "rpc/json_rpc.h"
+#include "rpc/orange.h"
 #include "rpc/orange_session.h"
 
 #include "blobpack/orange_blob.h"
@@ -97,12 +97,12 @@ struct orange_rpc_id {
 };
 
 struct orange_rpc_impl {
-    int (*call)(const struct orange_rpc_id * id, struct orange_session * session,
+    int (*call)(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
         const struct orange_blob_field * args, struct orange_blob * blob);
 };
 
 static int orange_rpc_impl_publish_method(struct orange_hashmap * method_map, const char * object_name, const char * method_name,
-    int (*call)(const struct orange_rpc_id * id, struct orange_session * session,
+    int (*call)(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
         const struct orange_blob_field * args, struct orange_blob * blob)) {
 
     struct orange_rpc_id id = { 0 };

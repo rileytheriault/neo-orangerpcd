@@ -8,7 +8,7 @@
 
 #include "orange_rpc_impl.h"
 
-static int r_uci_configs(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_uci_configs(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                          const struct orange_blob_field * args, struct orange_blob * blob) {
     if (orange_blob_put_string(blob, "result") == NULL) {
         return -1;
@@ -21,7 +21,7 @@ static int r_uci_configs(const struct orange_rpc_id * id, struct orange_session 
     return 0;
 }
 
-static int r_uci_get(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_uci_get(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                      const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "config", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
@@ -48,7 +48,7 @@ static int r_uci_get(const struct orange_rpc_id * id, struct orange_session * se
     return ret;
 }
 
-static int r_uci_set(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_uci_set(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                      const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "config", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
@@ -79,7 +79,7 @@ error:
     return -1;
 }
 
-static int r_uci_add(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_uci_add(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                      const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "config", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
@@ -112,7 +112,7 @@ error:
     return -1;
 }
 
-static int r_uci_delete(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_uci_delete(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                         const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "config", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
@@ -143,7 +143,7 @@ error:
     return -1;
 }
 
-static int r_uci_commit(const struct orange_rpc_id * id, struct orange_session * session,
+static int r_uci_commit(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                         const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "config", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },

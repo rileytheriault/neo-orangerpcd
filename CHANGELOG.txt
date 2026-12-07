@@ -143,4 +143,6 @@
 
 49. Added UCI api to base api. Improved UCI lua api. Improved acl parsing. (commit 8adb80d)
 
-50. Small binary size optimization.
+50. Small binary size optimization. (commit 47503f9)
+
+51. Cleaned up duplicate iwinfo code. Improved lua to blob conversion. Fixed thread shutdowns.

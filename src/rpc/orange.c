@@ -1016,7 +1016,7 @@ int orange_init_rpc_worker(struct orange * self, const orange_server_t websocker
 		return -1;
 	}
 
-	if (orange_rpc_worker_init(&self->lua_worker, websocker_server, self->plugin_path) != 0) {
+	if (orange_rpc_worker_new(&self->lua_worker, websocker_server, self, self->plugin_path) != 0) {
 		ERROR("Failed to initialize lua worker!\n");
 		return -1;
 	}
