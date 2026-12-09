@@ -12,19 +12,8 @@
 #define ORANGE_LOGGING_ENABLED 1
 
 /* ===================
- * Lua
- * =================== */
-#ifndef ORANGE_WITH_LUA
-#define ORANGE_WITH_LUA
-#endif
-
-/* ===================
  * ucode
  * =================== */
-#ifndef ORANGE_WITH_UCODE
-#define ORANGE_WITH_UCODE
-#endif
-
 #define ORANGE_UCODE_MAX_STACKTRACE_DEPTH 1000
 
 /* ===================
@@ -83,16 +72,5 @@
  * JSON encode/decode
  * =================== */
 #define ORANGE_JSON_DECODE_DEPTH_LIMIT 10
-
-/* ===================
- * Misc
- * =================== */
-#ifndef ORANGE_WITH_UBUS
-//#define ORANGE_WITH_UBUS
-#endif
-
-#ifndef ORANGE_WITH_IWINFO
-//#define ORANGE_WITH_IWINFO
-#endif
 
 #endif //ORANGERPCD_CONFIG_H

@@ -435,8 +435,8 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
                     if (orange_ucode_ucv_to_blob(res, blob) != 0) {
                         orange_blob_free(blob);
                         orange_blob_init(blob, 0);
-                        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
-                        goto fail;
+                        pthread_mutex_unlock(&self->lock);
+                        return -1;
                     }
                     break;
                 }
@@ -492,7 +492,7 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
     return 0;
 fail:
     pthread_mutex_unlock(&self->lock);
-    return -1;
+    return 1;
 }
 
 void orange_ucobject_free(struct orange_ucobject * self) {

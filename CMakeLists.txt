@@ -4,11 +4,11 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-option(WITH_LUA "Include lua plugin support" ON)
+option(WITH_LUA "Include lua plugin support" OFF)
 option(WITH_UCODE "Include ucode plugin support" ON)
 
 option(WITH_UBUS "Include ubus functionality in the lua api" OFF)
-option(WITH_IWINFO "Include iwinfo functionality in the lua api" ON)
+option(WITH_IWINFO "Include iwinfo functionality in the lua api" OFF)
 
 option(BUILD_MIPS32 "Build for MIPS:BE:32" ON)
 option(BUILD_ARM32 "Build for ARM:LE:32" OFF)
@@ -57,6 +57,12 @@ file(GLOB_RECURSE ALL_SOURCES
 set(ORANGE_SOURCES ${ALL_SOURCES})
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*main\\.c$")
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*test\\.c$")
+if (NOT WITH_LUA)
+    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*lua/.*")
+endif()
+if (NOT WITH_UCODE)
+    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*ucode/.*")
+endif()
 
 if (NOT BUILD_STATIC)
     add_library(orange SHARED ${ORANGE_SOURCES})

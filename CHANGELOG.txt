@@ -155,4 +155,6 @@
 
 55. Added ucode plugin support. (commit 93c24f2)
 
-56. Added exec api to ucode and added proper ucode error handling.
+56. Added exec api to ucode and added proper ucode error handling. (commit 40eb97a)
+
+57. Fixed bugs in ucode implementation.

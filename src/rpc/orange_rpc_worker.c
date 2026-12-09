@@ -5,6 +5,7 @@
 
 #include "orange_rpc_worker.h"
 
+#include <limits.h>
 #include <dirent.h>
 #include <sys/prctl.h>
 
@@ -20,7 +21,9 @@
 #endif
 #include "websocket/orange_server.h"
 #include "blobpack/orange_blob_json_enc.h"
+#ifdef ORANGE_WITH_UCODE
 #include "ucode/orange_ucobject.h"
+#endif
 
 static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
     if (self == NULL || *self == NULL) {
@@ -44,6 +47,28 @@ static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
     *self = NULL;
 
     return 0;
+}
+
+static int _orange_rpc_rebuild_response(struct orange_rpc_task * task, struct orange_message ** response_message) {
+    task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
+    const uint64_t peer = task->jsonrpc_response->message->peer;
+    const uint32_t res_id = task->jsonrpc_response->id;
+    orange_jsonrpc_response_delete(&task->jsonrpc_response);
+    if (orange_jsonrpc_response_new(&task->jsonrpc_response) != 0) {
+        goto error;
+    }
+    if (orange_jsonrpc_response_initialize(task->jsonrpc_response, peer) != 0) {
+        goto error;
+    }
+    if (orange_jsonrpc_response_enumerate(task->jsonrpc_response, res_id) != 0) {
+        goto error;
+    }
+    *response_message = task->jsonrpc_response->message;
+    orange_blob_add_jsonrpc_error(&(*response_message)->buf, JSONRPC_ERROR_INTERNAL_ERROR);
+    return 0;
+error:
+    _orange_rpc_worker_delete_task(&task);
+    return -1;
 }
 
 // ReSharper disable once CppParameterMayBeConstPtrOrRef
@@ -83,33 +108,10 @@ static void * _orange_rpc_thread(void * _thread) {
                 const struct orange_rpc_id * id = orange_hashmap_get_index_key(&self->c_impl_map, c_impl_idx, struct orange_rpc_id);
                 const struct orange_rpc_impl * c_impl = orange_hashmap_get_index_value(&self->c_impl_map, c_impl_idx, struct orange_rpc_impl);
                 if (c_impl->call(id, self->ctx, &task->session, task->args, &response_message->buf) < 0) {
-                    task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
-                    const uint64_t peer = response_message->peer;
-                    const uint32_t res_id = task->jsonrpc_response->id;
-                    orange_jsonrpc_response_delete(&task->jsonrpc_response);
-                    if (orange_jsonrpc_response_new(&task->jsonrpc_response) != 0) {
-                        _orange_rpc_worker_delete_task(&task);
-
+                    if (_orange_rpc_rebuild_response(task, &response_message) != 0) {
                         pthread_mutex_lock(&self->lock);
-
                         continue;
                     }
-                    if (orange_jsonrpc_response_initialize(task->jsonrpc_response, peer) != 0) {
-                        _orange_rpc_worker_delete_task(&task);
-
-                        pthread_mutex_lock(&self->lock);
-
-                        continue;
-                    }
-                    if (orange_jsonrpc_response_enumerate(task->jsonrpc_response, res_id) != 0) {
-                        _orange_rpc_worker_delete_task(&task);
-
-                        pthread_mutex_lock(&self->lock);
-
-                        continue;
-                    }
-                    response_message = task->jsonrpc_response->message;
-                    orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_INTERNAL_ERROR);
                 }
 
                 goto finish;
@@ -159,7 +161,12 @@ not_found:
 #ifdef ORANGE_WITH_UCODE
             if (orange_hashmap_find(&self->ucode_plugins, &object_name, &plugin_idx) == 0) {
                 struct orange_ucobject * plugin = orange_hashmap_get_index_value(&self->ucode_plugins, plugin_idx, struct orange_ucobject);
-                orange_ucobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf);
+                if (orange_ucobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf) < 0) {
+                    if (_orange_rpc_rebuild_response(task, &response_message) != 0) {
+                        pthread_mutex_lock(&self->lock);
+                        continue;
+                    }
+                }
             }
 #endif
 finish:
@@ -355,7 +362,7 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
                 struct orange_ucobject * plugin = orange_hashmap_get_index_value(&self->ucode_plugins, plugin_idx, struct orange_ucobject);
                 if (orange_ucobject_init(plugin, object_name->ptr) != 0) {
                     ERROR("Failed to create new luaobject for plugin: %s!\n", filename);
-                    orange_hashmap_remove(&self->lua_plugins, object_name);
+                    orange_hashmap_remove(&self->ucode_plugins, object_name);
                     orange_string_delete(&object_name);
                     continue;
                 }
@@ -363,7 +370,7 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
                 if (orange_ucobject_load(plugin, filename, &self->plugin_signatures) != 0) {
                     ERROR("Could not load plugin %s\n", filename);
                     orange_ucobject_free(plugin);
-                    orange_hashmap_remove(&self->lua_plugins, object_name);
+                    orange_hashmap_remove(&self->ucode_plugins, object_name);
                     continue;
                 }
 
@@ -518,11 +525,13 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
 #endif
 #endif
 #ifdef ORANGE_WITH_UCODE
-    if (orange_hashmap_init(&worker->ucode_plugins, sizeof(struct orange_string), sizeof(struct orange_luaobject),
+    if (orange_hashmap_init(&worker->ucode_plugins, sizeof(struct orange_string), sizeof(struct orange_ucobject),
         _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
         ERROR("Failed to create new hashmap for ucode plugins!\n");
 
+#ifdef ORANGE_WITH_LUA
         orange_hashmap_free(&worker->lua_plugins);
+#endif
         orange_blob_free(&worker->plugin_signatures);
         orange_hashmap_free(&worker->c_impl_map);
 
