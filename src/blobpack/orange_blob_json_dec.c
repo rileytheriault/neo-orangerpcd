@@ -8,6 +8,10 @@
 #include <errno.h>
 #include <stdlib.h>
 
+#include "utils/crypto/sha256.h"
+
+#include "config.h"
+
 struct decode_state {
     const char * current;
     const char * end;
@@ -558,10 +562,12 @@ int orange_blob_put_json(struct orange_blob * blob, const char * json, const siz
     state.depth = 0;
 
     if (_decode(&state) != 0) {
+        sha256_explicit_bzero(state.buffer, json_len);
         free(state.buffer);
         return -1;
     }
 
+    sha256_explicit_bzero(state.buffer, json_len);
     free(state.buffer);
 
     for (uint8_t c = decoder_lut[(uint8_t)(*state.current)]; c == CHAR_TYPE_WHITESPACE;) {

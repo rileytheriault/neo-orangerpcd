@@ -28,6 +28,7 @@ void orange_blob_free(struct orange_blob * blob) {
 
 void orange_blob_reset(const struct orange_blob * blob) {
     memset(blob->buffer, 0x00, blob->buf_size);
+    __asm__ __volatile__ ("" : : "r"(blob->buffer) : "memory");
     orange_blob_field_init(orange_blob_head(blob), ORANGE_BLOB_FIELD_HEAD, 0, 0);
 }
 
@@ -37,7 +38,7 @@ int orange_blob_resize(struct orange_blob * blob, const size_t new_size) {
     }
 
     char * new_buffer = realloc(blob->buffer, new_size);
-    if (blob->buffer == NULL) {
+    if (new_buffer == NULL) {
         return -1;
     }
     blob->buffer = new_buffer;

@@ -25,6 +25,8 @@
 #define ORANGE_WITH_UCODE
 #endif
 
+#define ORANGE_UCODE_MAX_STACKTRACE_DEPTH 1000
+
 /* ===================
  * Websocket
  * =================== */
@@ -52,7 +54,7 @@
 
 /*
  *	WARNING: The MD5 message-digest algorithm is not cryptographically secure!
- *	This option only exists to maintain compatability with the front-end
+ *	This option only exists to maintain compatability with the JUCI front-end
  *	from SmartOS so that I can use this on my router
  */
 #define ORANGE_ALLOW_MD5_AUTHENTICATION 1
@@ -76,6 +78,11 @@
  * =================== */
 //#define ORANGE_WITH_DEPRECATED_LUA_API
 #define ORANGE_WITH_LUA_IWINFO_API
+
+/* ===================
+ * JSON encode/decode
+ * =================== */
+#define ORANGE_JSON_DECODE_DEPTH_LIMIT 10
 
 /* ===================
  * Misc

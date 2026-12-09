@@ -15,6 +15,7 @@
 #include "blobpack/orange_blob.h"
 #include "lua/orange_lua.h"
 #include "utils/internal.h"
+#include "utils/crypto/sha256.h"
 
 static int l_exec(lua_State * L) {
     const char * path = luaL_checkstring(L, 1);
@@ -77,8 +78,8 @@ static int l_exec(lua_State * L) {
         NULL
     };
 
-    char stdout_buf[ORANGE_LUA_EXEC_STDOUT_MAX];
-    char stderr_buf[ORANGE_LUA_EXEC_STDERR_MAX];
+    char stdout_buf[ORANGE_EXEC_STDOUT_MAX];
+    char stderr_buf[ORANGE_EXEC_STDERR_MAX];
     stdout_buf[0] = '\0';
     stderr_buf[0] = '\0';
 
@@ -88,16 +89,12 @@ static int l_exec(lua_State * L) {
     free(argv);
     orange_blob_free(&argv_blob);
 
-    if (exit_code < 0) {
-        ERROR("Failed to run executable: %s!\n", path);
-
-        lua_pushnil(L);
-        return 1;
-    }
-
     lua_pushinteger(L, exit_code);
     lua_pushstring(L, stdout_buf);
     lua_pushstring(L, stderr_buf);
+
+    sha256_explicit_bzero(stdout_buf, ORANGE_EXEC_STDOUT_MAX);
+    sha256_explicit_bzero(stderr_buf, ORANGE_EXEC_STDERR_MAX);
 
     return 3;
 }

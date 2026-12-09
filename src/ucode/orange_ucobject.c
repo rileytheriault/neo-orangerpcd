@@ -5,11 +5,14 @@
 
 #include "orange_ucobject.h"
 
+#include <errno.h>
 #include <ucode/lib.h>
 #include <ucode/compiler.h>
 
 #include "orange_ucode.h"
+#include "api/exec.h"
 #include "api/uci.h"
+#include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
 #include "rpc/orange_session.h"
 #include "utils/internal.h"
@@ -23,6 +26,7 @@ static uc_parse_config_t uc_config = {
 
 static void _publish_apis(uc_vm_t * vm) {
     orange_ucode_publish_uci_api(vm);
+    orange_ucode_publish_exec_api(vm);
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
@@ -33,6 +37,240 @@ static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
     }
 
     ucv_object_add(scope, "_orangerpcd_session_ptr", ucv_int64_new((int64_t)(uintptr_t)(session)));
+}
+
+struct orange_ucstacktrace {
+    char * buffer;
+    size_t buffer_size;
+    char * offset;
+};
+
+static int _stacktrace_check(struct orange_ucstacktrace * stacktrace, const size_t n) {
+    if (stacktrace->offset + n + 32 >= stacktrace->buffer + stacktrace->buffer_size) {
+        const size_t new_size = (stacktrace->buffer_size + n) << 1;
+        const size_t offset_idx = (size_t)(stacktrace->offset - stacktrace->buffer);
+        char * new_buffer = realloc(stacktrace->buffer, new_size);
+        if (new_buffer == NULL) {
+            return -1;
+        }
+        stacktrace->buffer = new_buffer;
+        stacktrace->buffer_size = new_size;
+        stacktrace->offset = stacktrace->buffer + offset_idx;
+    }
+    return 0;
+}
+
+static int _stacktrace_put(struct orange_ucstacktrace * stacktrace, const char * fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    size_t remaining = (size_t)(stacktrace->buffer + stacktrace->buffer_size - stacktrace->offset);
+    int snprintf_ret = vsnprintf(stacktrace->offset, remaining, fmt, args);
+    va_end(args);
+
+    if (snprintf_ret < 0) {
+        return -1;
+    }
+
+    if (snprintf_ret >= stacktrace->buffer_size) {
+        if (_stacktrace_check(stacktrace, snprintf_ret) != 0) {
+            return -1;
+        }
+        remaining = (size_t)(stacktrace->buffer + stacktrace->buffer_size - stacktrace->offset);
+
+        va_start(args, fmt);
+        snprintf_ret = vsnprintf(stacktrace->offset, remaining, fmt, args);
+        va_end(args);
+
+        if (snprintf_ret < 0 || snprintf_ret >= stacktrace->buffer_size) {
+            return -1;
+        }
+    }
+
+    stacktrace->offset += snprintf_ret;
+    return 0;
+}
+
+static size_t _base_10_ascii_digits(size_t n) {
+    size_t digits = 1;
+    while (n >= 10) {
+        digits++;
+        n /= 10;
+    }
+    return digits;
+}
+
+static int _stacktrace_format_base10_ascii(struct orange_ucstacktrace * stacktrace, uint64_t n, const size_t pad_to) {
+    if (_stacktrace_check(stacktrace, n) != 0) {
+        return -1;
+    }
+    char * start = stacktrace->offset;
+
+    while (n >= 100) {
+        const uint64_t q = n / 100;
+        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n - q * 100) * 2;
+        n = q;
+        memcpy(stacktrace->offset, lut_pos, 2);
+        stacktrace->offset += 2;
+    }
+
+    if (n < 10) {
+        *(stacktrace->offset++) = (char)('0' + n);
+    } else {
+        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n) * 2;
+        memcpy(stacktrace->offset, lut_pos, 2);
+        stacktrace->offset += 2;
+    }
+
+    size_t digits = (size_t)(stacktrace->offset - start);
+    while (digits < pad_to) {
+        *(stacktrace->offset++) = '0';
+        digits++;
+    }
+
+    char * end = stacktrace->offset - 1;
+    while (end > start) {
+        const char tmp = *end;
+        *(end--) = *start;
+        *(start++) = tmp;
+    }
+
+    return 0;
+}
+
+static int _format_stacktrace(const uc_exception_t * e, const char * type, const struct orange_ucobject * plugin,
+                              const char * method, char ** out) {
+    struct orange_ucstacktrace stacktrace = { 0 };
+    stacktrace.buffer_size = 1024;
+    stacktrace.buffer = calloc(1, stacktrace.buffer_size);
+    if (stacktrace.buffer == NULL) {
+        return -1;
+    }
+    stacktrace.offset = stacktrace.buffer;
+
+    _stacktrace_put(&stacktrace, "%s Exception: %s\n", type, e->message != NULL ? e->message : "(no message)");
+    _stacktrace_put(&stacktrace, "When calling method %s from object %s, loaded from plugin: %s\n\n", plugin->name, method, plugin->path);
+
+    if (e->stacktrace == NULL || ucv_type(e->stacktrace) != UC_ARRAY) {
+        _stacktrace_put(&stacktrace, "No stacktrace available.\n");
+        return 0;
+    }
+
+    const size_t array_length = ucv_array_length(e->stacktrace);
+    if (array_length == 0) {
+        _stacktrace_put(&stacktrace, "No stacktrace available.\n");
+        return 0;
+    }
+    const size_t digits = _base_10_ascii_digits(array_length);
+
+    _stacktrace_put(&stacktrace, "Stacktrace:\n");
+
+    for (size_t i = 0; i < array_length; ++i) {
+        if (i > ORANGE_UCODE_MAX_STACKTRACE_DEPTH) {
+            _stacktrace_put(&stacktrace, "[ ... Stacktrace entries #%zu to #%zu truncated ... ]\n", ORANGE_UCODE_MAX_STACKTRACE_DEPTH + 1, array_length);
+            break;
+        }
+
+        uc_value_t * frame = ucv_array_get(e->stacktrace, i);
+        if (ucv_type(frame) != UC_OBJECT) {
+            continue;
+        }
+
+        uc_value_t * function_val = ucv_object_get(frame, "function", NULL);
+        uc_value_t * filename_val = ucv_object_get(frame, "filename", NULL);
+        uc_value_t * line_val = ucv_object_get(frame, "line", NULL);
+        uc_value_t * ctx_val = ucv_object_get(frame, "context", NULL);
+
+        const char * function = function_val != NULL ? ucv_string_get(function_val) : "<anonymous>";
+        const char * filename = filename_val != NULL ? ucv_string_get(filename_val) : "<unknown>";
+        const int64_t line = line_val != NULL ? ucv_int64_get(line_val) : -1;
+
+        {
+            const char * str = "    #";
+            if (_stacktrace_check(&stacktrace, 5) != 0) {
+                return -1;
+            }
+            memcpy(stacktrace.offset, str, 5);
+            stacktrace.offset += 5;
+        }
+
+        if (_stacktrace_format_base10_ascii(&stacktrace, i, digits) != 0) {
+            return -1;
+        }
+
+        {
+            const char * str = " in function ";
+            if (_stacktrace_check(&stacktrace, 13) != 0) {
+                return -1;
+            }
+            memcpy(stacktrace.offset, str, 13);
+            stacktrace.offset += 13;
+        }
+
+        const size_t function_len = strlen(function);
+        if (_stacktrace_check(&stacktrace, function_len) != 0) {
+            return -1;
+        }
+        memcpy(stacktrace.offset, function, function_len);
+        stacktrace.offset += function_len;
+
+        {
+            const char * str = "() at ";
+            if (_stacktrace_check(&stacktrace, 6) != 0) {
+                return -1;
+            }
+            memcpy(stacktrace.offset, str, 6);
+            stacktrace.offset += 6;
+        }
+
+        const size_t filename_len = strlen(filename);
+        if (_stacktrace_check(&stacktrace, filename_len + 3) != 0) {
+            return -1;
+        }
+        memcpy(stacktrace.offset, filename, filename_len);
+        stacktrace.offset += filename_len;
+        *(stacktrace.offset++) = ':';
+
+        if (line > 0) {
+            if (_stacktrace_format_base10_ascii(&stacktrace, line, 0) != 0) {
+                return -1;
+            }
+        } else {
+            *(stacktrace.offset++) = '?';
+            *(stacktrace.offset++) = '?';
+        }
+
+        if (_stacktrace_check(&stacktrace, 1) != 0) {
+            return -1;
+        }
+        *(stacktrace.offset++) = '\n';
+    }
+
+    if (_stacktrace_check(&stacktrace, 1) != 0) {
+        return -1;
+    }
+    *stacktrace.offset = '\0';
+
+    *out = stacktrace.buffer;
+    return 0;
+}
+
+static int _get_stacktrace(const uc_vm_t * vm, struct orange_session * session,
+                           struct orange_blob * blob, const struct orange_ucobject * plugin,
+                           const char * type, const char * method) {
+    char * stacktrace = NULL;
+    if (_format_stacktrace(&vm->exception, type, plugin, method, &stacktrace) != 0) {
+        return -1;
+    }
+    ERROR(stacktrace);
+    bool access = false;
+    if (orange_session_access(session, "orange", "debug",
+        "*", "r", &access) == 0 && access) {
+        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_INTERNAL_ERROR, stacktrace);
+    } else {
+        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
+    }
+    free(stacktrace);
+    return 0;
 }
 
 int orange_ucobject_init(struct orange_ucobject * self, char * name) {
@@ -57,6 +295,12 @@ int orange_ucobject_init(struct orange_ucobject * self, char * name) {
 int orange_ucobject_load(struct orange_ucobject * self, const char * file, struct orange_blob * signatures) {
     pthread_mutex_lock(&self->lock);
 
+    self->path = strdup(file);
+    if (self->path == NULL) {
+        ERROR("Failed to strdup plugin path!\n");
+        goto error;
+    }
+
     uc_source_t * source = uc_source_new_file(file);
     if (source == NULL) {
         ERROR("Failed to load ucode plugin source file: %s!\n", file);
@@ -79,7 +323,7 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
     uc_program_put(program);
 
     if (rc != 0 || ucv_type(ret) != UC_OBJECT) {
-        ERROR("Plugin %s did not return an object! (rc=%i)\n", rc);
+        ERROR("Plugin %s did not return an object! (rc=%i)\n", file, rc);
         ucv_put(ret);
         goto error;
     }
@@ -147,77 +391,106 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
     uc_vm_stack_push(vm, ucv_get(function));
     uc_vm_stack_push(vm, args);
 
-    if (uc_vm_call(vm, false, 1) != 0) {
-        ERROR("Error calling %s on %s!\n", method, self->name);
-        orange_blob_add_jsonrpc_error(blob, -1, "Error calling %s on %s!", method, self->name);
-        goto fail;
-    }
-
-    uc_value_t * res = uc_vm_stack_pop(vm);
-
-    if (ucv_type(res) == UC_OBJECT) {
-        if (orange_blob_put_string(blob, "result") == NULL) {
-            ucv_put(res);
-            goto error;
-        }
-        if (orange_ucode_ucv_to_blob(res, blob) != 0) {
-            ucv_put(res);
-            ERROR("Failed to convert ucode result object to blob table after calling %s on %s!\n", method, self->name);
-            orange_blob_add_jsonrpc_error(blob, -1, "Failed to convert ucode result object to blob table after calling %s on %s!", method, self->name);
-            goto fail;
-        }
-    } else if (ucv_type(res) == UC_STRING) {
-        orange_blob_add_jsonrpc_error(blob, -1, "Call to %s on %s returned error! Error: %s", method, self->name, ucv_string_get(res));
-        ucv_put(res);
-        goto fail;
-    } else if (ucv_type(res) == UC_INTEGER) {
-        const int64_t code = ucv_int64_get(res);
-        ucv_put(res);
-        if (code >= 0) {
-            if (orange_blob_put_string(blob, "result") == NULL) {
-                goto error;
+    switch (uc_vm_call(vm, false, 1)) {
+        case EXCEPTION_NONE: {
+            orange_blob_put_string(blob, "result");
+            uc_value_t * res = uc_vm_stack_pop(vm);
+            switch (ucv_type(res)) {
+                case UC_INTEGER: {
+                    const orange_blob_offset_t t = orange_blob_open_table(blob);
+                    orange_blob_put_string(blob, "status");
+                    orange_blob_put_int(blob, ucv_int64_get(res));
+                    orange_blob_close_table(blob, t);
+                    break;
+                }
+                case UC_BOOLEAN: {
+                    const orange_blob_offset_t t = orange_blob_open_table(blob);
+                    orange_blob_put_string(blob, "success");
+                    orange_blob_put_bool(blob, ucv_boolean_get(res));
+                    orange_blob_close_table(blob, t);
+                    break;
+                }
+                case UC_STRING: {
+                    const orange_blob_offset_t t = orange_blob_open_table(blob);
+                    orange_blob_put_string(blob, "str");
+                    orange_blob_put_string(blob, ucv_string_get(res));
+                    orange_blob_close_table(blob, t);
+                    break;
+                }
+                case UC_DOUBLE: {
+                    const orange_blob_offset_t t = orange_blob_open_table(blob);
+                    orange_blob_put_string(blob, "value");
+                    orange_blob_put_f64(blob, ucv_double_get(res));
+                    orange_blob_close_table(blob, t);
+                    break;
+                }
+                case UC_ARRAY: {
+                    const orange_blob_offset_t t = orange_blob_open_table(blob);
+                    orange_blob_put_string(blob, "values");
+                    orange_ucode_ucv_to_blob(res, blob);
+                    orange_blob_close_table(blob, t);
+                    break;
+                }
+                case UC_OBJECT: {
+                    if (orange_ucode_ucv_to_blob(res, blob) != 0) {
+                        orange_blob_free(blob);
+                        orange_blob_init(blob, 0);
+                        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
+                        goto fail;
+                    }
+                    break;
+                }
+                default: {
+                    const orange_blob_offset_t t = orange_blob_open_table(blob);
+                    orange_blob_close_table(blob, t);
+                    break;
+                }
             }
+            ucv_put(res);
+            break;
+        }
+        case EXCEPTION_SYNTAX: {
+            if (_get_stacktrace(vm, session, blob, self, "Syntax", method) != 0) {
+                goto fail;
+            }
+            break;
+        }
+        case EXCEPTION_RUNTIME: {
+            if (_get_stacktrace(vm, session, blob, self, "Runtime", method) != 0) {
+                goto fail;
+            }
+            break;
+        }
+        case EXCEPTION_TYPE: {
+            if (_get_stacktrace(vm, session, blob, self, "Type", method) != 0) {
+                goto fail;
+            }
+            break;
+        }
+        case EXCEPTION_REFERENCE: {
+            if (_get_stacktrace(vm, session, blob, self, "Reference", method) != 0) {
+                goto fail;
+            }
+            break;
+        }
+        case EXCEPTION_USER: {
+            if (_get_stacktrace(vm, session, blob, self, "Implementation", method) != 0) {
+                goto fail;
+            }
+            break;
+        }
+        case EXCEPTION_EXIT: {
             const orange_blob_offset_t t = orange_blob_open_table(blob);
-            if (t == ORANGE_BLOB_INVALID_OFFSET) {
-                ucv_put(res);
-                goto error;
-            }
-            if (orange_blob_put_string(blob, "status") == NULL) {
-                goto error;
-            }
-            if (orange_blob_put_int(blob, code) == NULL) {
-                goto error;
-            }
+            orange_blob_put_string(blob, "status");
+            orange_blob_put_int(blob, vm->arg.s32);
             orange_blob_close_table(blob, t);
-
-            pthread_mutex_unlock(&self->lock);
-            return 0;
+            break;
         }
-
-        orange_blob_add_jsonrpc_error(blob, code, "Error while calling %s on %s!", method, self->name);
-        ucv_put(res);
-        goto fail;
-    } else {
-        if (orange_blob_put_string(blob, "result") == NULL) {
-            ucv_put(res);
-            goto error;
-        }
-        const orange_blob_offset_t t = orange_blob_open_table(blob);
-        if (t == ORANGE_BLOB_INVALID_OFFSET) {
-            ucv_put(res);
-            goto error;
-        }
-        orange_blob_close_table(blob, t);
     }
 
-    ucv_put(res);
     pthread_mutex_unlock(&self->lock);
     return 0;
-
 fail:
-    pthread_mutex_unlock(&self->lock);
-    return 1;
-error:
     pthread_mutex_unlock(&self->lock);
     return -1;
 }
@@ -240,6 +513,9 @@ void orange_ucobject_free(struct orange_ucobject * self) {
 
     free(self->name);
     self->name = NULL;
+
+    free(self->path);
+    self->path = NULL;
     
     pthread_mutex_unlock(&self->lock);
     pthread_mutex_destroy(&self->lock);

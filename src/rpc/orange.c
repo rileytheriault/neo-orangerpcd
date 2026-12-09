@@ -77,7 +77,7 @@ static int _orange_user_load_config(struct orange_user * self, const struct uci_
 				errno = 0;
 				const long int val = strtol(option->v.string, NULL, 10);
 
-				if (val == 0 || (errno == ERANGE && (val == LONG_MAX || val == LONG_MIN))) {
+				if (val == 0 || (errno == ERANGE)) {
 					ERROR("Failed to load TOTP time step for user %s from UCI config!\n", self->username->ptr);
 					return -1;
 				}

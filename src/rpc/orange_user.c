@@ -201,10 +201,6 @@ static int _load_acl_file(struct orange_user * user, const char * acl_path) {
 
 		line_number++;
 
-		if (strcspn(line, " \t") == 0) {
-			continue;
-		}
-
 		char * line_copy = strdup(line);
 		if (line_copy == NULL) {
 			ERROR("Failed to strdup line!\n");
@@ -215,6 +211,10 @@ static int _load_acl_file(struct orange_user * user, const char * acl_path) {
 		char * c = line_copy;
 		for (; _is_whitespace(*c); ++c) {
 
+		}
+
+		if (*c == '\0') {
+			continue;
 		}
 
 		// Skip comments

@@ -49,7 +49,7 @@ static const char encoder_lut[256] = {
     /* 0xf0 - 0xff */ 4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 0, 0
 };
 
-static const char numeric_encoder_lut[200] = "00102030405060708090011121314151617181910212223242526272829203132333435363738393041424344454647484940515253545556575859506162636465666768696071727374757677787970818283848586878889809192939495969798999";
+const char g_numeric_encoder_lut[200] = "00102030405060708090011121314151617181910212223242526272829203132333435363738393041424344454647484940515253545556575859506162636465666768696071727374757677787970818283848586878889809192939495969798999";
 
 static int _buffer_check_resize(struct json_buffer * buffer, const size_t attr_len) {
     if (buffer->buffer + buffer->size <= buffer->offset + attr_len) {
@@ -184,7 +184,7 @@ static void _buffer_append_uint(struct json_buffer * buffer, uint64_t n) {
 
     while (n >= 100) {
         const uint64_t q = n / 100;
-        const char * lut_pos = numeric_encoder_lut + (size_t)(n - q * 100) * 2;
+        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n - q * 100) * 2;
         n = q;
         memcpy(buffer->offset, lut_pos, 2);
         buffer->offset += 2;
@@ -193,7 +193,7 @@ static void _buffer_append_uint(struct json_buffer * buffer, uint64_t n) {
     if (n < 10) {
         *(buffer->offset++) = (char)('0' + n);
     } else {
-        const char * lut_pos = numeric_encoder_lut + (size_t)(n) * 2;
+        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n) * 2;
         memcpy(buffer->offset, lut_pos, 2);
         buffer->offset += 2;
     }
@@ -212,7 +212,7 @@ static void _buffer_append_int(struct json_buffer * buffer, const int64_t s) {
 
     while (n >= 100) {
         const uint64_t q = n / 100;
-        const char * lut_pos = numeric_encoder_lut + (size_t)(n - q * 100) * 2;
+        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n - q * 100) * 2;
         n = q;
         memcpy(buffer->offset, lut_pos, 2);
         buffer->offset += 2;
@@ -221,7 +221,7 @@ static void _buffer_append_int(struct json_buffer * buffer, const int64_t s) {
     if (n < 10) {
         *(buffer->offset++) = (char)('0' + n);
     } else {
-        const char * lut_pos = numeric_encoder_lut + (size_t)(n) * 2;
+        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n) * 2;
         memcpy(buffer->offset, lut_pos, 2);
         buffer->offset += 2;
     }

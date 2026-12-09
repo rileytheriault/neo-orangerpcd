@@ -465,7 +465,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
 
-		sha256_explicit_bzero(incoming_message->buf.buffer, incoming_message->buf.buf_size);
+		orange_blob_reset(&incoming_message->buf);
 	} else if (strcmp(rpc_method, "login") == 0) {
 		const char * username = NULL;
 		const char * client_response = NULL;
@@ -484,7 +484,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 			jsonrpc_response->flags |= JSONRPC_RESPONSE_FLAGS_SENSITIVE;
 		}
 
-		sha256_explicit_bzero(incoming_message->buf.buffer, incoming_message->buf.buf_size);
+		orange_blob_reset(&incoming_message->buf);
 	} else if (strcmp(rpc_method, "logout") == 0) {
 		const char * sid = NULL;
 

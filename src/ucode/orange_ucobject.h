@@ -13,6 +13,7 @@
 
 struct orange_ucobject {
     char * name;
+    char * path;
     uc_vm_t vm;
     uc_value_t * exports;
     struct orange_blob signature;

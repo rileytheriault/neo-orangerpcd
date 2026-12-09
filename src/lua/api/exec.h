@@ -8,9 +8,6 @@
 
 #include <lua.h>
 
-#define ORANGE_LUA_EXEC_STDOUT_MAX 8192
-#define ORANGE_LUA_EXEC_STDERR_MAX 4096
-
 void orange_lua_publish_exec_api(lua_State * L);
 
 #endif //ORANGERPCD_EXEC_H

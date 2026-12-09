@@ -153,4 +153,6 @@
 
 54. Update README. (commit 2946ff0)
 
-55. Added ucode plugin support.
+55. Added ucode plugin support. (commit 93c24f2)
+
+56. Added exec api to ucode and added proper ucode error handling.
