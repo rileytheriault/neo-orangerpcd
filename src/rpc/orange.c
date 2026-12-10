@@ -289,25 +289,19 @@ static int _orange_get_lockout(const struct orange_authentication_state * authen
 	return 0;
 }
 
-static void _prune_sessions(const struct orange * self) {
+static void _prune_sessions(struct orange * self) {
 	orange_hashmap_for_each_not_empty(&self->sessions) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
 
-		if (session == NULL) {
-			ERROR("Null session in list!\n");
-			continue;
-		}
-
 		bool session_expired = false;
 		if (orange_session_expired(session, &session_expired) != 0) {
-			ERROR("Failed to check if session was expired!\n");
+			ERROR("Failed to check if session is expired!\n");
 			continue;
 		}
 
 		if (session_expired) {
-			if (orange_session_delete(session) != 0) {
-				ERROR("Failed to delete session!\n");
-			}
+			orange_session_free(session);
+			orange_hashmap_remove_index(&self->sessions, i);
 		}
 	}
 }
@@ -1035,9 +1029,7 @@ void orange_delete(struct orange ** _self) {
 
 	orange_hashmap_for_each_not_empty(&self->sessions) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
-		if (orange_session_delete(session) != 0) {
-			ERROR("Failed to delete session!\n");
-		}
+		orange_session_free(session);
 	}
 
 	if (orange_hashmap_free(&self->sessions) != 0) {
@@ -1048,9 +1040,7 @@ void orange_delete(struct orange ** _self) {
 
 	orange_hashmap_for_each_not_empty(&self->users) {
 		struct orange_user * user = orange_hashmap_get_index_value(&self->users, i, struct orange_user);
-		if (orange_user_delete(user) != 0) {
-			ERROR("Failed to delete user!\n");
-		}
+		orange_user_delete(user);
 	}
 
 	if (orange_hashmap_free(&self->users) != 0) {
@@ -1404,7 +1394,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
 
-		if (orange_session_new(user, ORANGE_SESSION_DEFAULT_TIMEOUT, session, &sid) != 0) {
+		if (orange_session_init(user, ORANGE_SESSION_DEFAULT_TIMEOUT, session, &sid) != 0) {
 			ERROR("Failed to create new session for user %s\n", username);
 
 			sha256_explicit_bzero(server_response, sizeof(server_response));
@@ -1495,16 +1485,7 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * r
 	}
 
 	struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
-
-	if (orange_session_delete(session) != 0) {
-		ERROR("Failed to delete session!\n");
-
-		pthread_mutex_unlock(&self->lock);
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		return -1;
-	}
+	orange_session_free(session);
 
 	if (orange_hashmap_remove_index(&self->sessions, session_idx) != 0) {
 		ERROR("Failed to remove session from map!\n");
@@ -1576,15 +1557,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	if (expired) {
 		DEBUG("Session expired!\n");
 
-		if (orange_session_delete(session) != 0) {
-			ERROR("Failed to delete expired session!\n");
-
-			pthread_mutex_unlock(&self->lock);
-
-			orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-			return -1;
-		}
+		orange_session_free(session);
 
 		if (orange_hashmap_remove_index(&self->sessions, session_idx) != 0) {
 			ERROR("Failed to remove expired session from map!\n");

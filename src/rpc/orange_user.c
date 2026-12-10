@@ -430,6 +430,10 @@ int orange_user_new(struct orange_string * username, struct orange_user * self) 
 		return -1;
 	}
 
+	if (pthread_mutex_init(&self->lock, NULL) != 0) {
+		return -1;
+	}
+
 	self->username = username;
 	self->has_totp = false;
 	self->totp_time_step = 0;
@@ -440,35 +444,22 @@ int orange_user_new(struct orange_string * username, struct orange_user * self) 
 	return 0;
 }
 
-int orange_user_delete(struct orange_user * self) {
-	if (self == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
+void orange_user_delete(struct orange_user * self) {
+	pthread_mutex_lock(&self->lock);
 
 	struct orange_acl_scope * acl_scope = NULL;
 	struct orange_acl_scope * temp_acl_scope = NULL;
 
 	avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, temp_acl_scope) {
-		if (acl_scope == NULL) {
-			ERROR("acl scope is null!\n");
-			continue;
-		}
-
 		struct orange_acl * acl = NULL;
 		struct orange_acl * temp_acl = NULL;
 
 		avl_remove_all_elements(&acl_scope->acls, acl, avl, temp_acl) {
-			if (acl != NULL) {
-				free(acl);
-			}
+			free(acl);
 		}
 
 		avl_delete(&self->acl_scopes, &acl_scope->avl);
-
-		if (acl_scope != NULL) {
-			free(acl_scope);
-		}
+		free(acl_scope);
 	}
 
 	orange_string_delete(&self->username);
@@ -477,7 +468,8 @@ int orange_user_delete(struct orange_user * self) {
 		orange_string_delete(&self->totp_secret);
 	}
 
-	return 0;
+	pthread_mutex_unlock(&self->lock);
+	pthread_mutex_destroy(&self->lock);
 }
 
 int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory) {

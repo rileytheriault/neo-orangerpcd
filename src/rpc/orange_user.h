@@ -25,6 +25,7 @@
 #ifndef ORANGERPCD_ORANGE_USER_H
 #define ORANGERPCD_ORANGE_USER_H
 
+#include <pthread.h>
 #include "utils/string.h"
 #include "utils/utype/avl.h"
 
@@ -35,10 +36,12 @@ struct orange_user {
 	bool has_totp;
 	uint32_t totp_time_step;
 	struct orange_string * totp_secret;
+
+	pthread_mutex_t lock;
 };
 
 int orange_user_new(struct orange_string * username, struct orange_user * self);
-int orange_user_delete(struct orange_user * self);
+void orange_user_delete(struct orange_user * self);
 
 int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory);
 int orange_user_add_totp(struct orange_user * self, struct orange_string * totp_secret, uint32_t time_step);

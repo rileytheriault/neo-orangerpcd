@@ -28,7 +28,6 @@
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include <pthread.h>
-#include "utils/utype/avl.h"
 
 #include "orange_user.h"
 
@@ -37,7 +36,6 @@
 
 struct orange_session {
 	struct orange_string sid;
-	struct avl_tree acl_scopes; 
 
 	uint64_t expires_at;
 	uint64_t timeout;
@@ -46,8 +44,8 @@ struct orange_session {
 	struct orange_user * user;
 };
 
-int orange_session_new(struct orange_user * user, uint64_t timeout_s, struct orange_session * out, const struct orange_string * sid);
-int orange_session_delete(struct orange_session * self);
+int orange_session_init(struct orange_user * user, uint64_t timeout_s, struct orange_session * out, const struct orange_string * sid);
+void orange_session_free(struct orange_session * self);
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result);
 int orange_session_expired(struct orange_session * self, bool * result);
 int orange_session_to_blob(struct orange_session * self, struct orange_blob * buf);
