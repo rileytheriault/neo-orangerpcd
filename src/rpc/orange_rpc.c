@@ -389,7 +389,7 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, const str
 	if (orange_debug_level >= ORANGE_DBG_TRACE) {
 		char * json = NULL;
 		size_t json_length = 0;
-		if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), incoming_message->buf.buf_size, &json, &json_length) == 0) {
+		if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), &json, &json_length) == 0) {
 			TRACE("Got message from %llu: %s\n", incoming_message->peer, json);
 			free(json);
 		}
@@ -536,7 +536,9 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 		if (orange_debug_level >= ORANGE_DBG_TRACE) {
 			char * json = NULL;
 			size_t json_length = 0;
-			if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)), outgoing_response->message->buf.buf_size, &json, &json_length) == 0) {
+			if (orange_blob_field_to_json(
+				orange_blob_field_first_child(orange_blob_head(&outgoing_response->message->buf)),
+				&json, &json_length) == 0) {
 				TRACE("Sending back: %s\n", json);
 				free(json);
 			}

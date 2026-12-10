@@ -137,6 +137,7 @@ static double orange_blob_field_get_f64(const struct orange_blob_field * field) 
 }
 
 static const struct orange_blob_field * orange_blob_field_first_child(const struct orange_blob_field * field) {
+    if (field == NULL) return NULL;
     return orange_blob_field_data_length(field) >= sizeof(struct orange_blob_field) ? (const struct orange_blob_field *)(field->data) : NULL;
 }
 

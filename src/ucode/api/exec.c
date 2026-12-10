@@ -8,21 +8,25 @@
 
 #include <ucode/lib.h>
 
-#include "utils/internal.h"
 #include "blobpack/orange_blob.h"
+
 #include "ucode/orange_ucode.h"
+#include "ucode/orange_uchelpers.h"
+
+#include "utils/internal.h"
 #include "utils/crypto/sha256.h"
 
 static uc_value_t * u_exec_run(uc_vm_t * vm, const size_t nargs) {
-    uc_value_t * path_arg = uc_fn_arg(0);
-    uc_value_t * argv_arg = uc_fn_arg(1);
+    struct orange_ucpolicy policy[] = {
+        { .name = "path", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED },
+        { .name = "argv", .type = UC_ARRAY, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
+    };
 
-    if (ucv_type(path_arg) != UC_STRING || ucv_type(argv_arg) != UC_ARRAY) {
-        ERROR("Expected EXEC.run(string path, array argv)!\n");
+    if (orange_ucode_check_args("EXEC.run", vm, nargs, policy, 2) != 0) {
         return NULL;
     }
 
-    const char * path = ucv_string_get(path_arg);
+    const char * path = ucv_string_get(policy[0].value);
 
     struct orange_blob argv_blob = { 0 };
     if (orange_blob_init(&argv_blob, 0) != 0) {
@@ -30,7 +34,7 @@ static uc_value_t * u_exec_run(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
 
-    if (orange_ucode_ucv_to_blob(argv_arg, &argv_blob)) {
+    if (orange_ucode_ucv_to_blob(policy[1].value, &argv_blob)) {
         ERROR("Failed to put args into blob array!\n");
         orange_blob_free(&argv_blob);
         return NULL;

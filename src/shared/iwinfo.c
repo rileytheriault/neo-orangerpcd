@@ -213,7 +213,10 @@ int orange_iwinfo_devices(struct orange_blob * blob) {
         return 1;
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 
@@ -260,7 +263,10 @@ int orange_iwinfo_info(const char * ifname, struct orange_blob * blob) {
         return 1;
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     char buf[IWINFO_BUFSIZE];
     int iwinfo_ret;
@@ -392,7 +398,10 @@ int orange_iwinfo_scan(const char * ifname, struct orange_blob * blob) {
         return 1;
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 
@@ -514,7 +523,10 @@ int orange_iwinfo_assoclist(const char * ifname, const char * mac, struct orange
         }
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     orange_blob_offset_t array = ORANGE_BLOB_INVALID_OFFSET;
     if (mac_addr == NULL) {
@@ -644,7 +656,10 @@ int orange_iwinfo_freqlist(const char * ifname, struct orange_blob * blob) {
         channel = -1;
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 
@@ -720,7 +735,10 @@ int orange_iwinfo_txpowerlist(const char * ifname, struct orange_blob * blob) {
         txpower_offset = 0;
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 
@@ -784,7 +802,10 @@ int orange_iwinfo_countrylist(const char * ifname, struct orange_blob * blob) {
         current[0] = '\0';
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 
@@ -871,7 +892,10 @@ int orange_iwinfo_survey(const char * ifname, struct orange_blob * blob) {
         current[0] = '\0';
     }
 
-    const orange_blob_offset_t result_table = orange_blob_check_open_table(blob, "result", result_table, error);
+    const orange_blob_offset_t result_table = orange_blob_open_table(blob);
+    if (result_table == ORANGE_BLOB_INVALID_OFFSET) {
+        goto error;
+    }
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 

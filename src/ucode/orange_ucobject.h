@@ -6,8 +6,11 @@
 #ifndef ORANGERPCD_ORANGE_UCOBJECT_H
 #define ORANGERPCD_ORANGE_UCOBJECT_H
 
+#include <pthread.h>
 #include <ucode/vm.h>
 
+#include "orange_uchelpers.h"
+#include "utils/hashmap.h"
 #include "rpc/orange_session.h"
 #include "blobpack/orange_blob.h"
 
@@ -16,8 +19,15 @@ struct orange_ucobject {
     char * path;
     uc_vm_t vm;
     uc_value_t * exports;
-    struct orange_blob signature;
+    struct orange_hashmap functions;
     pthread_mutex_t lock;
+};
+
+struct orange_ucfunction {
+    char * name;
+    uc_value_t * function;
+    struct orange_ucpolicy * policy;
+    size_t policy_size;
 };
 
 int orange_ucobject_init(struct orange_ucobject * self, char * name);

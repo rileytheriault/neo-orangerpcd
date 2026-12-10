@@ -157,4 +157,6 @@
 
 56. Added exec api to ucode and added proper ucode error handling. (commit 40eb97a)
 
-57. Fixed bugs in ucode implementation.
+57. Fixed bugs in ucode implementation. (commit d518054)
+
+58. Added iwinfo api to ucode api and added ucode argument policies for both requests to methods from ucode plugins and plugin requests to ucode C API functions.

@@ -87,17 +87,7 @@ static int l_iwinfo_info(lua_State * L) {
         return 1;
     }
 
-    const struct orange_blob_field * head = orange_blob_head(&blob);
-    const struct orange_blob_field * res_key = orange_blob_field_first_child(head);
-    if (res_key == NULL) {
-        goto error;
-    }
-    const struct orange_blob_field * res_table = orange_blob_field_next_child(head, res_key);
-    if (res_table == NULL) {
-        goto error;
-    }
-
-    if (orange_lua_blob_table_to_table(L, res_table) != 0) {
+    if (orange_lua_blob_table_to_table(L, orange_blob_field_first_child(orange_blob_head(&blob))) != 0) {
         goto error;
     }
 

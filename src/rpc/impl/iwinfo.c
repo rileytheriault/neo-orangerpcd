@@ -17,6 +17,7 @@
 
 static int r_iwinfo_devices(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                             const struct orange_blob_field * args, struct orange_blob * blob) {
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_devices(blob);
 }
 
@@ -33,6 +34,7 @@ static int r_iwinfo_info(const struct orange_rpc_id * id, struct orange * ctx, s
 
     const char * ifname = orange_blob_field_get_string(policy[0].value);
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_info(ifname, blob);
 }
 
@@ -49,6 +51,7 @@ static int r_iwinfo_scan(const struct orange_rpc_id * id, struct orange * ctx, s
 
     const char * ifname = orange_blob_field_get_string(policy[0].value);
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_scan(ifname, blob);
 }
 
@@ -67,6 +70,7 @@ static int r_iwinfo_assoclist(const struct orange_rpc_id * id, struct orange * c
     const char * ifname = orange_blob_field_get_string(policy[0].value);
     const char * mac = policy[1].value != NULL ? orange_blob_field_get_string(policy[1].value) : NULL;
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_assoclist(ifname, mac, blob);
 }
 
@@ -83,6 +87,7 @@ static int r_iwinfo_freqlist(const struct orange_rpc_id * id, struct orange * ct
 
     const char * ifname = orange_blob_field_get_string(policy[0].value);
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_freqlist(ifname, blob);
 }
 
@@ -99,6 +104,7 @@ static int r_iwinfo_txpowerlist(const struct orange_rpc_id * id, struct orange *
 
     const char * ifname = orange_blob_field_get_string(policy[0].value);
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_txpowerlist(ifname, blob);
 }
 
@@ -115,6 +121,7 @@ static int r_iwinfo_countrylist(const struct orange_rpc_id * id, struct orange *
 
     const char * ifname = orange_blob_field_get_string(policy[0].value);
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_countrylist(ifname, blob);
 }
 
@@ -131,6 +138,7 @@ static int r_iwinfo_survey(const struct orange_rpc_id * id, struct orange * ctx,
 
     const char * ifname = orange_blob_field_get_string(policy[0].value);
 
+    orange_blob_put_string(blob, "result");
     return orange_iwinfo_survey(ifname, blob);
 }
 

@@ -78,8 +78,7 @@ static int l_json_encode(lua_State * L) {
 
     char * json = NULL;
     size_t json_len = 0;
-    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&blob)),
-        orange_blob_size(&blob), &json, &json_len) != 0) {
+    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&blob)), &json, &json_len) != 0) {
         ERROR("Failed to convert binary blob to JSON!\n");
         orange_blob_free(&blob);
         luaL_error(L, "Failed to convert binary blob to JSON!");

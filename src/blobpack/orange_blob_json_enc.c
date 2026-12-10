@@ -472,9 +472,10 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
     return 0;
 }
 
-int orange_blob_field_to_json(const struct orange_blob_field * blob, const size_t blob_size, char ** out_json, size_t * out_length) {
+int orange_blob_field_to_json(const struct orange_blob_field * field, char ** out_json, size_t * out_length) {
     struct json_buffer buffer = { 0 };
 
+    const size_t blob_size = orange_blob_field_data_length(field);
     buffer.size = blob_size > 256 ? blob_size : 256;
     buffer.buffer = malloc(buffer.size);
     if (buffer.buffer == NULL) {
@@ -482,7 +483,7 @@ int orange_blob_field_to_json(const struct orange_blob_field * blob, const size_
     }
     buffer.offset = buffer.buffer;
 
-    if (_buffer_add_element(&buffer, blob) != 0) {
+    if (_buffer_add_element(&buffer, field) != 0) {
         free(buffer.buffer);
         return -1;
     }

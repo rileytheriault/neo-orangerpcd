@@ -3,11 +3,11 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#ifndef ORANGERPCD_UCI_H
-#define ORANGERPCD_UCI_H
+#ifndef ORANGERPCD_UCODE_UCI_H
+#define ORANGERPCD_UCODE_UCI_H
 
 #include <ucode/vm.h>
 
 void orange_ucode_publish_uci_api(uc_vm_t * vm);
 
-#endif //ORANGERPCD_UCI_H
+#endif //ORANGERPCD_UCODE_UCI_H

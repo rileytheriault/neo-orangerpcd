@@ -113,7 +113,7 @@ static int l_ubus_call(lua_State * L) {
 
     char * json_args = NULL;
     size_t json_length = 0;
-    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&args)), args.buf_size, &json_args, &json_length) != 0) {
+    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&args)), &json_args, &json_length) != 0) {
         ERROR("Failed to parse arguments to JSON string!\n");
 
         orange_blob_free(&args);

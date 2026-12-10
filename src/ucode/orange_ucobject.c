@@ -11,6 +11,7 @@
 
 #include "orange_ucode.h"
 #include "api/exec.h"
+#include "api/iwinfo.h"
 #include "api/uci.h"
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
@@ -27,6 +28,9 @@ static uc_parse_config_t uc_config = {
 static void _publish_apis(uc_vm_t * vm) {
     orange_ucode_publish_uci_api(vm);
     orange_ucode_publish_exec_api(vm);
+#ifdef ORANGE_WITH_IWINFO
+    orange_ucode_publish_iwinfo_api(vm);
+#endif
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
@@ -273,6 +277,22 @@ static int _get_stacktrace(const uc_vm_t * vm, struct orange_session * session,
     return 0;
 }
 
+static bool _cmp_method_name(const void * left, const void * right) {
+    const struct orange_string * left_str = (const struct orange_string *)(left);
+    const struct orange_string * right_str = (const struct orange_string *)(right);
+
+    if (left_str->len != right_str->len) {
+        return false;
+    }
+
+    return strcmp(left_str->ptr, right_str->ptr) == 0;
+}
+
+static uint64_t _hash_method_name(const void * key) {
+    const struct orange_string * key_str = (const struct orange_string *)(key);
+    return noncryptographic_hash(key_str->ptr, key_str->len);
+}
+
 int orange_ucobject_init(struct orange_ucobject * self, char * name) {
     uc_vm_init(&self->vm, &uc_config);
     uc_stdlib_load(uc_vm_scope_get(&self->vm));
@@ -283,7 +303,8 @@ int orange_ucobject_init(struct orange_ucobject * self, char * name) {
         return -1;
     }
 
-    if (orange_blob_init(&self->signature, 0) != 0) {
+    if (orange_hashmap_init(&self->functions, sizeof(struct orange_string), sizeof(struct orange_ucfunction),
+        _cmp_method_name, _hash_method_name) != 0) {
         return -1;
     }
 
@@ -338,12 +359,125 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
         method_table = orange_blob_open_table(signatures);
     }
 
-    const orange_blob_offset_t root = orange_blob_open_table(&self->signature);
     ucv_object_foreach(self->exports, k, v) {
-        {
-            orange_blob_put_string(&self->signature, k);
-            const orange_blob_offset_t m = orange_blob_open_array(&self->signature);
-            orange_blob_close_array(&self->signature, m);
+        if (ucv_type(v) != UC_OBJECT) {
+            ERROR("Plugin %s did not return an object for method %s!\n", file, k);
+            goto error;
+        }
+
+        const struct orange_string method_name = { .ptr = strdup(k), .len = strlen(k) };
+        if (method_name.ptr == NULL) {
+            ERROR("Failed to strdup method name!\n");
+            goto error;
+        }
+
+        size_t method_idx = 0;
+        if (orange_hashmap_emplace(&self->functions, &method_name, NULL, &method_idx) != 0) {
+            ERROR("Failed to add method %s to map!\n", k);
+            goto error;
+        }
+
+        struct orange_ucfunction * function = orange_hashmap_get_index_value(&self->functions, method_idx, struct orange_ucfunction);
+
+        function->name = method_name.ptr;
+        function->function = ucv_object_get(v, "call", NULL);
+        if (function->function == NULL || !ucv_is_callable(function->function)) {
+            ERROR("Method %s loaded from plugin %s does not have an object with a callable 'call' member.\n", k, file);
+            goto error;
+        }
+
+        uc_value_t * policy = ucv_object_get(v, "policy", NULL);
+        if (ucv_type(policy) != UC_OBJECT) {
+            ERROR("Method %s loaded from plugin %s does not have an object with a 'policy' object member.\n", k, file);
+            goto error;
+        }
+
+        function->policy_size = 0;
+        ucv_object_foreach(policy, t_arg_name, t_arg_type) {
+            function->policy_size++;
+        }
+
+        function->policy = calloc(function->policy_size, sizeof(struct orange_ucpolicy));
+        if (function->policy == NULL) {
+            ERROR("Failed to allocate policy for method %s loaded from plugin %s!\n", k, file);
+            goto error;
+        }
+
+        size_t i = 0;
+        ucv_object_foreach(policy, arg_name, arg_type) {
+            if (ucv_type(arg_type) != UC_STRING) {
+                ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Type of signature for agument '%s' is %s, expected string.\n", k, file, arg_name, ucv_typename(arg_type));
+                goto error;
+            }
+
+            function->policy[i].name = strdup(arg_name);
+            if (function->policy[i].name == NULL) {
+                ERROR("Failed to strdup method name for argument %s for method %s loaded from plugin %s!\n", arg_name, k, file);
+                goto error;
+            }
+
+            const char * type_str = ucv_string_get(arg_type);
+            if (type_str == NULL) {
+                ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Signature argument '%s' is null, expected string.\n", k, file, arg_name);
+                goto error;
+            }
+            const size_t type_str_len = strlen(type_str);
+            if (type_str_len < 1) {
+                ERROR("Failed to load signature for method %s loaded from plugin %s:\n    No typename for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending (o) or (O) makes the argument optional.\n", k, file, arg_name);
+                goto error;
+            }
+
+            switch (*type_str) {
+                case 'S':
+                case 's': {
+                    function->policy[i].type = UC_STRING;
+                    break;
+                }
+                case 'I':
+                case 'i': {
+                    function->policy[i].type = UC_INTEGER;
+                    break;
+                }
+                case 'D':
+                case 'd': {
+                    function->policy[i].type = UC_DOUBLE;
+                    break;
+                }
+                case 'B':
+                case 'b': {
+                    function->policy[i].type = UC_BOOLEAN;
+                    break;
+                }
+                case 'A':
+                case 'a': {
+                    function->policy[i].type = UC_ARRAY;
+                    break;
+                }
+                case 'O':
+                case 'o': {
+                    function->policy[i].type = UC_OBJECT;
+                    break;
+                }
+                default: {
+                    ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Unknown type '%s' for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending (o) or (O) makes the argument optional.\n", k, file, type_str, arg_name);
+                    goto error;
+                }
+            }
+
+            if (type_str_len == 1) {
+                function->policy[i].flags = ORANGE_UCPOLICY_REQUIRED;
+                i++;
+                continue;
+            }
+
+            if (type_str_len >= 4 && type_str[1] == '(' && (type_str[2] == 'o' || type_str[2] == 'O') && type_str[3] == ')') {
+                function->policy[i].flags = ORANGE_UCPOLICY_REQUIRED;
+                i++;
+                continue;
+            }
+
+            ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Unknown type '%s' for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending (o) or (O) makes the argument optional.\n", k, file, type_str, arg_name);
+            goto error;
         }
 
         if (signatures != NULL) {
@@ -352,7 +486,6 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             orange_blob_close_array(signatures, m);
         }
     }
-    orange_blob_close_table(&self->signature, root);
 
     if (signatures != NULL) {
         orange_blob_close_table(signatures, method_table);
@@ -374,12 +507,16 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
 
     _set_session_ptr(vm, session);
 
-    uc_value_t * function = ucv_object_get(self->exports, method, NULL);
-    if (!ucv_is_callable(function)) {
-        ERROR("Cannot call %s on %s: not callable!\n", method, self->name);
-        orange_blob_add_jsonrpc_error(blob, -1, "Cannot call %s on %s: not callable!", method, self->name);
+    const struct orange_string method_str = { .ptr = (char *)(method), .len = strlen(method) };
+
+    size_t function_idx = 0;
+    if (orange_hashmap_find(&self->functions, &method_str, &function_idx) != 0) {
+        ERROR("Cannot call %s on %s: method not found!!\n", method, self->name);
+        orange_blob_add_jsonrpc_error(blob, -1, "Cannot call %s on %s: method not found!", method, self->name);
         goto fail;
     }
+
+    const struct orange_ucfunction * function = orange_hashmap_get_index_value(&self->functions, function_idx, struct orange_ucfunction);
 
     uc_value_t * args = NULL;
     if (orange_ucode_blob_field_to_ucv(vm, arg_table, &args) != 0) {
@@ -388,7 +525,11 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
         goto fail;
     }
 
-    uc_vm_stack_push(vm, ucv_get(function));
+    if (orange_ucode_check_policy(method, self->name, args, blob, session, function->policy, function->policy_size) != 0) {
+        goto fail;
+    }
+
+    uc_vm_stack_push(vm, ucv_get(function->function));
     uc_vm_stack_push(vm, args);
 
     switch (uc_vm_call(vm, false, 1)) {
@@ -505,11 +646,20 @@ void orange_ucobject_free(struct orange_ucobject * self) {
         self->exports = NULL;
     }
 
-    uc_vm_free(&self->vm);
-
-    if (self->signature.buffer != NULL) {
-        orange_blob_free(&self->signature);
+    orange_hashmap_for_each_not_empty(&self->functions) {
+        struct orange_ucfunction * function = orange_hashmap_get_index_value(&self->functions, i, struct orange_ucfunction);
+        free(function->name);
+        function->name = NULL;
+        if (function->policy != NULL) {
+            for (size_t p = 0; p < function->policy_size; ++p) {
+                free((char *)(function->policy[p].name));
+            }
+        }
+        free(function->policy);
+        function->policy = NULL;
     }
+
+    uc_vm_free(&self->vm);
 
     free(self->name);
     self->name = NULL;
