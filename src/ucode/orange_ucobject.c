@@ -15,6 +15,7 @@
 // ReSharper disable once CppUnusedIncludeDirective
 #include "api/iwinfo.h"
 #include "api/json.h"
+#include "api/session.h"
 #include "api/uci.h"
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
@@ -35,6 +36,7 @@ static void _publish_apis(uc_vm_t * vm) {
     orange_ucode_publish_iwinfo_api(vm);
 #endif
     orange_ucode_publish_json_api(vm);
+    orange_ucode_publish_session_api(vm);
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
@@ -44,7 +46,7 @@ static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
         return;
     }
 
-    ucv_object_add(scope, "_orangerpcd_session_ptr", ucv_int64_new((int64_t)(uintptr_t)(session)));
+    ucv_object_add(scope, "__orangerpcd_session_ptr", ucv_int64_new((int64_t)(uintptr_t)(session)));
 }
 
 static bool _cmp_method_name(const void * left, const void * right) {

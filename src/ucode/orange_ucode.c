@@ -242,15 +242,15 @@ struct orange_session * orange_ucode_get_session(uc_vm_t * vm) {
         return NULL;
     }
 
-    uc_value_t * val = ucv_object_get(scope, "_orangerpcd_session_ptr", NULL);
+    uc_value_t * val = ucv_object_get(scope, "__orangerpcd_session_ptr", NULL);
     if (ucv_type(val) != UC_INTEGER) {
-        ERROR("_orangerpcd_session_ptr not found in vm scope!\n");
+        ERROR("__orangerpcd_session_ptr not found in vm scope!\n");
         return NULL;
     }
 
     const int64_t iptr = ucv_int64_get(val);
     if (iptr == 0) {
-        ERROR("_orangerpcd_session_ptr is null!\n");
+        ERROR("__orangerpcd_session_ptr is null!\n");
         return NULL;
     }
 

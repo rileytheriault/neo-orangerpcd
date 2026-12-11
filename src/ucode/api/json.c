@@ -91,7 +91,7 @@ static uc_value_t * u_json_decode(uc_vm_t * vm, const size_t nargs) {
     uc_value_t * val = NULL;
     if (orange_ucode_blob_field_to_ucv(vm, orange_blob_field_first_child(orange_blob_head(&blob)), &val) != 0) {
         orange_blob_free(&blob);
-        ERROR("Failed convert JSON blob to ucode value!\n");
+        ERROR("Failed to convert JSON blob to ucode value!\n");
         uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert JSON blob to ucode value!");
         return NULL;
     }
