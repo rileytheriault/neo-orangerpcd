@@ -11,7 +11,9 @@
 
 #ifdef ORANGE_WITH_UBUS
 
+#ifndef UBUS_TIMEOUT
 #define UBUS_TIMEOUT 5000
+#endif
 
 #include <lua.h>
 

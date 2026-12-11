@@ -80,20 +80,6 @@ static int l_ubus_call(lua_State * L) {
     const char * object_id = luaL_checkstring(L, 1);
     const char * method_name = luaL_checkstring(L, 2);
 
-    if (object_id == NULL) {
-        ERROR("Object id is nulL!\n");
-
-        lua_pushnil(L);
-        return 1;
-    }
-
-    if (method_name == NULL) {
-        ERROR("Method name is nulL!\n");
-
-        lua_pushnil(L);
-        return 1;
-    }
-
     struct orange_blob args = { 0 };
     if (orange_blob_init(&args, 0) != 0) {
         ERROR("Failed to init blob buffer!\n");

@@ -12,10 +12,14 @@
 #include "orange_ucode.h"
 #include "api/exec.h"
 #include "orange_ucexception.h"
-// ReSharper disable once CppUnusedIncludeDirective
+#ifdef ORANGE_WITH_IWINFO
 #include "api/iwinfo.h"
+#endif
 #include "api/json.h"
 #include "api/session.h"
+#ifdef ORANGE_WITH_UBUS
+#include "api/ubus.h"
+#endif
 #include "api/uci.h"
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
@@ -37,6 +41,9 @@ static void _publish_apis(uc_vm_t * vm) {
 #endif
     orange_ucode_publish_json_api(vm);
     orange_ucode_publish_session_api(vm);
+#ifdef ORANGE_WITH_UBUS
+    orange_ucode_publish_ubus_api(vm);
+#endif
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
@@ -286,7 +293,7 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
     size_t function_idx = 0;
     if (orange_hashmap_find(&self->functions, &method_str, &function_idx) != 0) {
         ERROR("Cannot call %s on %s: method not found!!\n", method, self->name);
-        orange_blob_add_jsonrpc_error(blob, -1, "Cannot call %s on %s: method not found!", method, self->name);
+        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_METHOD_NOT_FOUND, "Cannot call %s on %s: method not found!", method, self->name);
         goto fail;
     }
 

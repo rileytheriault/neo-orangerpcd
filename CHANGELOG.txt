@@ -165,4 +165,6 @@
 
 60. Improved ucode error formatting and added JSON functionality to ucode C API. (commit ab9c965)
 
-61. Added session API to ucode C API.
+61. Added session API to ucode C API. (commit e6269a3)
+
+62. Added ubus API to ucode C API.
