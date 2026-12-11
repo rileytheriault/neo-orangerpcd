@@ -258,6 +258,7 @@ int orange_iwinfo_info(const char * ifname, struct orange_blob * blob) {
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;
@@ -381,6 +382,7 @@ int orange_iwinfo_scan(const char * ifname, struct orange_blob * blob) {
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;
@@ -390,10 +392,8 @@ int orange_iwinfo_scan(const char * ifname, struct orange_blob * blob) {
     int len = 0;
     if (iwinfo->scanlist(ifname, buf, &len) != 0 || (size_t)(len) > sizeof(buf)) {
         ERROR("Failed to call scanlist!\n");
-
         iwinfo_finish();
         pthread_mutex_unlock(&g_iwinfo_lock);
-
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to call scanlist!");
         return 1;
     }
@@ -497,6 +497,7 @@ int orange_iwinfo_assoclist(const char * ifname, const char * mac, struct orange
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;
@@ -634,6 +635,7 @@ int orange_iwinfo_freqlist(const char * ifname, struct orange_blob * blob) {
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;
@@ -708,6 +710,7 @@ int orange_iwinfo_txpowerlist(const char * ifname, struct orange_blob * blob) {
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;
@@ -780,6 +783,7 @@ int orange_iwinfo_countrylist(const char * ifname, struct orange_blob * blob) {
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;
@@ -870,6 +874,7 @@ int orange_iwinfo_survey(const char * ifname, struct orange_blob * blob) {
 
     const struct iwinfo_ops * iwinfo = iwinfo_backend(ifname);
     if (iwinfo == NULL) {
+        pthread_mutex_unlock(&g_iwinfo_lock);
         ERROR("Failed to get iwinfo backend!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to get iwinfo backend!");
         return 1;

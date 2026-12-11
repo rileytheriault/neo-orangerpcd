@@ -441,6 +441,7 @@ void orange_ucobject_free(struct orange_ucobject * self) {
         free(function->policy);
         function->policy = NULL;
     }
+    orange_hashmap_free(&self->functions);
 
     uc_vm_free(&self->vm);
 

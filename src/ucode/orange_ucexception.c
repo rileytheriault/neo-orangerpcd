@@ -189,19 +189,16 @@ static int _format_stacktrace(const uc_exception_t * e, const char * type, const
         const char * function = function_val != NULL ? ucv_string_get(function_val) : "<anonymous>";
         const char * filename = filename_val != NULL ? ucv_string_get(filename_val) : "<unknown>";
         const int64_t line = line_val != NULL ? ucv_int64_get(line_val) : -1;
-        const char * context = ctx_val != NULL ? ucv_string_get(context) : NULL;
 
         const char str1[] = "    #";
         const char str2[] = " in function ";
         const char str3[] = "() at ";
         const char str4[] = ":??\n";
-        const char str5[] = "        - in context: ";
 
-        const size_t static_len = sizeof(str1) + sizeof(str2) + sizeof(str3) + sizeof(str4) + sizeof(str5);
+        const size_t static_len = sizeof(str1) + sizeof(str2) + sizeof(str3) + sizeof(str4);
         const size_t filename_len = strlen(filename);
         const size_t function_len = strlen(function);
-        const size_t context_len = context != NULL ? strlen(context) : 0;
-        const size_t dyn_len = filename_len + function_len + context_len;
+        const size_t dyn_len = filename_len + function_len;
         const size_t max_decimal_len = 20 * 2;
 
         if (orange_ucexception_check(stacktrace, static_len + max_decimal_len + dyn_len) != 0) {
@@ -229,13 +226,6 @@ static int _format_stacktrace(const uc_exception_t * e, const char * type, const
         } else {
             memcpy(stacktrace->offset, str4, sizeof(str4) - 1);
             stacktrace->offset += sizeof(str4) - 1;
-        }
-
-        if (context != NULL) {
-            memcpy(stacktrace->offset, str5, sizeof(str5) - 1);
-            stacktrace->offset += sizeof(str5) - 1;
-            memcpy(stacktrace->offset, context, context_len);
-            stacktrace->offset += context_len;
         }
     }
 

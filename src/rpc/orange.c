@@ -30,6 +30,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <pthread.h>
+#include <sys/stat.h>
 
 #include <uci.h>
 
@@ -158,7 +159,19 @@ static int _orange_load_users(struct orange * self) {
 	}
 
 	static const char * config_name = "orange";
+	static const char * config_path = "/etc/config/orange";
 	struct uci_package * package = NULL;
+
+	struct stat st = { 0 };
+	if (stat(config_path, &st) != 0) {
+		ERROR("Failed to get permissions for config file: %s!\n", config_path);
+		return -1;
+	}
+
+	if ((st.st_mode & 0777) != 0600) {
+		ERROR("Config file %s must have 0600 permissions! Not loading!\n", config_path);
+		return -1;
+	}
 
 	const struct uci_ptr ptr = { .package = config_name };
 	struct uci_context * context = uci_alloc_context();
@@ -310,6 +323,17 @@ static int _get_password_hash(const char * username, const char * shadow_file_pa
 	if (username == NULL || shadow_file_path == NULL || out_hash == NULL) {
 		ERROR("Param is null!\n");
 		return -1;
+	}
+
+	struct stat st = { 0 };
+	if (stat(shadow_file_path, &st) != 0) {
+		ERROR("Failed to get permissions for shadow file: %s!\n", shadow_file_path);
+		return -1;
+	}
+
+	if ((st.st_mode & 0777) != 0600) {
+		ERROR("Shadow file %s must have 0600 permissions! Not loading!\n", shadow_file_path);
+		return 0;
 	}
 
 	FILE * shadow_file = fopen(shadow_file_path, "r");
@@ -892,7 +916,7 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 		return NULL;
 	}
 
-	LOG("Creating new orangerpc state...\n");
+	INFO("Creating new orangerpc state...\n");
 
 	struct orange * self = calloc(1, sizeof(struct orange));
 	if (self == NULL) {
@@ -940,7 +964,7 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 		return NULL;
 	}
 
-	LOG("Creating new authentication state...\n");
+	INFO("Creating new authentication state...\n");
 
 	self->authentication_state = calloc(1, sizeof(struct orange_authentication_state));
 	if (self->authentication_state == NULL) {
@@ -981,7 +1005,7 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 		return NULL;
 	}
 
-	LOG("Loading users...\n");
+	INFO("Loading users...\n");
 
 	if (_orange_load_users(self) != 0) {
 		ERROR("Failed to load users!\n");
@@ -1005,17 +1029,12 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 }
 
 int orange_init_rpc_worker(struct orange * self, const orange_server_t websocker_server) {
-	if (self == NULL) {
-		ERROR("Self is null!\n");
-		return -1;
-	}
-
 	if (orange_rpc_worker_new(&self->lua_worker, websocker_server, self, self->plugin_path) != 0) {
-		ERROR("Failed to initialize lua worker!\n");
+		ERROR("Failed to initialize rpc workers!\n");
 		return -1;
 	}
 
-	LOG("Initialized deferred lua task worker thread\n");
+	INFO("Initialized rpc task worker threads\n");
 
 	return 0;
 }
@@ -1025,7 +1044,7 @@ void orange_delete(struct orange ** _self) {
 
 	struct orange * self = *_self;
 
-	LOG("Cleaning up %zu active sessions...\n", self->sessions.size);
+	INFO("Cleaning up %zu active sessions...\n", self->sessions.size);
 
 	orange_hashmap_for_each_not_empty(&self->sessions) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
@@ -1036,7 +1055,7 @@ void orange_delete(struct orange ** _self) {
 		ERROR("Failed to delete session map!\n");
 	}
 
-	LOG("Cleaning up %zu users...\n", self->users.size);
+	INFO("Cleaning up %zu users...\n", self->users.size);
 
 	orange_hashmap_for_each_not_empty(&self->users) {
 		struct orange_user * user = orange_hashmap_get_index_value(&self->users, i, struct orange_user);
@@ -1047,7 +1066,7 @@ void orange_delete(struct orange ** _self) {
 		ERROR("Failed to delete user map!\n");
 	}
 
-	LOG("Cleaning up rpc call workers..\n");
+	INFO("Cleaning up rpc call workers..\n");
 
 	if (orange_rpc_worker_delete(&self->lua_worker) != 0) {
 		ERROR("Failed to delete lua worker!\n");
@@ -1061,16 +1080,16 @@ void orange_delete(struct orange ** _self) {
 
 	pthread_mutex_destroy(&self->lock);
 
-	LOG("Cleaning up authentication state...\n");
+	INFO("Cleaning up authentication state...\n");
 
 	if (self->authentication_state != NULL) {
-		LOG("Cleaning up %zu pending challenges...\n", self->authentication_state->challenges.size);
+		INFO("Cleaning up %zu pending challenges...\n", self->authentication_state->challenges.size);
 
 		if (orange_hashmap_free(&self->authentication_state->challenges) != 0) {
 			ERROR("Failed to delete pending challenge map!\n");
 		}
 
-		LOG("Cleaning up lockouts for %zu users...\n", self->authentication_state->lockouts.size);
+		INFO("Cleaning up lockouts for %zu users...\n", self->authentication_state->lockouts.size);
 
 		if (_orange_free_lockouts(self) != 0) {
 			ERROR("Failed to free lockouts!\n");
@@ -1083,7 +1102,7 @@ void orange_delete(struct orange ** _self) {
 	free(self);
 	_self = NULL;
 
-	LOG("Successfully cleaned up orangerpc state.\n");
+	INFO("Successfully cleaned up orangerpc state.\n");
 }
 
 int orange_challenge(struct orange * self, const char * username, const uint64_t peer_id, struct orange_blob * response_buffer) {

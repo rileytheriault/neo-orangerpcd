@@ -5,9 +5,11 @@
 
 #include "orange_rpc_worker.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <dirent.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 
 #include "utils/string.h"
 #include "utils/internal.h"
@@ -19,6 +21,8 @@
 #ifdef ORANGE_WITH_LUA
 #include "lua/orange_luaobject.h"
 #endif
+#include <unistd.h>
+
 #include "websocket/orange_server.h"
 #include "blobpack/orange_blob_json_enc.h"
 #ifdef ORANGE_WITH_UCODE
@@ -71,9 +75,8 @@ error:
     return -1;
 }
 
-// ReSharper disable once CppParameterMayBeConstPtrOrRef
 static void * _orange_rpc_thread(void * _thread) {
-    const struct orange_rpc_thread * thread = (const struct orange_rpc_thread *)(_thread);
+    struct orange_rpc_thread * thread = (struct orange_rpc_thread *)(_thread);
 
     char thread_name[32];
     snprintf(thread_name, sizeof(thread_name), "rpc_worker_%u", thread->tid);
@@ -200,6 +203,7 @@ finish:
 
         pthread_cond_wait(&self->task_ready, &self->lock);
     }
+    pthread_cond_signal(&thread->thread_shutdown);
     pthread_mutex_unlock(&self->lock);
 
     pthread_exit(NULL);
@@ -247,7 +251,18 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
 
         if (ent->d_type == DT_DIR) {
             ret |= _orange_load_plugins(self, filename, base_path);
-        } else if(ent->d_type == DT_REG || ent->d_type == DT_LNK){
+        } else if (ent->d_type == DT_REG || ent->d_type == DT_LNK) {
+            struct stat st = { 0 };
+            if (stat(filename, &st) != 0) {
+                ERROR("Failed to get permissions for plugin: %s!\n", filename);
+                continue;
+            }
+
+            if ((st.st_mode & 0777) != 0700) {
+                ERROR("Plugin %s must have 0700 permissions! Not loading!\n", filename);
+                continue;
+            }
+
             const char * extension = strrchr(filename, '.');
             if (extension == NULL) {
                 continue;
@@ -564,6 +579,11 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
         thread->tid = i;
         thread->worker = worker;
 
+        if (pthread_cond_init(&thread->thread_shutdown, NULL) != 0) {
+            ERROR("Failed to initialize pthread cond!\n");
+            goto error;
+        }
+
         if (pthread_create(&thread->pthread, NULL, _orange_rpc_thread, thread) != 0) {
             ERROR("Failed to create worker thread #%zu!\n", i);
             goto error;
@@ -594,25 +614,36 @@ int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
 
     pthread_mutex_lock(&worker->lock);
     worker->shutdown = true;
-    list_for_each_entry(thread, &worker->threads, list) {
-        pthread_cond_signal(&worker->task_ready);
-    }
     pthread_mutex_unlock(&worker->lock);
 
-    int ret = 0;
+    list_for_each_entry(thread, &worker->threads, list) {
+        pthread_mutex_lock(&worker->lock);
+        pthread_cond_signal(&worker->task_ready);
+        pthread_mutex_unlock(&worker->lock);
+    }
 
     list_for_each_entry_safe(thread, tmp_thread, &worker->threads, list) {
+        struct timespec ts = { 0 };
+        if (clock_gettime(CLOCK_REALTIME, &ts) != 0) {
+            ERROR("Failed to get time!\n");
+            usleep(10000000);
+            continue;
+        }
+        ts.tv_sec += 3;
+        pthread_mutex_lock(&worker->lock);
+        if (pthread_cond_timedwait(&thread->thread_shutdown, &worker->lock, &ts) == ETIMEDOUT) {
+            TRACE("Timed out while shutting down thread %zu. Cancelling pthread...\n", &thread->tid);
+            pthread_mutex_unlock(&worker->lock);
+            pthread_cancel(thread->pthread);
+            free(thread);
+            continue;
+        }
+        pthread_mutex_unlock(&worker->lock);
         if (pthread_join(thread->pthread, NULL) != 0) {
             ERROR("Failed to join worker thread #%u!\n", thread->tid);
-            ret |= -1;
-            continue;
         }
 
         free(thread);
-    }
-
-    if (ret != 0) {
-        return -1;
     }
 
     pthread_mutex_destroy(&worker->lock);
