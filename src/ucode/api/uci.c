@@ -202,7 +202,7 @@ static uc_value_t * u_uci_delete(uc_vm_t * vm, const size_t nargs) {
         { .name = "values", .type = UC_OBJECT, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucpolicy_check_args("UCI.delete", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("UCI.delete", vm, nargs, policy, 2) != 0) {
         return NULL;
     }
 

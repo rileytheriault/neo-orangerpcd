@@ -20,6 +20,7 @@
 #ifdef ORANGE_WITH_UBUS
 #include "api/ubus.h"
 #endif
+#include "api/system.h"
 #include "api/uci.h"
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
@@ -44,6 +45,7 @@ static void _publish_apis(uc_vm_t * vm) {
 #ifdef ORANGE_WITH_UBUS
     orange_ucode_publish_ubus_api(vm);
 #endif
+    orange_ucode_publish_system_api(vm);
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
