@@ -11,7 +11,7 @@
 #include "blobpack/orange_blob.h"
 
 #include "ucode/orange_ucode.h"
-#include "ucode/orange_uchelpers.h"
+#include "ucode/orange_ucpolicy.h"
 
 #include "utils/internal.h"
 #include "utils/crypto/sha256.h"
@@ -22,7 +22,7 @@ static uc_value_t * u_exec_run(uc_vm_t * vm, const size_t nargs) {
         { .name = "argv", .type = UC_ARRAY, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("EXEC.run", vm, nargs, policy, 2) != 0) {
+    if (orange_ucpolicy_check_args("EXEC.run", vm, nargs, policy, 2) != 0) {
         return NULL;
     }
 

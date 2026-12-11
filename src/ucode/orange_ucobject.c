@@ -11,7 +11,10 @@
 
 #include "orange_ucode.h"
 #include "api/exec.h"
+#include "orange_ucexception.h"
+// ReSharper disable once CppUnusedIncludeDirective
 #include "api/iwinfo.h"
+#include "api/json.h"
 #include "api/uci.h"
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
@@ -31,6 +34,7 @@ static void _publish_apis(uc_vm_t * vm) {
 #ifdef ORANGE_WITH_IWINFO
     orange_ucode_publish_iwinfo_api(vm);
 #endif
+    orange_ucode_publish_json_api(vm);
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
@@ -41,240 +45,6 @@ static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
     }
 
     ucv_object_add(scope, "_orangerpcd_session_ptr", ucv_int64_new((int64_t)(uintptr_t)(session)));
-}
-
-struct orange_ucstacktrace {
-    char * buffer;
-    size_t buffer_size;
-    char * offset;
-};
-
-static int _stacktrace_check(struct orange_ucstacktrace * stacktrace, const size_t n) {
-    if (stacktrace->offset + n + 32 >= stacktrace->buffer + stacktrace->buffer_size) {
-        const size_t new_size = (stacktrace->buffer_size + n) << 1;
-        const size_t offset_idx = (size_t)(stacktrace->offset - stacktrace->buffer);
-        char * new_buffer = realloc(stacktrace->buffer, new_size);
-        if (new_buffer == NULL) {
-            return -1;
-        }
-        stacktrace->buffer = new_buffer;
-        stacktrace->buffer_size = new_size;
-        stacktrace->offset = stacktrace->buffer + offset_idx;
-    }
-    return 0;
-}
-
-static int _stacktrace_put(struct orange_ucstacktrace * stacktrace, const char * fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    size_t remaining = (size_t)(stacktrace->buffer + stacktrace->buffer_size - stacktrace->offset);
-    int snprintf_ret = vsnprintf(stacktrace->offset, remaining, fmt, args);
-    va_end(args);
-
-    if (snprintf_ret < 0) {
-        return -1;
-    }
-
-    if (snprintf_ret >= stacktrace->buffer_size) {
-        if (_stacktrace_check(stacktrace, snprintf_ret) != 0) {
-            return -1;
-        }
-        remaining = (size_t)(stacktrace->buffer + stacktrace->buffer_size - stacktrace->offset);
-
-        va_start(args, fmt);
-        snprintf_ret = vsnprintf(stacktrace->offset, remaining, fmt, args);
-        va_end(args);
-
-        if (snprintf_ret < 0 || snprintf_ret >= stacktrace->buffer_size) {
-            return -1;
-        }
-    }
-
-    stacktrace->offset += snprintf_ret;
-    return 0;
-}
-
-static size_t _base_10_ascii_digits(size_t n) {
-    size_t digits = 1;
-    while (n >= 10) {
-        digits++;
-        n /= 10;
-    }
-    return digits;
-}
-
-static int _stacktrace_format_base10_ascii(struct orange_ucstacktrace * stacktrace, uint64_t n, const size_t pad_to) {
-    if (_stacktrace_check(stacktrace, n) != 0) {
-        return -1;
-    }
-    char * start = stacktrace->offset;
-
-    while (n >= 100) {
-        const uint64_t q = n / 100;
-        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n - q * 100) * 2;
-        n = q;
-        memcpy(stacktrace->offset, lut_pos, 2);
-        stacktrace->offset += 2;
-    }
-
-    if (n < 10) {
-        *(stacktrace->offset++) = (char)('0' + n);
-    } else {
-        const char * lut_pos = g_numeric_encoder_lut + (size_t)(n) * 2;
-        memcpy(stacktrace->offset, lut_pos, 2);
-        stacktrace->offset += 2;
-    }
-
-    size_t digits = (size_t)(stacktrace->offset - start);
-    while (digits < pad_to) {
-        *(stacktrace->offset++) = '0';
-        digits++;
-    }
-
-    char * end = stacktrace->offset - 1;
-    while (end > start) {
-        const char tmp = *end;
-        *(end--) = *start;
-        *(start++) = tmp;
-    }
-
-    return 0;
-}
-
-static int _format_stacktrace(const uc_exception_t * e, const char * type, const struct orange_ucobject * plugin,
-                              const char * method, char ** out) {
-    struct orange_ucstacktrace stacktrace = { 0 };
-    stacktrace.buffer_size = 1024;
-    stacktrace.buffer = calloc(1, stacktrace.buffer_size);
-    if (stacktrace.buffer == NULL) {
-        return -1;
-    }
-    stacktrace.offset = stacktrace.buffer;
-
-    _stacktrace_put(&stacktrace, "%s Exception: %s\n", type, e->message != NULL ? e->message : "(no message)");
-    _stacktrace_put(&stacktrace, "When calling method %s from object %s, loaded from plugin: %s\n\n", plugin->name, method, plugin->path);
-
-    if (e->stacktrace == NULL || ucv_type(e->stacktrace) != UC_ARRAY) {
-        _stacktrace_put(&stacktrace, "No stacktrace available.\n");
-        return 0;
-    }
-
-    const size_t array_length = ucv_array_length(e->stacktrace);
-    if (array_length == 0) {
-        _stacktrace_put(&stacktrace, "No stacktrace available.\n");
-        return 0;
-    }
-    const size_t digits = _base_10_ascii_digits(array_length);
-
-    _stacktrace_put(&stacktrace, "Stacktrace:\n");
-
-    for (size_t i = 0; i < array_length; ++i) {
-        if (i > ORANGE_UCODE_MAX_STACKTRACE_DEPTH) {
-            _stacktrace_put(&stacktrace, "[ ... Stacktrace entries #%zu to #%zu truncated ... ]\n", ORANGE_UCODE_MAX_STACKTRACE_DEPTH + 1, array_length);
-            break;
-        }
-
-        uc_value_t * frame = ucv_array_get(e->stacktrace, i);
-        if (ucv_type(frame) != UC_OBJECT) {
-            continue;
-        }
-
-        uc_value_t * function_val = ucv_object_get(frame, "function", NULL);
-        uc_value_t * filename_val = ucv_object_get(frame, "filename", NULL);
-        uc_value_t * line_val = ucv_object_get(frame, "line", NULL);
-        uc_value_t * ctx_val = ucv_object_get(frame, "context", NULL);
-
-        const char * function = function_val != NULL ? ucv_string_get(function_val) : "<anonymous>";
-        const char * filename = filename_val != NULL ? ucv_string_get(filename_val) : "<unknown>";
-        const int64_t line = line_val != NULL ? ucv_int64_get(line_val) : -1;
-
-        {
-            const char * str = "    #";
-            if (_stacktrace_check(&stacktrace, 5) != 0) {
-                return -1;
-            }
-            memcpy(stacktrace.offset, str, 5);
-            stacktrace.offset += 5;
-        }
-
-        if (_stacktrace_format_base10_ascii(&stacktrace, i, digits) != 0) {
-            return -1;
-        }
-
-        {
-            const char * str = " in function ";
-            if (_stacktrace_check(&stacktrace, 13) != 0) {
-                return -1;
-            }
-            memcpy(stacktrace.offset, str, 13);
-            stacktrace.offset += 13;
-        }
-
-        const size_t function_len = strlen(function);
-        if (_stacktrace_check(&stacktrace, function_len) != 0) {
-            return -1;
-        }
-        memcpy(stacktrace.offset, function, function_len);
-        stacktrace.offset += function_len;
-
-        {
-            const char * str = "() at ";
-            if (_stacktrace_check(&stacktrace, 6) != 0) {
-                return -1;
-            }
-            memcpy(stacktrace.offset, str, 6);
-            stacktrace.offset += 6;
-        }
-
-        const size_t filename_len = strlen(filename);
-        if (_stacktrace_check(&stacktrace, filename_len + 3) != 0) {
-            return -1;
-        }
-        memcpy(stacktrace.offset, filename, filename_len);
-        stacktrace.offset += filename_len;
-        *(stacktrace.offset++) = ':';
-
-        if (line > 0) {
-            if (_stacktrace_format_base10_ascii(&stacktrace, line, 0) != 0) {
-                return -1;
-            }
-        } else {
-            *(stacktrace.offset++) = '?';
-            *(stacktrace.offset++) = '?';
-        }
-
-        if (_stacktrace_check(&stacktrace, 1) != 0) {
-            return -1;
-        }
-        *(stacktrace.offset++) = '\n';
-    }
-
-    if (_stacktrace_check(&stacktrace, 1) != 0) {
-        return -1;
-    }
-    *stacktrace.offset = '\0';
-
-    *out = stacktrace.buffer;
-    return 0;
-}
-
-static int _get_stacktrace(const uc_vm_t * vm, struct orange_session * session,
-                           struct orange_blob * blob, const struct orange_ucobject * plugin,
-                           const char * type, const char * method) {
-    char * stacktrace = NULL;
-    if (_format_stacktrace(&vm->exception, type, plugin, method, &stacktrace) != 0) {
-        return -1;
-    }
-    ERROR(stacktrace);
-    bool access = false;
-    if (orange_session_access(session, "orange", "debug",
-        "*", "r", &access) == 0 && access) {
-        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_INTERNAL_ERROR, stacktrace);
-    } else {
-        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
-    }
-    free(stacktrace);
-    return 0;
 }
 
 static bool _cmp_method_name(const void * left, const void * right) {
@@ -386,14 +156,14 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             goto error;
         }
 
-        uc_value_t * policy = ucv_object_get(v, "policy", NULL);
-        if (ucv_type(policy) != UC_OBJECT) {
+        uc_value_t * policy_object = ucv_object_get(v, "policy", NULL);
+        if (ucv_type(policy_object) != UC_OBJECT) {
             ERROR("Method %s loaded from plugin %s does not have an object with a 'policy' object member.\n", k, file);
             goto error;
         }
 
         function->policy_size = 0;
-        ucv_object_foreach(policy, t_arg_name, t_arg_type) {
+        ucv_object_foreach(policy_object, t_arg_name, t_arg_type) {
             function->policy_size++;
         }
 
@@ -404,14 +174,16 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
         }
 
         size_t i = 0;
-        ucv_object_foreach(policy, arg_name, arg_type) {
+        ucv_object_foreach(policy_object, arg_name, arg_type) {
             if (ucv_type(arg_type) != UC_STRING) {
                 ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Type of signature for agument '%s' is %s, expected string.\n", k, file, arg_name, ucv_typename(arg_type));
                 goto error;
             }
 
-            function->policy[i].name = strdup(arg_name);
-            if (function->policy[i].name == NULL) {
+            struct orange_ucpolicy * policy = &function->policy[i];
+
+            policy->name = strdup(arg_name);
+            if (policy->name == NULL) {
                 ERROR("Failed to strdup method name for argument %s for method %s loaded from plugin %s!\n", arg_name, k, file);
                 goto error;
             }
@@ -430,32 +202,32 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             switch (*type_str) {
                 case 'S':
                 case 's': {
-                    function->policy[i].type = UC_STRING;
+                    policy->type = UC_STRING;
                     break;
                 }
                 case 'I':
                 case 'i': {
-                    function->policy[i].type = UC_INTEGER;
+                    policy->type = UC_INTEGER;
                     break;
                 }
                 case 'D':
                 case 'd': {
-                    function->policy[i].type = UC_DOUBLE;
+                    policy->type = UC_DOUBLE;
                     break;
                 }
                 case 'B':
                 case 'b': {
-                    function->policy[i].type = UC_BOOLEAN;
+                    policy->type = UC_BOOLEAN;
                     break;
                 }
                 case 'A':
                 case 'a': {
-                    function->policy[i].type = UC_ARRAY;
+                    policy->type = UC_ARRAY;
                     break;
                 }
                 case 'O':
                 case 'o': {
-                    function->policy[i].type = UC_OBJECT;
+                    policy->type = UC_OBJECT;
                     break;
                 }
                 default: {
@@ -465,13 +237,13 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             }
 
             if (type_str_len == 1) {
-                function->policy[i].flags = ORANGE_UCPOLICY_REQUIRED;
+                policy->flags = ORANGE_UCPOLICY_REQUIRED;
                 i++;
                 continue;
             }
 
             if (type_str_len >= 4 && type_str[1] == '(' && (type_str[2] == 'o' || type_str[2] == 'O') && type_str[3] == ')') {
-                function->policy[i].flags = ORANGE_UCPOLICY_REQUIRED;
+                policy->flags = ORANGE_UCPOLICY_OPTIONAL;
                 i++;
                 continue;
             }
@@ -525,7 +297,7 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
         goto fail;
     }
 
-    if (orange_ucode_check_policy(method, self->name, args, blob, session, function->policy, function->policy_size) != 0) {
+    if (orange_ucpolicy_check(method, self->name, args, blob, session, function->policy, function->policy_size) != 0) {
         goto fail;
     }
 
@@ -591,31 +363,31 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
             break;
         }
         case EXCEPTION_SYNTAX: {
-            if (_get_stacktrace(vm, session, blob, self, "Syntax", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Syntax", method) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_RUNTIME: {
-            if (_get_stacktrace(vm, session, blob, self, "Runtime", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Runtime", method) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_TYPE: {
-            if (_get_stacktrace(vm, session, blob, self, "Type", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Type", method) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_REFERENCE: {
-            if (_get_stacktrace(vm, session, blob, self, "Reference", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Reference", method) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_USER: {
-            if (_get_stacktrace(vm, session, blob, self, "Implementation", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Implementation", method) != 0) {
                 goto fail;
             }
             break;

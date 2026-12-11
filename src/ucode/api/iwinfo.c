@@ -15,12 +15,12 @@
 #include <ucode/lib.h>
 
 #include "blobpack/orange_blob_json_enc.h"
-#include "ucode/orange_uchelpers.h"
+#include "ucode/orange_ucpolicy.h"
 #include "ucode/orange_ucode.h"
 #include "utils/internal.h"
 
 static uc_value_t * u_iwinfo_devices(uc_vm_t * vm, const size_t nargs) {
-    if (orange_ucode_check_args("IWINFO.devices", vm, nargs, NULL, 0) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.devices", vm, nargs, NULL, 0) != 0) {
         return NULL;
     }
 
@@ -77,7 +77,7 @@ static uc_value_t * u_iwinfo_info(uc_vm_t * vm, const size_t nargs) {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.info", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.info", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -128,7 +128,7 @@ static uc_value_t * u_iwinfo_scan(uc_vm_t * vm, const size_t nargs) {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.scan", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.scan", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -177,10 +177,10 @@ error:
 static uc_value_t * u_iwinfo_assoclist(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED },
-        { .name = "mac", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
+        { .name = "mac", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_OPTIONAL }
     };
 
-    if (orange_ucode_check_args("IWINFO.assoclist", vm, nargs, policy, 2) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.assoclist", vm, nargs, policy, 2) != 0) {
         return NULL;
     }
 
@@ -232,7 +232,7 @@ static uc_value_t * u_iwinfo_freqlist(uc_vm_t * vm, const size_t nargs) {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.freqlist", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.freqlist", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -283,7 +283,7 @@ static uc_value_t * u_iwinfo_txpowerlist(uc_vm_t * vm, const size_t nargs) {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.txpowerlist", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.txpowerlist", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -334,7 +334,7 @@ static uc_value_t * u_iwinfo_countrylist(uc_vm_t * vm, const size_t nargs) {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.countrylist", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.countrylist", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -385,7 +385,7 @@ static uc_value_t * u_iwinfo_survey(uc_vm_t * vm, const size_t nargs) {
         { .name = "ifname", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.survey", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.survey", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -436,7 +436,7 @@ static uc_value_t * u_iwinfo_phyname(uc_vm_t * vm, const size_t nargs) {
         { .name = "section", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("IWINFO.phyname", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("IWINFO.phyname", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 

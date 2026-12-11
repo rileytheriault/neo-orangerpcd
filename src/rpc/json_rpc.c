@@ -182,24 +182,59 @@ int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const in
         return -1;
     }
 
+    char error_msg_buf[256];
+
     va_list args;
     va_start(args, format_str);
-
-    char error_msg_buf[256];
-    vsnprintf(error_msg_buf, sizeof(error_msg_buf), format_str, args);
-
+    const int snprintf_ret1 = vsnprintf(error_msg_buf, sizeof(error_msg_buf), format_str, args);
     va_end(args);
+
+    if (snprintf_ret1 < 0) {
+        ERROR("snprintf returned error!\n");
+        return -1;
+    }
+
+    char * buf = NULL;
+
+    if (snprintf_ret1 >= sizeof(error_msg_buf)) {
+        buf = malloc(snprintf_ret1);
+        if (buf == NULL) {
+            ERROR("Failed to allocate error buffer!\n");
+            return -1;
+        }
+        va_start(args, format_str);
+        const int snprintf_ret2 = vsnprintf(buf, snprintf_ret1, format_str, args);
+        va_end(args);
+        if (snprintf_ret2 < 0 || snprintf_ret2 > snprintf_ret1) {
+            free(buf);
+            return -1;
+        }
+
+    } else {
+        buf = error_msg_buf;
+    }
 
     orange_blob_put_string(response_buffer, "error");
     const orange_blob_offset_t table = orange_blob_open_table(response_buffer);
 
     orange_blob_put_string(response_buffer, "str");
-    orange_blob_put_string(response_buffer, error_msg_buf);
+    if (orange_blob_put_string(response_buffer, buf) == NULL) {
+        goto error;
+    }
 
     orange_blob_put_string(response_buffer, "code");
     orange_blob_put_i32(response_buffer, code);
 
     orange_blob_close_table(response_buffer, table);
 
+    if (snprintf_ret1 >= sizeof(error_msg_buf)) {
+        free(buf);
+    }
     return 0;
+
+error:
+    if (snprintf_ret1 >= sizeof(error_msg_buf)) {
+        free(buf);
+    }
+    return -1;
 }

@@ -161,4 +161,6 @@
 
 58. Added iwinfo api to ucode api and added ucode argument policies for both requests to methods from ucode plugins and plugin requests to ucode C API functions. (commit c6b11cd)
 
-59. Fixed bugs in session pruning and improved session thread safety
+59. Fixed bugs in session pruning and improved session thread safety. (commit 611c8d2)
+
+60. Improved ucode error formatting and added JSON functionality to ucode C API.

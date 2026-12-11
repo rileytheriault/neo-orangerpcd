@@ -8,12 +8,12 @@
 
 #include <ucode/lib.h>
 
-#include "ucode/orange_uchelpers.h"
+#include "ucode/orange_ucpolicy.h"
 #include "ucode/orange_ucode.h"
 #include "utils/internal.h"
 
 static uc_value_t * u_uci_configs(uc_vm_t * vm, const size_t nargs) {
-    if (orange_ucode_check_args("UCI.configs", vm, nargs, NULL, 0) != 0) {
+    if (orange_ucpolicy_check_args("UCI.configs", vm, nargs, NULL, 0) != 0) {
         return NULL;
     }
 
@@ -53,7 +53,7 @@ static uc_value_t * u_uci_get(uc_vm_t * vm, const size_t nargs) {
         { .name = "config", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("UCI.get", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("UCI.get", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -97,7 +97,7 @@ static uc_value_t * u_uci_set(uc_vm_t * vm, const size_t nargs) {
         { .name = "values", .type = UC_OBJECT, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("UCI.set", vm, nargs, policy, 2) != 0) {
+    if (orange_ucpolicy_check_args("UCI.set", vm, nargs, policy, 2) != 0) {
         return NULL;
     }
 
@@ -149,7 +149,7 @@ static uc_value_t * u_uci_add(uc_vm_t * vm, const size_t nargs) {
         { .name = "values", .type = UC_OBJECT, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("UCI.add", vm, nargs, policy, 3) != 0) {
+    if (orange_ucpolicy_check_args("UCI.add", vm, nargs, policy, 3) != 0) {
         return NULL;
     }
 
@@ -202,7 +202,7 @@ static uc_value_t * u_uci_delete(uc_vm_t * vm, const size_t nargs) {
         { .name = "values", .type = UC_OBJECT, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("UCI.delete", vm, nargs, policy, 1) != 0) {
+    if (orange_ucpolicy_check_args("UCI.delete", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
 
@@ -253,7 +253,7 @@ static uc_value_t * u_uci_commit(uc_vm_t * vm, const size_t nargs) {
         { .name = "overwrite", .type = UC_BOOLEAN, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
     };
 
-    if (orange_ucode_check_args("UCI.commit", vm, nargs, policy, 2) != 0) {
+    if (orange_ucpolicy_check_args("UCI.commit", vm, nargs, policy, 2) != 0) {
         return NULL;
     }
 
