@@ -43,8 +43,6 @@
 
 /*
  *	WARNING: The MD5 message-digest algorithm is not cryptographically secure!
- *	This option only exists to maintain compatability with the JUCI front-end
- *	from SmartOS so that I can use this on my router
  */
 #define ORANGE_ALLOW_MD5_AUTHENTICATION 1
 

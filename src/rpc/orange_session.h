@@ -40,7 +40,7 @@ struct orange_session {
 	uint64_t expires_at;
 	uint64_t timeout;
 
-	pthread_mutex_t lock; 
+	pthread_mutex_t lock;
 	struct orange_user * user;
 };
 

@@ -228,8 +228,6 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
         return -1;
     }
 
-    const orange_blob_offset_t signature_table = orange_blob_open_table(&self->plugin_signatures);
-
     const size_t path_length = strlen(path);
     const size_t base_path_length = strlen(base_path);
 
@@ -400,8 +398,6 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
         }
     }
 
-    orange_blob_close_table(&self->plugin_signatures, signature_table);
-
     closedir(dir);
     return ret;
 }
@@ -447,6 +443,10 @@ static uint64_t _orange_hash_rpc_id(const void * key) {
     hash ^= (hash << 33) | (hash >> 31);
     return hash;
 }
+
+struct __attribute__((aligned(8))) _orange_blob_offset {
+    orange_blob_offset_t offset;
+};
 
 int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t websocket_server, struct orange * ctx, const char * plugin_path) {
     if (out == NULL) {
@@ -567,12 +567,73 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
         goto error;
     }
 
+    struct orange_hashmap c_obj_map = { 0 };
+    if (orange_hashmap_init(&c_obj_map, sizeof(struct orange_string), sizeof(struct orange_blob) + sizeof(struct _orange_blob_offset),
+        _orange_compare_plugin_name, _orange_hash_plugin_name) != 0) {
+        ERROR("Failed to create new temporary hashmap!\n");
+        goto error;
+    }
+
+    orange_hashmap_for_each_not_empty(&worker->c_impl_map) {
+        const struct orange_rpc_id * id = orange_hashmap_get_index_key(&worker->c_impl_map, i, const struct orange_rpc_id);
+        const struct orange_rpc_impl * impl = orange_hashmap_get_index_value(&worker->c_impl_map, i, const struct orange_rpc_impl);
+
+        size_t object_idx = -1;
+        bool exists = true;
+        if (orange_hashmap_find(&c_obj_map, &id->object_name, &object_idx) != 0) {
+            if (orange_hashmap_emplace(&c_obj_map, &id->object_name, NULL, &object_idx) != 0) {
+                ERROR("Failed to emplace new object in map!\n");
+                orange_hashmap_free(&c_obj_map);
+                goto error;
+            }
+            exists = false;
+        }
+
+        struct orange_blob * blob = orange_hashmap_get_index_value(&c_obj_map, object_idx, struct orange_blob);
+
+        if (!exists) {
+            if (orange_blob_init(blob, 0) != 0) {
+                ERROR("Failed to init blob!\n");
+                orange_hashmap_free(&c_obj_map);
+                goto error;
+            }
+
+            const orange_blob_offset_t table = orange_blob_open_table(blob);
+            memcpy((uint8_t *)(blob) + sizeof(struct orange_blob) +
+                __builtin_offsetof(struct _orange_blob_offset, offset), &table, sizeof(orange_blob_offset_t));
+        }
+
+        orange_blob_put_string(blob, id->method_name.ptr);
+        const orange_blob_offset_t array = orange_blob_open_array(blob);
+        orange_blob_close_array(blob, array);
+    }
+
+    const orange_blob_offset_t signature_table = orange_blob_open_table(&worker->plugin_signatures);
+
+    orange_hashmap_for_each_not_empty(&c_obj_map) {
+        const struct orange_string * obj_name = orange_hashmap_get_index_key(&c_obj_map, i, const struct orange_string);
+        struct orange_blob * blob = orange_hashmap_get_index_value(&c_obj_map, i, struct orange_blob);
+        orange_blob_offset_t table_offset;
+        memcpy(&table_offset, (uint8_t *)(blob) + sizeof(struct orange_blob) +
+            __builtin_offsetof(struct _orange_blob_offset, offset), sizeof(orange_blob_offset_t));
+        orange_blob_close_table(blob, table_offset);
+
+        orange_blob_put_string(&worker->plugin_signatures, obj_name->ptr);
+        orange_blob_put_field(&worker->plugin_signatures, orange_blob_offset_to_field(blob, table_offset));
+
+        orange_blob_free(blob);
+    }
+
+    orange_hashmap_free(&c_obj_map);
+
 #if defined(ORANGE_WITH_LUA) || defined(ORANGE_WITH_UCODE)
     if (_orange_load_plugins(worker, worker->plugin_path, NULL) != 0) {
-        ERROR("Failed to load lua plugins!\n");
+        ERROR("Failed to load plugins!\n");
         goto error;
     }
 #endif
+
+    orange_blob_close_table(&worker->plugin_signatures, signature_table);
 
     for (size_t i = 0; i < NUM_ORANGE_RPC_WORKER_THREADS; ++i) {
         struct orange_rpc_thread * thread = calloc(1, sizeof(struct orange_rpc_thread));

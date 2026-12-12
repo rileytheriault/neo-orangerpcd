@@ -173,4 +173,6 @@
 
 64. Require plugins to have 0700 permissions and require the /etc/orange/config and /etc/shadow files to have 0600 permissions. (commit 9861c2c)
 
-65. Updated documentation.
+65. Updated documentation. (commit d91728d)
+
+66. Added result filtering to list method.

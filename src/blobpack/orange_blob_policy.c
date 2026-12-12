@@ -11,12 +11,10 @@
 
 int orange_blob_field_parse_array_values(const struct orange_blob_field * array, struct orange_blob_policy * policy, const size_t policy_size) {
 	if (array == NULL || policy == NULL || policy_size == 0) {
-		ERROR("blob_field_parse_array_values: Invalid param!\n");
 		return -1;
 	}
 
 	if (orange_blob_field_type(array) != ORANGE_BLOB_FIELD_ARRAY) {
-		ERROR("blob_field_parse_array_values: Invalid param! Blob field is not an array!\n");
 		return -1;
 	}
 
@@ -70,12 +68,10 @@ int orange_blob_field_parse_array_values(const struct orange_blob_field * array,
 
 int orange_blob_field_parse_table_values(const struct orange_blob_field * table, struct orange_blob_policy * policy, const size_t policy_size) {
 	if (table == NULL || policy == NULL || policy_size == 0) {
-		ERROR("blob_field_parse_table_values: Invalid param!\n");
 		return -1;
 	}
 
 	if (orange_blob_field_type(table) != ORANGE_BLOB_FIELD_TABLE) {
-		ERROR("blob_field_parse_table_values: Invalid param! Blob field is not a table!\n");
 		return -1;
 	}
 

@@ -31,9 +31,9 @@ The top level RPC object is used for basic operations such as authentication,
 listing available objects and calling application methods. Most of these are
 implemented directly by the server.  
 
-*challenge* and *login* moved to [docs/authentication.md](docs/authentication.md).
+### challenge and login moved to [docs/authentication.md](docs/authentication.md).
 
-*call*
+### call
 
 Method for calling an object method. Permissions are automatically enforced by
 the server. Application method may impose additional permission checks. 
@@ -41,6 +41,7 @@ the server. Application method may impose additional permission checks.
 Only tables are supported as arguments to a method.  
 
 FORMAT: 
+
 	"method":"call","params":[sid,object,method,{...}]
 
 RESULT: 
@@ -50,28 +51,34 @@ result field set to the value returned by the application script.
 
 On failure, shall return JSON-RPC error object specifying error that occured. 
 
-*list*
+### list
 
 Lists all available objects and their methods. Can only be executed after
-authenticating with the server. Takes either a path of the object to list, or a
-wildcard "\*" used for listing all available objects. 
+authenticating with the server. Optionally takes a pattern to match objects to list.
+Supports multiple wildcards (`*`).
 
 On success this method returns a table of all objects, their methods and
 parameters for each method. 
 
 FORMAT: 
+
 	"method":"list","params":[sid,path]
 
 RESULT: 
+
 	"result":{"object":{"method":[args..]},...}
 
+Example:
+
+```json
+Sending: {"jsonrpc": "2.0", "method": "list", "params": ["62599f5caeca2f7c20751010040886e3891074050d288ccfe41f9b47905c9e6c", "/iw*"], "id": 3}
+Received: {"jsonrpc":"2.0","id":3,"result":{"/iwinfo":{"freqlist":[],"info":[],"txpowerlist":[],"scan":[],"survey":[],"phyname":[],"assoclist":[],"devices":[],"countrylist":[]}}}
+```
+
 Base RPC Methods
 --------------
 
-### See [docs/base-api.md](docs/base-api.md) 
-
-Base RPC Methods
---------------
+### See [docs/base-api.md](docs/base-api.md)
 
 ucode Scripting (Recommended)
 --------------

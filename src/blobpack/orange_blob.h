@@ -78,33 +78,33 @@ static orange_blob_offset_t orange_blob_open_array(struct orange_blob * blob) {
 }
 
 static void orange_blob_close_array(const struct orange_blob * blob, const orange_blob_offset_t offset) {
-    const uint32_t blob_size = orange_blob_field_raw_length(orange_blob_head(blob));
-    if (blob_size < offset + sizeof(struct orange_blob_field)) {
+    const uint32_t blob_size = orange_blob_size(blob);
+    if (blob_size < offset) {
         return;
     }
     struct orange_blob_field * array = orange_blob_offset_to_field(blob, offset);
     if (orange_blob_field_flag(array)) {
         return;
     }
-    const uint32_t length = blob_size - offset - sizeof(struct orange_blob_field);
+    const uint32_t length = blob_size - offset;
     orange_blob_field_init(array, ORANGE_BLOB_FIELD_ARRAY, length, 1);
 }
 
 static orange_blob_offset_t orange_blob_open_table(struct orange_blob * blob) {
-    const struct orange_blob_field * table = orange_blob_put(blob, NULL, ORANGE_BLOB_FIELD_ARRAY, 0, 0);
+    const struct orange_blob_field * table = orange_blob_put(blob, NULL, ORANGE_BLOB_FIELD_TABLE, 0, 0);
     return table != NULL ? orange_blob_field_to_offset(blob, table) : ORANGE_BLOB_INVALID_OFFSET;
 }
 
 static void orange_blob_close_table(const struct orange_blob * blob, const orange_blob_offset_t offset) {
-    const uint32_t blob_size = orange_blob_field_raw_length(orange_blob_head(blob));
-    if (blob_size < offset + sizeof(struct orange_blob_field)) {
+    const uint32_t blob_size = orange_blob_size(blob);
+    if (blob_size < offset) {
         return;
     }
     struct orange_blob_field * table = orange_blob_offset_to_field(blob, offset);
     if (orange_blob_field_flag(table)) {
         return;
     }
-    const uint32_t length = blob_size - offset - sizeof(struct orange_blob_field);
+    const uint32_t length = blob_size - offset;
     orange_blob_field_init(table, ORANGE_BLOB_FIELD_TABLE, length, 1);
 }
 

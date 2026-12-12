@@ -11,6 +11,19 @@
 #include "blobpack/orange_blob.h"
 #include "rpc/orange_session.h"
 
+static const char * orange_uctype_to_str(const uc_type_t type) {
+    switch (type) {
+        case UC_NULL: return "null";
+        case UC_INTEGER: return "integer";
+        case UC_BOOLEAN: return "boolean";
+        case UC_STRING: return "string";
+        case UC_DOUBLE: return "double";
+        case UC_ARRAY: return "array";
+        case UC_OBJECT: return "object";
+        default: return "unknown";
+    }
+}
+
 #define ORANGE_UCPOLICY_REQUIRED 0x80
 #define ORANGE_UCPOLICY_FOUND 0x40
 #define ORANGE_UCPOLICY_OPTIONAL 0x20

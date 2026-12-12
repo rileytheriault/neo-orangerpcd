@@ -244,23 +244,17 @@ int orange_hashmap_delete(struct orange_hashmap ** self) {
 
     struct orange_hashmap * hashmap = *self;
 
-    if (hashmap->controls != NULL) {
-        free(hashmap->controls);
-        hashmap->controls = NULL;
-    }
+    free(hashmap->controls);
+    hashmap->controls = NULL;
 
-    if (hashmap->slots != NULL) {
-        free(hashmap->slots);
-        hashmap->slots = NULL;
-    }
+    free(hashmap->slots);
+    hashmap->slots = NULL;
 
     hashmap->size = 0;
     hashmap->capacity = 0;
     hashmap->tombstones = 0;
 
-    if (hashmap != NULL) {
-        free(hashmap);
-    }
+    free(hashmap);
 
     *self = NULL;
 
@@ -303,15 +297,11 @@ int orange_hashmap_free(struct orange_hashmap * hashmap) {
         return -1;
     }
 
-    if (hashmap->controls != NULL) {
-        free(hashmap->controls);
-        hashmap->controls = NULL;
-    }
+    free(hashmap->controls);
+    hashmap->controls = NULL;
 
-    if (hashmap->slots != NULL) {
-        free(hashmap->slots);
-        hashmap->slots = NULL;
-    }
+    free(hashmap->slots);
+    hashmap->slots = NULL;
 
     hashmap->size = 0;
     hashmap->capacity = 0;

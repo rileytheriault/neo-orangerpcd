@@ -16,19 +16,6 @@
 
 #include "blobpack/orange_blob.h"
 
-static const char * _type_to_str(const uc_type_t type) {
-    switch (type) {
-        case UC_NULL: return "null";
-        case UC_INTEGER: return "integer";
-        case UC_BOOLEAN: return "boolean";
-        case UC_STRING: return "string";
-        case UC_DOUBLE: return "double";
-        case UC_ARRAY: return "array";
-        case UC_OBJECT: return "object";
-        default: return "unknown";
-    }
-}
-
 static void _exception_append_type_str(struct orange_ucexception * exception, const uc_type_t type) {
     switch (type) {
         case UC_NULL: {
@@ -274,7 +261,7 @@ int orange_ucpolicy_check_args(const char * fname, uc_vm_t * vm, const size_t na
         if (ucv_type(arg) != policy[policy_idx].type) {
             _ucode_api_error(fname, vm, nargs, policy, policy_size, EXCEPTION_TYPE,
                 "Expected %s for argument #%zu to API function %s(). Got %s.",
-                _type_to_str(policy[policy_idx].type), policy_idx + 1, fname, ucv_typename(arg));
+                orange_uctype_to_str(policy[policy_idx].type), policy_idx + 1, fname, ucv_typename(arg));
             return -1;
         }
 

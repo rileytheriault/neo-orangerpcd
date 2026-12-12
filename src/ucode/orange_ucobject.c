@@ -134,11 +134,8 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
     self->exports = ucv_get(ret);
     ucv_put(ret);
 
-    orange_blob_offset_t method_table = ORANGE_BLOB_INVALID_OFFSET;
-    if (signatures != NULL) {
-        orange_blob_put_string(signatures, self->name);
-        method_table = orange_blob_open_table(signatures);
-    }
+    orange_blob_put_string(signatures, self->name);
+    const orange_blob_offset_t method_table = orange_blob_open_table(signatures);
 
     ucv_object_foreach(self->exports, k, v) {
         if (ucv_type(v) != UC_OBJECT) {
@@ -183,6 +180,9 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             ERROR("Failed to allocate policy for method %s loaded from plugin %s!\n", k, file);
             goto error;
         }
+
+        orange_blob_put_string(signatures, k);
+        const orange_blob_offset_t sig_table = orange_blob_open_table(signatures);
 
         size_t i = 0;
         ucv_object_foreach(policy_object, arg_name, arg_type) {
@@ -247,6 +247,9 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
                 }
             }
 
+            orange_blob_put_string(signatures, arg_name);
+            orange_blob_put_string(signatures, orange_uctype_to_str(policy->type));
+
             if (type_str_len == 1) {
                 policy->flags = ORANGE_UCPOLICY_REQUIRED;
                 i++;
@@ -263,16 +266,10 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             goto error;
         }
 
-        if (signatures != NULL) {
-            orange_blob_put_string(signatures, k);
-            const orange_blob_offset_t m = orange_blob_open_array(signatures);
-            orange_blob_close_array(signatures, m);
-        }
+        orange_blob_close_table(signatures, sig_table);
     }
 
-    if (signatures != NULL) {
-        orange_blob_close_table(signatures, method_table);
-    }
+    orange_blob_close_table(signatures, method_table);
 
     pthread_mutex_unlock(&self->lock);
     return 0;
@@ -436,6 +433,7 @@ void orange_ucobject_free(struct orange_ucobject * self) {
         if (function->policy != NULL) {
             for (size_t p = 0; p < function->policy_size; ++p) {
                 free((char *)(function->policy[p].name));
+                function->policy[p].name = NULL;
             }
         }
         free(function->policy);

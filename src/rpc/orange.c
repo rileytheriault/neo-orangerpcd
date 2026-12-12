@@ -1023,13 +1023,13 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 
 	pthread_mutex_init(&self->lock, NULL);
 
-	self->lua_worker = NULL;
+	self->rpc_worker = NULL;
 
 	return self; 
 }
 
 int orange_init_rpc_worker(struct orange * self, const orange_server_t websocker_server) {
-	if (orange_rpc_worker_new(&self->lua_worker, websocker_server, self, self->plugin_path) != 0) {
+	if (orange_rpc_worker_new(&self->rpc_worker, websocker_server, self, self->plugin_path) != 0) {
 		ERROR("Failed to initialize rpc workers!\n");
 		return -1;
 	}
@@ -1068,7 +1068,7 @@ void orange_delete(struct orange ** _self) {
 
 	INFO("Cleaning up rpc call workers..\n");
 
-	if (orange_rpc_worker_delete(&self->lua_worker) != 0) {
+	if (orange_rpc_worker_delete(&self->rpc_worker) != 0) {
 		ERROR("Failed to delete lua worker!\n");
 	}
 
@@ -1595,35 +1595,17 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	}
 
 	bool session_has_rpc_execute = false;
-	bool session_has_ubus_execute = false;
-
 	if (orange_session_access(session, "rpc", object, method, "x", &session_has_rpc_execute) != 0) {
 		ERROR("Failed to check if session has RPC execute permissions for method %s in object %s!\n", method, object);
-
 		pthread_mutex_unlock(&self->lock);
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
 		return -1;
 	}
 
-	if (orange_session_access(session, "ubus", object, method, "x", &session_has_ubus_execute) != 0) {
-		ERROR("Failed to check if session has UBUS execute permissions for method %s in object %s!\n", method, object);
-
+	if (!session_has_rpc_execute) {
 		pthread_mutex_unlock(&self->lock);
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		return -1;
-	}
-
-	if (!session_has_rpc_execute && !session_has_ubus_execute) {
-		ERROR("User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username->ptr, method, object);
-
-		pthread_mutex_unlock(&self->lock);
-
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_PERMISSION_DENIED);
-
+		ERROR("User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username->ptr, method, object);
 		return 0;
 	}
 
@@ -1650,7 +1632,7 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 
 	const struct orange_blob_field * lua_args = orange_blob_put_field(args_blob, args);
 
-	if (orange_rpc_worker_create_task(&self->lua_worker, session, object, method, args_blob, lua_args, jsonrpc_response) != 0) {
+	if (orange_rpc_worker_create_task(&self->rpc_worker, session, object, method, args_blob, lua_args, jsonrpc_response) != 0) {
 		ERROR("Failed to create new deferred lua task!\n");
 
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
@@ -1661,29 +1643,87 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	return 1;
 }
 
-int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * response_buffer) {
-	if (response_buffer == NULL) {
-		ERROR("Response buffer is null!\n");
-		return -1;
+static bool _match_pattern(const char * str, const char * pat) {
+	const char * s = str;
+	const char * p = pat;
+	const char * star_s = NULL;
+	const char * star_p = NULL;
+	while (*s != '\0') {
+		if (*p == *s) {
+			s++;
+			p++;
+		} else if (*p == '*') {
+			star_p = p++;
+			star_s = s;
+		} else if (star_p != NULL) {
+			p = star_p + 1;
+			s = ++star_s;
+		} else {
+			return false;
+		}
 	}
+	for (; *p == '*'; ++p) {
 
-	if (self == NULL || sid == NULL || path == NULL) {
-		ERROR("Param is null!\n");
-
-		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_INTERNAL_ERROR);
-
-		return -1;
 	}
+	return *p == '\0';
+}
 
+int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * blob) {
 	pthread_mutex_lock(&self->lock);
 
-	// TODO: Filter returned signatures
-	// We can't actually verify the session ID because that breaks the JUCI front-end for some reason.
-	// If we don't respond to unauthenticated requests, the front-end just refuses to load.
-	// This will need to be fixed at some point, but is a TODO for now.
+	const struct orange_string sid_str = { .ptr = (char *)(sid), .len = strlen(sid) };
 
-	orange_blob_put_string(response_buffer, "result");
-	orange_blob_put_field(response_buffer, orange_blob_field_first_child(orange_blob_head(&self->lua_worker->plugin_signatures)));
+	size_t session_idx = 0;
+	if (orange_hashmap_find(&self->sessions, &sid_str, &session_idx) != 0) {
+		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_ACCESS_DENIED);
+		return -1;
+	}
+
+	struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
+
+	const bool filter = path != NULL && strcmp(path, "*") != 0;
+
+	orange_blob_put_string(blob, "result");
+	const orange_blob_offset_t res_table = orange_blob_open_table(blob);
+
+	const struct orange_blob_field * signatures = orange_blob_field_first_child(orange_blob_head(&self->rpc_worker->plugin_signatures));
+
+	const struct orange_blob_field * object_name = NULL;
+	const struct orange_blob_field * object = NULL;
+	orange_blob_field_for_each_kv(signatures, object_name, object) {
+		const char * object_name_str = orange_blob_field_get_string(object_name);
+
+		bool access = false;
+		if (orange_session_access(session, "rpc", object_name_str,
+			"*", "x", &access) != 0 || !access) {
+			continue;
+		}
+
+		if (filter && !_match_pattern(object_name_str, path)) {
+			continue;
+		}
+
+		orange_blob_put_field(blob, object_name);
+		const orange_blob_offset_t obj_table = orange_blob_open_table(blob);
+
+		if (orange_blob_field_type(object) == ORANGE_BLOB_FIELD_TABLE) {
+			const struct orange_blob_field * method_name = NULL;
+			const struct orange_blob_field * method_signature = NULL;
+			orange_blob_field_for_each_kv(object, method_name, method_signature) {
+				const char * method_name_str = orange_blob_field_get_string(method_name);
+				if (orange_session_access(session, "rpc", object_name_str, method_name_str, "x", &access) != 0 || !access) {
+					continue;
+				}
+
+				orange_blob_put_field(blob, method_name);
+				orange_blob_put_field(blob, method_signature);
+			}
+		}
+
+		orange_blob_close_table(blob, obj_table);
+	}
+
+	orange_blob_close_table(blob, res_table);
 
 	pthread_mutex_unlock(&self->lock);
 

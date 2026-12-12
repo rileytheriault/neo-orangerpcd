@@ -48,8 +48,8 @@ int orange_hashmap_erase(struct orange_hashmap * hashmap);
 
 int orange_hashmap_remove_index(struct orange_hashmap * hashmap, size_t idx);
 
-#define orange_hashmap_get_index_key(hashmap, index, key_type) (key_type *)((uint8_t *)((hashmap)->slots) + (index * ((hashmap)->key_size + (hashmap)->value_size)))
-#define orange_hashmap_get_index_value(hashmap, index, value_type) (value_type *)((uint8_t *)((hashmap)->slots) + (index * ((hashmap)->key_size + (hashmap)->value_size)) + (hashmap)->key_size)
+#define orange_hashmap_get_index_key(hashmap, index, key_type) (key_type *)((uint8_t *)((hashmap)->slots) + ((index) * ((hashmap)->key_size + (hashmap)->value_size)))
+#define orange_hashmap_get_index_value(hashmap, index, value_type) (value_type *)((uint8_t *)((hashmap)->slots) + ((index) * ((hashmap)->key_size + (hashmap)->value_size)) + (hashmap)->key_size)
 
 #define orange_hashmap_for_each_not_empty(hashmap) \
     for (size_t i = 0; i < (hashmap)->capacity; ++i) \

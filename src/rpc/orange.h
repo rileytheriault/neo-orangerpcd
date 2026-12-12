@@ -60,7 +60,7 @@ struct orange {
 
 	struct orange_authentication_state * authentication_state;
 
-	struct orange_rpc_worker * lua_worker;
+	struct orange_rpc_worker * rpc_worker;
 };
 
 enum orange_shadow_hash_type {
@@ -83,6 +83,6 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * r
 int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args,
 	struct orange_jsonrpc_response * jsonrpc_response);
 
-int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * response_buffer);
+int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * blob);
 
 #endif
