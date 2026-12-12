@@ -315,98 +315,48 @@ static int _get_plugin_signature(struct orange_ucexception * exception, const st
 
     size_t i = 0;
     for (; i < policy_size - 1; ++i) {
-        if (policy[i].name != NULL) {
-            const size_t name_len = strlen(policy[i].name);
-            if (orange_ucexception_check(exception, 0x80 + name_len) != 0) {
-                return -1;
-            }
-            memcpy(exception->offset, policy[i].name, name_len);
-            exception->offset += name_len;
-            if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
-                *(exception->offset++) = '?';
-            }
-            {
-                const char str[] = ": ";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-            _exception_append_type_str(exception, policy[i].type);
-            {
-                const char str[] = ", ";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-        } else {
-            if (orange_ucexception_check(exception, 0x80) != 0) {
-                return -1;
-            }
-            {
-                const char str[] = "<null>";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-            if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
-                *(exception->offset++) = '?';
-            }
-            {
-                const char str[] = ": ";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-            _exception_append_type_str(exception, policy[i].type);
-            {
-                const char str[] = ", ";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
+        const size_t name_len = strlen(policy[i].name);
+        if (orange_ucexception_check(exception, 0x80 + name_len) != 0) {
+            return -1;
+        }
+        memcpy(exception->offset, policy[i].name, name_len);
+        exception->offset += name_len;
+        if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
+            *(exception->offset++) = '?';
+        }
+        {
+            const char str[] = ": ";
+            memcpy(exception->offset, str, sizeof(str) - 1);
+            exception->offset += sizeof(str) - 1;
+        }
+        _exception_append_type_str(exception, policy[i].type);
+        {
+            const char str[] = ", ";
+            memcpy(exception->offset, str, sizeof(str) - 1);
+            exception->offset += sizeof(str) - 1;
         }
     }
 
     if (i < policy_size) {
-        if (policy[i].name != NULL) {
-            const size_t name_len = strlen(policy[i].name);
-            if (orange_ucexception_check(exception, 0x80 + name_len) != 0) {
-                return -1;
-            }
-            memcpy(exception->offset, policy[i].name, name_len);
-            exception->offset += name_len;
-            if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
-                *(exception->offset++) = '?';
-            }
-            {
-                const char str[] = ": ";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-            _exception_append_type_str(exception, policy[i].type);
-            {
-                const char str[] = " }";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-        } else {
-            if (orange_ucexception_check(exception, 0x80) != 0) {
-                return -1;
-            }
-            {
-                const char str[] = "<null>";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-            if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
-                *(exception->offset++) = '?';
-            }
-            {
-                const char str[] = ": ";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
-            _exception_append_type_str(exception, policy[i].type);
-            {
-                const char str[] = " }";
-                memcpy(exception->offset, str, sizeof(str) - 1);
-                exception->offset += sizeof(str) - 1;
-            }
+        const size_t name_len = strlen(policy[i].name);
+        if (orange_ucexception_check(exception, 0x80 + name_len) != 0) {
+            return -1;
+        }
+        memcpy(exception->offset, policy[i].name, name_len);
+        exception->offset += name_len;
+        if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
+            *(exception->offset++) = '?';
+        }
+        {
+            const char str[] = ": ";
+            memcpy(exception->offset, str, sizeof(str) - 1);
+            exception->offset += sizeof(str) - 1;
+        }
+        _exception_append_type_str(exception, policy[i].type);
+        {
+            const char str[] = " }";
+            memcpy(exception->offset, str, sizeof(str) - 1);
+            exception->offset += sizeof(str) - 1;
         }
     }
 
@@ -513,6 +463,9 @@ static int _ucode_blob_add_invalid_args_error(const char * fname, uc_value_t * a
         }
 
         const char str[] = " }\n";
+        if (orange_ucexception_check(&exception, sizeof(str)) != 0) {
+            goto fallback;
+        }
         memcpy(exception.offset, str, sizeof(str));
 
         orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_INVALID_PARAMS, exception.buffer);
@@ -531,6 +484,11 @@ fallback:
 int orange_ucpolicy_check(const char * fname, const char * object, uc_value_t * args,
                               struct orange_blob * blob, struct orange_session * session,
                               struct orange_ucpolicy * policy, const size_t policy_size) {
+    if (ucv_type(args) != UC_OBJECT) {
+        ERROR("args must be an object!\n");
+        return -1;
+    }
+
     size_t policy_matches = 0;
     ucv_object_foreach(args, k, v) {
         bool found = false;
@@ -549,7 +507,7 @@ int orange_ucpolicy_check(const char * fname, const char * object, uc_value_t * 
 
             found = true;
             policy[policy_idx].value = v;
-            policy[policy_idx].flags = ORANGE_UCPOLICY_FOUND;
+            policy[policy_idx].flags |= ORANGE_UCPOLICY_FOUND;
             policy_matches++;
             break;
         }
@@ -581,6 +539,7 @@ int orange_ucpolicy_check(const char * fname, const char * object, uc_value_t * 
         _ucode_blob_add_invalid_args_error(fname, args, policy, policy_size, blob, session,
                 "Invalid argument flags for policy '%s' in for method %s from object %s.",
                 policy[policy_idx].name, fname, object);
+        return -1;
     }
 
     return 0;

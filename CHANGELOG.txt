@@ -175,4 +175,6 @@
 
 65. Updated documentation. (commit d91728d)
 
-66. Added result filtering to list method.
+66. Added result filtering to list method. (commit 0603111)
+
+67. Fixed a couple bug in ucode policy code.
