@@ -206,7 +206,7 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             }
             const size_t type_str_len = strlen(type_str);
             if (type_str_len < 1) {
-                ERROR("Failed to load signature for method %s loaded from plugin %s:\n    No typename for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending (o) or (O) makes the argument optional.\n", k, file, arg_name);
+                ERROR("Failed to load signature for method %s loaded from plugin %s:\n    No typename for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending ? makes the argument optional.\n", k, file, arg_name);
                 goto error;
             }
 
@@ -242,7 +242,7 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
                     break;
                 }
                 default: {
-                    ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Unknown type '%s' for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending (o) or (O) makes the argument optional.\n", k, file, type_str, arg_name);
+                    ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Unknown type '%s' for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending ? makes the argument optional.\n", k, file, type_str, arg_name);
                     goto error;
                 }
             }
@@ -253,13 +253,13 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
                 continue;
             }
 
-            if (type_str_len >= 4 && type_str[1] == '(' && (type_str[2] == 'o' || type_str[2] == 'O') && type_str[3] == ')') {
+            if (type_str_len == 2 && type_str[1] == '?') {
                 policy->flags = ORANGE_UCPOLICY_OPTIONAL;
                 i++;
                 continue;
             }
 
-            ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Unknown type '%s' for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending (o) or (O) makes the argument optional.\n", k, file, type_str, arg_name);
+            ERROR("Failed to load signature for method %s loaded from plugin %s:\n    Unknown type '%s' for argument '%s'.\n    Accepted types: s, i, d, b, a, o.\n    Accepted modifiers: appending ? makes the argument optional.\n", k, file, type_str, arg_name);
             goto error;
         }
 

@@ -250,7 +250,7 @@ static uc_value_t * u_uci_delete(uc_vm_t * vm, const size_t nargs) {
 static uc_value_t * u_uci_commit(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {
         { .name = "config", .type = UC_STRING, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED },
-        { .name = "overwrite", .type = UC_BOOLEAN, .value = NULL, .flags = ORANGE_UCPOLICY_REQUIRED }
+        { .name = "overwrite", .type = UC_BOOLEAN, .value = NULL, .flags = ORANGE_UCPOLICY_OPTIONAL }
     };
 
     if (orange_ucpolicy_check_args("UCI.commit", vm, nargs, policy, 2) != 0) {

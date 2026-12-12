@@ -1,9 +1,9 @@
-Lua Plugin API Interface
-------------------------
+# Lua Plugin API Interface
+
 
 This is the documentation for the lua functionality interface.
 
-# New functionality:
+## New functionality:
 
 ### IWINFO
 - array IWINFO.devices()
@@ -49,7 +49,7 @@ This is the documentation for the lua functionality interface.
 ### JSON
 - string JSON.encode((table | array) input)
 
-# Existing/Legacy functionality:
+## Existing/Legacy functionality:
 
 ### CORE
 - CORE.forkshell (WARNING: Unsafe)

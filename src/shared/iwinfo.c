@@ -422,7 +422,7 @@ int orange_iwinfo_scan(const char * ifname, struct orange_blob * blob) {
         }
 
         orange_blob_check_put_string(blob, "ssid", entry->ssid, error);
-        orange_blob_check_put_string(blob, "moode", IWINFO_OPMODE_NAMES[entry->mode], error);
+        orange_blob_check_put_string(blob, "mode", IWINFO_OPMODE_NAMES[entry->mode], error);
         orange_blob_check_put_u32(blob, "band", iwinfo_band2ghz(entry->band), error);
         orange_blob_check_put_u8(blob, "channel", entry->channel, error);
         orange_blob_check_put_u32(blob, "mhz", entry->mhz, error);
@@ -559,7 +559,7 @@ int orange_iwinfo_assoclist(const char * ifname, const char * mac, struct orange
 
         orange_blob_check_put_u8(blob, "signal", entry->signal, error);
         orange_blob_check_put_u8(blob, "signal_avg", entry->signal_avg, error);
-        orange_blob_check_put_i8(blob, "noise", entry->noise, error)
+        orange_blob_check_put_i8(blob, "noise", entry->noise, error);
         orange_blob_check_put_u32(blob, "inactive", entry->inactive, error);
         orange_blob_check_put_u32(blob, "connected_time", entry->connected_time, error);
         orange_blob_check_put_u32(blob, "thr", entry->thr, error);
@@ -890,11 +890,6 @@ int orange_iwinfo_survey(const char * ifname, struct orange_blob * blob) {
 
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to call survey!");
         return 1;
-    }
-
-    char current[IWINFO_BUFSIZE] = { 0 };
-    if (iwinfo->country(ifname, current) != 0) {
-        current[0] = '\0';
     }
 
     const orange_blob_offset_t result_table = orange_blob_open_table(blob);

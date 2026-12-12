@@ -7,8 +7,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)
 
-option(WITH_UBUS "Include ubus functionality in the lua api" ON)
-option(WITH_IWINFO "Include iwinfo functionality in the lua api" ON)
+option(WITH_UBUS "Include ubus functionality" ON)
+option(WITH_IWINFO "Include iwinfo functionality" ON)
 
 option(BUILD_MIPS32 "Build for MIPS:BE:32" ON)
 option(BUILD_ARM32 "Build for ARM:LE:32" OFF)

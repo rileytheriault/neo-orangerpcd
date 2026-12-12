@@ -63,7 +63,7 @@ int main(const int argc, char ** argv) {
 	pthread_mutex_init(&runlock, NULL); 
 	pthread_cond_init(&runcond, NULL); 
 
-	const char * listen_socket = "ws://127.0.0.1:5303";
+	const char * listen_socket = "ws://192.168.1.1:80";
 	const char * plugin_dir = "/usr/lib/orange/api/";
 	const char * acl_dir = "/usr/lib/orange/acl/";
 	const char * www_root = "/www";

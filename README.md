@@ -1,9 +1,8 @@
 JSON-RPC Over Websocket Server - neo-orangerpcd
 --------------------------
 
-neo-orangerpcd is a lua scriptable and multithreaded JSON-RPC application server
-with websocket support on the frontend made for OpenWrt. neo-orangerpcd is a rewrite
-of mkschreder/orangerpcd.
+neo-orangerpcd is a ucode and lua scriptable and multithreaded JSON-RPC over websocket server made for OpenWrt.
+neo-orangerpcd is a rewrite of mkschreder/orangerpcd.
 
 
 Building
@@ -24,8 +23,6 @@ thus supports four types of messages:
 	RESULT: {"jsonrpc":"2.0","id":1,"result":{...}}
 	ERROR:  {"jsonrpc":"2.0","id":1,"error":"..."}
 	EVENT:  {"jsonrpc":"2.0","method":"...","params":[...]}
-
-Any other messages are invalid and should be ignored by the server. 
 
 Core RPC Methods
 ----------------
@@ -68,18 +65,35 @@ FORMAT:
 RESULT: 
 	"result":{"object":{"method":[args..]},...}
 
+Base RPC Methods
+--------------
+
+### See [docs/base-api.md](docs/base-api.md) 
+
+Base RPC Methods
+--------------
+
+ucode Scripting (Recommended)
+--------------
+
+### See [docs/ucode-scripting.md](docs/ucode-scripting.md)
+
+Lua Scripting
+--------------
+
+### See [docs/lua-c-api.md](docs/lua-c-api.md)
+
 Access Control
 --------------
 
-RevoRPC implements scope based access control. Although additional capability
-based access control is planned as well. The idea is that you application
+orangerpcd implements scope based access control. The idea is that you application
 defines an access list of essential function that it requires access to. For
 example: 
 	
 	ubus /juci/network clients x 
 	uci network * rw
 
-	FORMAT: scope object method permission
+	// FORMAT: scope object method permission
 
 Each application creates a list like that. Users are then granted access to a
 list of applications and a list of capabilities. Access lists contain essential
