@@ -69,7 +69,7 @@ static struct orange_blob_field * orange_blob_put_bool(struct orange_blob * blob
 }
 
 static struct orange_blob_field * orange_blob_put_null(struct orange_blob * blob) {
-    return orange_blob_put(blob, NULL, ORANGE_BLOB_FIELD_NULL, sizeof(uint8_t), 0);
+    return orange_blob_put(blob, NULL, ORANGE_BLOB_FIELD_NULL, 0, 0);
 }
 
 static orange_blob_offset_t orange_blob_open_array(struct orange_blob * blob) {

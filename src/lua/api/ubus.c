@@ -7,6 +7,8 @@
 
 #ifdef ORANGE_WITH_UBUS
 
+#include "shared/ubus.h"
+
 #include <lauxlib.h>
 
 #include <libubus.h>
@@ -18,104 +20,64 @@
 #include "utils/internal.h"
 #include "lua/orange_lua.h"
 
-static int _json_to_lua_object(lua_State * L, const char * json) {
-    const size_t json_len = strlen(json);
-
-    struct orange_blob blob_table = { 0 };
-    if (orange_blob_init(&blob_table, json_len) != 0) {
-        return -1;
-    }
-
-    if (!orange_blob_put_json(&blob_table, json, json_len)) {
-        orange_blob_free(&blob_table);
-        return -1;
-    }
-
-    const struct orange_blob_field * object = orange_blob_field_first_child(orange_blob_head(&blob_table));
-
-    switch (orange_blob_field_type(object)) {
-        case ORANGE_BLOB_FIELD_TABLE: {
-            if (orange_lua_blob_table_to_table(L, object) != 0) {
-                ERROR("Failed to parse binary blob table to lua object!\n");
-            }
-            break;
-        }
-        case ORANGE_BLOB_FIELD_ARRAY: {
-            if (orange_lua_blob_array_to_table(L, object) != 0) {
-                ERROR("Failed to parse binary blob array to lua object!\n");
-            }
-            break;
-        }
-        default: {
-            ERROR("Invalid json!\n");
-            break;
-        }
-    }
-
-    orange_blob_free(&blob_table);
-
-    return 0;
-}
-
 struct ubus_result_data {
-    char * json_str;
+    struct orange_blob blob;
 };
 
 // ReSharper disable once CppParameterMayBeConstPtrOrRef
-static void _ubus_lua_cb(struct ubus_request * request, int type, struct blob_attr * message) {
+static void _ubus_cb(struct ubus_request * request, // ReSharper disable once CppParameterMayBeConstPtrOrRef
+    int type, struct blob_attr * message) {
     if (request == NULL || message == NULL) {
-        ERROR("Param is null!\n");
         return;
     }
 
     struct ubus_result_data * res = (struct ubus_result_data *)(request->priv);
 
-    char * json = blobmsg_format_json(message, true);
-    if (json != NULL) {
-        res->json_str = json;
+    if (orange_blob_init(&res->blob, 0) != 0) {
+        return;
     }
+
+    struct blob_attr * attr = blobmsg_data(message);
+
+    const orange_blob_offset_t table = orange_blob_open_table(&res->blob);
+    struct blob_attr * pos;
+    size_t len = blobmsg_data_len(message);
+    __blob_for_each_attr(pos, attr, len) {
+        if (orange_blob_put_string(&res->blob, blobmsg_name(pos)) == NULL) {
+            return;
+        }
+        if (orange_ubox_blob_attr_to_blob(pos, &res->blob) != 0) {
+            ERROR("Failed to convert libubox blob to orange blob!\n");
+            orange_blob_reset(&res->blob);
+            orange_blob_free(&res->blob);
+            return;
+        }
+    }
+    orange_blob_close_table(&res->blob, table);
 }
 
 static int l_ubus_call(lua_State * L) {
     const char * object_id = luaL_checkstring(L, 1);
     const char * method_name = luaL_checkstring(L, 2);
 
-    struct orange_blob args = { 0 };
-    if (orange_blob_init(&args, 0) != 0) {
+    struct orange_blob blob = { 0 };
+    if (orange_blob_init(&blob, 0) != 0) {
         ERROR("Failed to init blob buffer!\n");
-
         lua_pushnil(L);
         return 1;
     }
 
-    if (orange_lua_table_to_blob_table(L, &args) != 0) {
+    if (orange_lua_table_to_blob_table(L, &blob) != 0) {
+        orange_blob_free(&blob);
         ERROR("Failed to parse arguments!\n");
-
-        orange_blob_free(&args);
-
         lua_pushnil(L);
         return 1;
     }
-
-    char * json_args = NULL;
-    size_t json_length = 0;
-    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&args)), &json_args, &json_length) != 0) {
-        ERROR("Failed to parse arguments to JSON string!\n");
-
-        orange_blob_free(&args);
-
-        lua_pushnil(L);
-        return 1;
-    }
-
-    orange_blob_free(&args);
 
     struct ubus_context * context = ubus_connect(NULL);
     if (context == NULL) {
+        orange_blob_free(&blob);
         ERROR("Failed to connect to ubus!\n");
-
-        free(json_args);
-
         lua_pushnil(L);
         return 1;
     }
@@ -124,11 +86,9 @@ static int l_ubus_call(lua_State * L) {
     int ret = ubus_lookup_id(context, object_id, &id);
 
     if (ret != 0) {
-        ERROR("Failed to lookup '%s': %s\n", object_id, ubus_strerror(ret));
-
         ubus_free(context);
-        free(json_args);
-
+        orange_blob_free(&blob);
+        ERROR("Failed to lookup '%s': %s\n", object_id, ubus_strerror(ret));
         lua_pushnil(L);
         return 1;
     }
@@ -136,43 +96,68 @@ static int l_ubus_call(lua_State * L) {
     struct blob_buf b = { 0 };
     struct blob_attr * msg_data = NULL;
 
-    blob_buf_init(&b, 0);
-
-    if (!blobmsg_add_json_from_string(&b, json_args)) {
-        ERROR("Failed to parse json arguments!\n");
-
-        blob_buf_free(&b);
+    if (blob_buf_init(&b, 0) != 0) {
         ubus_free(context);
-        free(json_args);
-
+        orange_blob_free(&blob);
+        ERROR("Failed to init libubox blob!\n");
         lua_pushnil(L);
         return 1;
     }
 
+    const struct orange_blob_field * key;
+    const struct orange_blob_field * value;
+    orange_blob_field_for_each_kv(orange_blob_field_first_child(orange_blob_head(&blob)), key, value) {
+        if (orange_blob_field_to_ubox_blob(value, &b, orange_blob_field_get_string(key)) != 0) {
+            blob_buf_free(&b);
+            ubus_free(context);
+            orange_blob_free(&blob);
+            ERROR("Failed to parse arguments!\n");
+            lua_pushnil(L);
+            return 1;
+        }
+    }
+    orange_blob_free(&blob);
+
     msg_data = b.head;
 
-    struct ubus_result_data result = { .json_str = NULL };
+    struct ubus_result_data result = { 0 };
 
-    ret = ubus_invoke(context, id, method_name, msg_data, _ubus_lua_cb, &result, UBUS_TIMEOUT);
+    ret = ubus_invoke(context, id, method_name, msg_data, _ubus_cb, &result, UBUS_TIMEOUT);
 
     blob_buf_free(&b);
 
     ubus_free(context);
-    free(json_args);
 
     if (ret != 0) {
-        if (result.json_str != NULL) {
-            free(result.json_str);
-        }
-
+        orange_blob_free(&result.blob);
         lua_pushstring(L, ubus_strerror(ret));
-
         return 1;
     }
 
-    if (result.json_str != NULL) {
-        _json_to_lua_object(L, result.json_str);
-        free(result.json_str);
+    if (result.blob.buffer != NULL) {
+        const struct orange_blob_field * object = orange_blob_field_first_child(orange_blob_head(&result.blob));
+
+        switch (orange_blob_field_type(object)) {
+            case ORANGE_BLOB_FIELD_TABLE: {
+                if (orange_lua_blob_table_to_table(L, object) != 0) {
+                    ERROR("Failed to parse binary blob table to lua object!\n");
+                }
+                break;
+            }
+            case ORANGE_BLOB_FIELD_ARRAY: {
+                if (orange_lua_blob_array_to_table(L, object) != 0) {
+                    ERROR("Failed to parse binary blob array to lua object!\n");
+                }
+                break;
+            }
+            default: {
+                ERROR("Invalid json!\n");
+                break;
+            }
+        }
+
+        orange_blob_reset(&result.blob);
+        orange_blob_free(&result.blob);
     } else {
         lua_pushboolean(L, true);
     }

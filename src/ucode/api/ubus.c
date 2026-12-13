@@ -8,28 +8,54 @@
 #ifdef ORANGE_WITH_UBUS
 
 
+#include "shared/ubus.h"
+
 #include <libubus.h>
 #include <libubox/blobmsg_json.h>
 
 #include "blobpack/orange_blob.h"
+#include "blobpack/orange_blob_debug.h"
 #include "blobpack/orange_blob_json.h"
 #include "ucode/orange_ucode.h"
 
 #include "utils/internal.h"
 #include "ucode/orange_ucpolicy.h"
+#include "utils/crypto/sha256.h"
 
 struct ubus_result_data {
-    char * json_str;
+    struct orange_blob blob;
 };
 
 // ReSharper disable once CppParameterMayBeConstPtrOrRef
-static void _ubus_cb(struct ubus_request * request, int type, struct blob_attr * message) {
+static void _ubus_cb(struct ubus_request * request, int type, // ReSharper disable once CppParameterMayBeConstPtrOrRef
+                     struct blob_attr * message) {
+    if (request == NULL || message == NULL) {
+        return;
+    }
+
     struct ubus_result_data * res = (struct ubus_result_data *)(request->priv);
 
-    char * json = blobmsg_format_json(message, true);
-    if (json != NULL) {
-        res->json_str = json;
+    if (orange_blob_init(&res->blob, 0) != 0) {
+        return;
     }
+
+    struct blob_attr * attr = blobmsg_data(message);
+
+    const orange_blob_offset_t table = orange_blob_open_table(&res->blob);
+    struct blob_attr * pos;
+    size_t len = blobmsg_data_len(message);
+    __blob_for_each_attr(pos, attr, len) {
+        if (orange_blob_put_string(&res->blob, blobmsg_name(pos)) == NULL) {
+            return;
+        }
+        if (orange_ubox_blob_attr_to_blob(pos, &res->blob) != 0) {
+            ERROR("Failed to convert libubox blob to orange blob!\n");
+            orange_blob_reset(&res->blob);
+            orange_blob_free(&res->blob);
+            return;
+        }
+    }
+    orange_blob_close_table(&res->blob, table);
 }
 
 static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
@@ -60,20 +86,9 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
 
-    char * json_args = NULL;
-    size_t json_length = 0;
-    if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&blob)), &json_args, &json_length) != 0) {
-        orange_blob_free(&blob);
-        ERROR("Failed to parse arguments to JSON string!\n");
-        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to parse arguments to JSON string!");
-        return NULL;
-    }
-
-    orange_blob_free(&blob);
-
     struct ubus_context * context = ubus_connect(NULL);
     if (context == NULL) {
-        free(json_args);
+        orange_blob_free(&blob);
         ERROR("Failed to connect to ubus!\n");
         uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to connect to ubus!");
         return NULL;
@@ -84,7 +99,7 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
 
     if (ret != 0) {
         ubus_free(context);
-        free(json_args);
+        orange_blob_free(&blob);
         ERROR("Failed to lookup '%s': %s\n", object, ubus_strerror(ret));
         uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to lookup '%s': %s\n", object, ubus_strerror(ret));
         return NULL;
@@ -93,54 +108,46 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
     struct blob_buf b = { 0 };
     struct blob_attr * msg_data = NULL;
 
-    blob_buf_init(&b, 0);
-
-    if (!blobmsg_add_json_from_string(&b, json_args)) {
-        blob_buf_free(&b);
+    if (blob_buf_init(&b, 0) != 0) {
         ubus_free(context);
-        free(json_args);
-        ERROR("Failed to parse JSON arguments to libubox blob!\n");
-        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to parse JSON arguments to libubox blob!");
+        orange_blob_free(&blob);
+        ERROR("Failed to init libubox blob buffer!\n");
+        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to init libubox blob buffer!");
         return NULL;
     }
 
+    const struct orange_blob_field * key;
+    const struct orange_blob_field * value;
+    orange_blob_field_for_each_kv(orange_blob_field_first_child(orange_blob_head(&blob)), key, value) {
+        if (orange_blob_field_to_ubox_blob(value, &b, orange_blob_field_get_string(key)) != 0) {
+            blob_buf_free(&b);
+            ubus_free(context);
+            orange_blob_free(&blob);
+            ERROR("Failed to convert orange blob to libubox blob!\n");
+            uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert orange blob to libubox blob!");
+            return NULL;
+        }
+    }
+    orange_blob_free(&blob);
+
     msg_data = b.head;
 
-    struct ubus_result_data result = { .json_str = NULL };
-
+    struct ubus_result_data result = { 0 };
     ret = ubus_invoke(context, id, method, msg_data, _ubus_cb, &result, UBUS_TIMEOUT);
 
     blob_buf_free(&b);
 
     ubus_free(context);
-    free(json_args);
 
     if (ret != 0) {
-        if (result.json_str != NULL) {
-            free(result.json_str);
-        }
+        orange_blob_free(&result.blob);
         uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "%s", ubus_strerror(ret));
         return NULL;
     }
 
-    if (result.json_str != NULL) {
-        if (orange_blob_init(&blob, 0) != 0) {
-            ERROR("Failed to init blob buffer!\n");
-            uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to init blob buffer!");
-            return NULL;
-        }
-
-        if (orange_blob_put_json(&blob, result.json_str, strlen(result.json_str)) != 0) {
-            orange_blob_free(&blob);
-            free(result.json_str);
-            ERROR("Failed to parse ubus JSON response!\n");
-            uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to parse ubus JSON response!");
-            return NULL;
-        }
-        free(result.json_str);
-
+    if (result.blob.buffer != NULL) {
         uc_value_t * res = NULL;
-        if (orange_ucode_blob_field_to_ucv(vm, orange_blob_field_first_child(orange_blob_head(&blob)), &res) != 0) {
+        if (orange_ucode_blob_field_to_ucv(vm, orange_blob_field_first_child(orange_blob_head(&result.blob)), &res) != 0) {
             orange_blob_free(&blob);
             ERROR("Failed to convert JSON blob to ucode value!\n");
             uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert JSON blob to ucode value!");

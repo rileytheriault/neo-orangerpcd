@@ -3,11 +3,11 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#ifndef ORANGERPCD_HASH_H
-#define ORANGERPCD_HASH_H
+#ifndef ORANGERPCD_LUA_HASH_H
+#define ORANGERPCD_LUA_HASH_H
 
 #include <lua.h>
 
 void orange_lua_publish_hash_api(lua_State * L);
 
-#endif //ORANGERPCD_HASH_H
+#endif //ORANGERPCD_LUA_HASH_H

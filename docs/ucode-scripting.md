@@ -1,46 +1,6 @@
 # ucode Plugin Documentation
 ucode plugins for orangerpcd are loaded from /usr/lib/orange/api. Plugins must have 0700 permissions set or they will not be loaded.
 
-## C API
-Plugins loaded by orangerpcd can call various global C functions in addition to the base functione defined by ucode.
-
-### IWINFO
-- array IWINFO.devices()
-- object IWINFO.info(string ifname)
-- array IWINFO.scan(string ifname)
-- array IWINFO.assoclist(string ifname)
-- object IWINFO.assoclist(string ifname, string mac)
-- array IWINFO.freqlist(string ifname)
-- array IWINFO.txpowerlist(string ifname)
-- array IWINFO.countrylist(string ifname)
-- array IWINFO.survey(string ifname)
-- string IWINFO.phyname(string section)
-
-See [base-api.md](base-api.md) for result structures.
-
-### UCI
-- object UCI.configs()
-- object UCI.get(string config)
-- bool UCI.set(string config, object modifications)
-- bool UCI.add(string config, bool exist_ok, object modifications)
-- bool UCI.commit(string config, bool overwrite)
-- bool UCI.delete(string config, object deleted_config)
-
-See [base-api.md](base-api.md) for parameter structures.
-
-### UBUS
-- object UBUS.call(string object_id, string method_name, object args)
-
-### EXEC
-- (int status, string stdout, string stderr) EXEC.run(string path, object args)
-
-### JSON
-- string JSON.encode((object | array) in)
-- any JSON.decode(string json)
-
-### SYSTEM
-- bool SYSTEM.reboot()
-
 ## Defining RPC methods
 ucode plugins for orangerpcd are expected to return an object to export RPC methods. Functions are passed the arguments object from the JSON-RPC call request if it matches the policy.
 
@@ -66,10 +26,10 @@ return {
     api_function_b: {
         call: api_function_b,
         policy: { 
-            "str": "s", 
-            "num": "i",
-            "obj": "o",
-            "opt_str": "s?"
+            str: "s", 
+            num: "i",
+            obj: "o",
+            opt_str: "s?"
         }
     }
 }
@@ -110,6 +70,60 @@ ucode RPC Error:
         Expected: api_function_b { str: string, num: integer, obj: object, opt_str?: string }
         Got: api_function_b { str: string, num: string, obj: object }
 ```
+
+## C API
+Plugins loaded by orangerpcd can call various global C functions in addition to the base functione defined by ucode.
+
+### IWINFO
+- array IWINFO.devices()
+- object IWINFO.info(string ifname)
+- array IWINFO.scan(string ifname)
+- array IWINFO.assoclist(string ifname)
+- object IWINFO.assoclist(string ifname, string mac)
+- array IWINFO.freqlist(string ifname)
+- array IWINFO.txpowerlist(string ifname)
+- array IWINFO.countrylist(string ifname)
+- array IWINFO.survey(string ifname)
+- string IWINFO.phyname(string section)
+
+See [base-api.md](base-api.md) for result structures.
+
+### UCI
+- object UCI.configs()
+- object UCI.get(string config)
+- bool UCI.set(string config, object modifications)
+- bool UCI.add(string config, bool exist_ok, object modifications)
+- bool UCI.commit(string config, bool overwrite)
+- bool UCI.delete(string config, object deleted_config)
+
+See [base-api.md](base-api.md) for parameter structures.
+
+### UBUS
+- object UBUS.call(string object_id, string method_name, object args)
+
+### EXEC
+- (int status, string stdout, string stderr) EXEC.run(string path, object args)
+
+### JSON
+- string JSON.encode((object | array) in)
+- any JSON.decode(string json)
+
+### SYSTEM
+- bool SYSTEM.reboot()
+
+### HASH
+- string HASH.md5(string input)
+- string HASH.sha1(string input)
+- string HASH.sha256(string input)
+
+### HMAC
+- string HMAC.sha1(string key, string message)
+- string HMAC.sha256(string key, string message)
+
+### CRNG
+- string CRNG.alphanum(integer length)
+- integer CRNG.int()
+- string CRNG.hex(integer length)
 
 ## C API Parameter Errors
 

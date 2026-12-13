@@ -179,4 +179,6 @@
 
 67. Fixed a couple bug in ucode policy code. (commit 6b4090a)
 
-68. Cleaned up some code. Added add and remove totp functionality to base API.
+68. Cleaned up some code. Added add and remove totp functionality to base API. (commit f6dd561)
+
+69. Added CRNG and hashing to ucode C API. Improved ubus functionality. Require acls to have 0600 permissions.

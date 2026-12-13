@@ -20,6 +20,8 @@
 #ifdef ORANGE_WITH_UBUS
 #include "api/ubus.h"
 #endif
+#include "api/crng.h"
+#include "api/hash.h"
 #include "api/system.h"
 #include "api/uci.h"
 #include "blobpack/orange_blob_json_enc.h"
@@ -46,6 +48,8 @@ static void _publish_apis(uc_vm_t * vm) {
     orange_ucode_publish_ubus_api(vm);
 #endif
     orange_ucode_publish_system_api(vm);
+    orange_ucode_publish_hash_api(vm);
+    orange_ucode_publish_crng_api(vm);
 }
 
 static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {

@@ -29,6 +29,7 @@
 #include <string.h>
 #include <fnmatch.h>
 #include <pthread.h>
+#include <sys/stat.h>
 #include <linux/limits.h>
 
 #include "orange_acl.h"
@@ -397,12 +398,16 @@ static int _load_user_acls(struct orange_user * user, const char * directory, co
 
 	for (size_t i = 0; i < glob_result.gl_pathc; ++i) {
 		const char * acl_path = glob_result.gl_pathv[i];
-		if (acl_path == NULL) {
-			ERROR("Globed path is null!\n");
 
-			globfree(&glob_result);
+		struct stat st = { 0 };
+		if (stat(acl_path, &st) != 0) {
+			ERROR("Failed to get permissions for acl file: %s!\n", acl_path);
+			continue;
+		}
 
-			return -1;
+		if ((st.st_mode & 0777) != 0600) {
+			ERROR("acl file %s must have 0600 permissions! Not loading!\n", acl_path);
+			continue;
 		}
 
 		if (_load_acl_file(user, acl_path) != 0) {
