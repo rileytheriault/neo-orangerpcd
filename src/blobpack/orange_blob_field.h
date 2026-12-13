@@ -123,6 +123,26 @@ static uint64_t orange_blob_field_get_u64(const struct orange_blob_field * field
 #endif
 }
 
+static int64_t orange_blob_field_get_int(const struct orange_blob_field * field) {
+    switch (orange_blob_field_type(field)) {
+        case ORANGE_BLOB_FIELD_INT8: return (int64_t)(orange_blob_field_get_i8(field));
+        case ORANGE_BLOB_FIELD_INT16: return (int64_t)(orange_blob_field_get_i16(field));
+        case ORANGE_BLOB_FIELD_INT32: return (int64_t)(orange_blob_field_get_i32(field));
+        case ORANGE_BLOB_FIELD_INT64: return (int64_t)(orange_blob_field_get_i64(field));
+        default: return 0;
+    }
+}
+
+static uint64_t orange_blob_field_get_uint(const struct orange_blob_field * field) {
+    switch (orange_blob_field_type(field)) {
+        case ORANGE_BLOB_FIELD_INT8: return (uint64_t)(orange_blob_field_get_u8(field));
+        case ORANGE_BLOB_FIELD_INT16: return (uint64_t)(orange_blob_field_get_u16(field));
+        case ORANGE_BLOB_FIELD_INT32: return (uint64_t)(orange_blob_field_get_u32(field));
+        case ORANGE_BLOB_FIELD_INT64: return (uint64_t)(orange_blob_field_get_u64(field));
+        default: return 0;
+    }
+}
+
 static float orange_blob_field_get_f32(const struct orange_blob_field * field) {
     return *(float *)(field->data);
 }

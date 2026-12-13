@@ -30,20 +30,15 @@
 #endif
 
 static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
-    if (self == NULL || *self == NULL) {
-        ERROR("Param is null!\n");
-        return -1;
-    }
-    
     struct orange_rpc_task * task = *self;
+
+    pthread_mutex_unlock(&task->session->user->active_session_lock);
 
     if (orange_jsonrpc_response_delete(&task->jsonrpc_response) != 0) {
         ERROR("Failed to delete sent JSON-RPC response!\n");
     }
 
-    orange_blob_free(task->args_blob);
-    free(task->args_blob);
-
+    orange_blob_free(&task->args_blob);
     free(task->method_name);
     free(task->object_name);
     free(task);
@@ -110,7 +105,7 @@ static void * _orange_rpc_thread(void * _thread) {
             if (orange_hashmap_find(&self->c_impl_map, &c_impl_id, &c_impl_idx) == 0) {
                 const struct orange_rpc_id * id = orange_hashmap_get_index_key(&self->c_impl_map, c_impl_idx, struct orange_rpc_id);
                 const struct orange_rpc_impl * c_impl = orange_hashmap_get_index_value(&self->c_impl_map, c_impl_idx, struct orange_rpc_impl);
-                if (c_impl->call(id, self->ctx, &task->session, task->args, &response_message->buf) < 0) {
+                if (c_impl->call(id, self->ctx, task->session, task->args, &response_message->buf) < 0) {
                     if (_orange_rpc_rebuild_response(task, &response_message) != 0) {
                         pthread_mutex_lock(&self->lock);
                         continue;
@@ -127,7 +122,7 @@ static void * _orange_rpc_thread(void * _thread) {
 #if !(ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND)
             if (orange_hashmap_find(&self->lua_plugins, &object_name, &plugin_idx) == 0) {
                 struct orange_luaobject * plugin = orange_hashmap_get_index_value(&self->lua_plugins, plugin_idx, struct orange_luaobject);
-                if (orange_luaobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf) != 0) {
+                if (orange_luaobject_call(plugin, task->session, task->method_name, task->args, &response_message->buf) != 0) {
                     goto not_found;
                 }
                 goto finish;
@@ -144,7 +139,7 @@ static void * _orange_rpc_thread(void * _thread) {
 
                 if (orange_luaobject_new(&plugin, task->object_name) == 0) {
                     if (orange_luaobject_load(&plugin, plugin_path, NULL) == 0) {
-                        if (orange_luaobject_call(&plugin, &task->session, task->method_name, task->args, &response_message->buf) != 0) {
+                        if (orange_luaobject_call(&plugin, task->session, task->method_name, task->args, &response_message->buf) != 0) {
                             orange_luaobject_delete(&plugin)
                             goto not_found;
                         }
@@ -164,7 +159,7 @@ not_found:
 #ifdef ORANGE_WITH_UCODE
             if (orange_hashmap_find(&self->ucode_plugins, &object_name, &plugin_idx) == 0) {
                 struct orange_ucobject * plugin = orange_hashmap_get_index_value(&self->ucode_plugins, plugin_idx, struct orange_ucobject);
-                if (orange_ucobject_call(plugin, &task->session, task->method_name, task->args, &response_message->buf) < 0) {
+                if (orange_ucobject_call(plugin, task->session, task->method_name, task->args, &response_message->buf) < 0) {
                     if (_orange_rpc_rebuild_response(task, &response_message) != 0) {
                         pthread_mutex_lock(&self->lock);
                         continue;
@@ -175,12 +170,9 @@ not_found:
 finish:
             if (orange_jsonrpc_response_complete(task->jsonrpc_response) != 0) {
                 ERROR("Failed to complete new JSON-RPC response!\n");
-
                 task->jsonrpc_response->status = JSONRPC_RESPONSE_STATUS_ERROR;
                 _orange_rpc_worker_delete_task(&task);
-
                 pthread_mutex_lock(&self->lock);
-
                 continue;
             }
 
@@ -197,7 +189,6 @@ finish:
             orange_server_send(self->websocket_server, task->jsonrpc_response);
 
             _orange_rpc_worker_delete_task(&task);
-
             pthread_mutex_lock(&self->lock);
         }
 
@@ -662,12 +653,7 @@ error:
     return -1;
 }
 
-int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
-    if (self == NULL || *self == NULL) {
-        ERROR("Self is null!\n");
-        return -1;
-    }
-
+void orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     struct orange_rpc_worker * worker = *self;
 
     struct orange_rpc_thread * thread = NULL;
@@ -757,24 +743,10 @@ int orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     free(worker);
 
     *self = NULL;
-
-    return 0;
 }
 
-int orange_rpc_worker_create_task(struct orange_rpc_worker ** self, const struct orange_session * session, const char * object_name, const char * method_name,
+int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct orange_session * session, const char * object_name, const char * method_name,
     struct orange_blob * args_blob, const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
-
-    if (self == NULL || object_name == NULL || session == NULL || method_name == NULL || args == NULL) {
-        ERROR("Param is null!\n");
-        return -1;
-    }
-
-    struct orange_rpc_worker * worker = *self;
-
-    if (worker == NULL) {
-        ERROR("Worker is null!\n");
-        return -1;
-    }
 
     struct orange_rpc_task * task = calloc(1, sizeof(struct orange_rpc_task));
     if (task == NULL) {
@@ -791,8 +763,7 @@ int orange_rpc_worker_create_task(struct orange_rpc_worker ** self, const struct
         return -1;
     }
 
-    memcpy(&task->session, session, sizeof(struct orange_session));
-
+    task->session = session;
     task->object_name = strdup(object_name);
     task->method_name = strdup(method_name);
 
@@ -818,7 +789,7 @@ int orange_rpc_worker_create_task(struct orange_rpc_worker ** self, const struct
         return -1;
     }
 
-    task->args_blob = args_blob;
+    memcpy(&task->args_blob, args_blob, sizeof(struct orange_blob));
     task->args = args;
     task->jsonrpc_response = response;
 

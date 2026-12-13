@@ -63,7 +63,7 @@ static int l_session_get(lua_State *L){
     struct orange_session *self = l_get_session_ptr(L);
     lua_newtable(L);
     if(!self) return 1;
-    lua_pushstring(L, "username"); lua_pushstring(L, self->user->username->ptr); lua_settable(L, -3);
+    lua_pushstring(L, "username"); lua_pushstring(L, self->user->username.ptr); lua_settable(L, -3);
     return 1;
 }
 

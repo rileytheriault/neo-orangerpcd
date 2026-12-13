@@ -1,4 +1,4 @@
-Example acl:
+# Example acl
 
 ```
 // This is a line comment
@@ -11,3 +11,8 @@ Example acl:
 // | config | scope | * | permissions |
      orange  debug    *   r // Returns full stacktrace debug info to RPC clients when methods return errors.  
 ```
+
+# Builtin acls
+
+### orange debug * r // Clients with this acl will be sent full debug traces
+### orange admin accounts rw // Clients with this acl can modify other accounts including their totp secrets

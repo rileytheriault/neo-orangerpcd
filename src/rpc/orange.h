@@ -58,7 +58,7 @@ struct orange {
 
 	pthread_mutex_t lock;
 
-	struct orange_authentication_state * authentication_state;
+	struct orange_authentication_state authentication_state;
 
 	struct orange_rpc_worker * rpc_worker;
 };
@@ -74,11 +74,11 @@ void orange_delete(struct orange ** _self);
 
 int orange_init_rpc_worker(struct orange * self, orange_server_t websocker_server);
 
-int orange_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_blob * response_buffer);
+int orange_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_blob * blob);
 
 int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge,
 	const char * totp_response, uint64_t peer_id, struct orange_blob * response_buffer);
-int orange_logout(struct orange * self, const char * sid, struct orange_blob * response_buffer);
+int orange_logout(struct orange * self, const char * sid, struct orange_blob * blob);
 
 int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args,
 	struct orange_jsonrpc_response * jsonrpc_response);

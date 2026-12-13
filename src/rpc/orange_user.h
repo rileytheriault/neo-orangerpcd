@@ -30,21 +30,22 @@
 #include "utils/utype/avl.h"
 
 struct orange_user {
-	struct orange_string * username;
+	struct orange_string username;
 	struct avl_tree acl_scopes;
 
 	bool has_totp;
 	uint32_t totp_time_step;
-	struct orange_string * totp_secret;
+	struct orange_string totp_secret;
 
 	pthread_mutex_t lock;
+	pthread_mutex_t active_session_lock;
 };
 
-int orange_user_new(struct orange_string * username, struct orange_user * self);
-void orange_user_delete(struct orange_user * self);
+int orange_user_init(struct orange_user * self, const struct orange_string * username);
+void orange_user_free(struct orange_user * self);
 
 int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory);
-int orange_user_add_totp(struct orange_user * self, struct orange_string * totp_secret, uint32_t time_step);
+int orange_user_add_totp(struct orange_user * self, const char * totp_secret, uint32_t time_step);
 
 #define orange_user_for_each_acl(user, var) avl_for_each_element(&(user)->acl_lists, var, avl)
 

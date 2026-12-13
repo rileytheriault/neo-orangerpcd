@@ -33,11 +33,8 @@ struct orange_hashmap {
 
 uint64_t noncryptographic_hash(const void * ptr, size_t size);
 
-int orange_hashmap_new(struct orange_hashmap ** self, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
-int orange_hashmap_delete(struct orange_hashmap ** self);
-
 int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
-int orange_hashmap_free(struct orange_hashmap * hashmap);
+void orange_hashmap_free(struct orange_hashmap * hashmap);
 
 int orange_hashmap_resize(struct orange_hashmap * hashmap, size_t new_capacity);
 

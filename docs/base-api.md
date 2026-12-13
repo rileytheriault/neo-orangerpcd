@@ -19,6 +19,9 @@ This is the documentation for the base RPC object implementations, which are wri
   - [/uci add](#uci-add)
   - [/uci delete](#uci-delete)
   - [/uci commit](#uci-commit)
+- [/orange](#orange)
+  - [/orange add_totp](#orange-add_totp)
+  - [/orange remove_totp](#orange-remove_totp)
 - [/system](#system)
   - [/system reboot](#system-reboot)
 - [/juci/ping](#juci-ping)
@@ -603,6 +606,45 @@ Request arguments format:
 {
   "config": <string>,
   "overwrite": <boolean, default: false>
+}
+```
+
+## /orange
+
+### /orange add_totp
+Example:
+```json
+Sending: {"jsonrpc": "2.0", "method": "call", "params": ["<session ID>", ",/orange", "add_totp", {"username": "admin", "secret": "PCDQYB4XIMAIMQPKASAE5W4N2T26KP25"}], "id": 43}
+Received: {"jsonrpc":"2.0","id":43,"result":{"success":true}}
+```
+
+Request arguments format:
+```json
+{
+  "username": <string>,
+  "secret": <string>,
+  "time_step": <integer, default: 30>
+}
+```
+
+Result format:
+```json
+{
+  "success": <boolean>
+}
+```
+
+### /orange remove_totp
+Example:
+```json
+Sending: {"jsonrpc": "2.0", "method": "call", "params": ["fcd1dd121a4195e48baa45ca662a806ee41eecbe161b5a0d53b4ba13dda5b80a", "/orange", "remove_totp", {"username": "admin"}], "id": 44}
+Received: {"jsonrpc":"2.0","id":44,"result":{"success":true}}
+```
+
+Result format:
+```json
+{
+  "success": <boolean>
 }
 ```
 

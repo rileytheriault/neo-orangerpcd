@@ -46,8 +46,10 @@ struct orange_session {
 
 int orange_session_init(struct orange_user * user, uint64_t timeout_s, struct orange_session * out, const struct orange_string * sid);
 void orange_session_free(struct orange_session * self);
+
 int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result);
-int orange_session_expired(struct orange_session * self, bool * result);
-int orange_session_to_blob(struct orange_session * self, struct orange_blob * buf);
+
+bool orange_session_expired(struct orange_session * self);
+void orange_session_to_blob(struct orange_session * self, struct orange_blob * blob);
 
 #endif

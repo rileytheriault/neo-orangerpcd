@@ -199,68 +199,6 @@ static int _check_rehash(struct orange_hashmap * self) {
     return 0;
 }
 
-int orange_hashmap_new(struct orange_hashmap ** self, const size_t key_size, const size_t value_size,
-                       bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *)) {
-    if (self == NULL || key_size == 0 || equ == NULL || hash == NULL) {
-        return -1;
-    }
-
-    struct orange_hashmap * hashmap = calloc(1, sizeof(struct orange_hashmap));
-    if (hashmap == NULL) {
-        return -1;
-    }
-
-    const size_t item_size = key_size + value_size;
-
-    hashmap->controls = calloc(ORANGE_HASHMAP_STARTING_SIZE, sizeof(uint8_t));
-    if (hashmap->controls == NULL) {
-        return -1;
-    }
-
-    hashmap->slots = calloc(ORANGE_HASHMAP_STARTING_SIZE, item_size);
-    if (hashmap->slots == NULL) {
-        return -1;
-    }
-
-    memset(hashmap->controls, ORANGE_HASHMAP_EMPTY, ORANGE_HASHMAP_STARTING_SIZE);
-
-    hashmap->size = 0;
-    hashmap->capacity = ORANGE_HASHMAP_STARTING_SIZE;
-    hashmap->tombstones = 0;
-    hashmap->key_size = key_size;
-    hashmap->value_size = value_size;
-    hashmap->equ = equ;
-    hashmap->hash = hash;
-
-    *self = hashmap;
-
-    return 0;
-}
-
-int orange_hashmap_delete(struct orange_hashmap ** self) {
-    if (self == NULL || *self == NULL) {
-        return -1;
-    }
-
-    struct orange_hashmap * hashmap = *self;
-
-    free(hashmap->controls);
-    hashmap->controls = NULL;
-
-    free(hashmap->slots);
-    hashmap->slots = NULL;
-
-    hashmap->size = 0;
-    hashmap->capacity = 0;
-    hashmap->tombstones = 0;
-
-    free(hashmap);
-
-    *self = NULL;
-
-    return 0;
-}
-
 int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t value_size,
                         bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *)) {
     if (hashmap == NULL || key_size == 0 || equ == NULL || hash == NULL) {
@@ -292,9 +230,9 @@ int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t
     return 0;
 }
 
-int orange_hashmap_free(struct orange_hashmap * hashmap) {
+void orange_hashmap_free(struct orange_hashmap * hashmap) {
     if (hashmap == NULL) {
-        return -1;
+        return;
     }
 
     free(hashmap->controls);
@@ -306,8 +244,6 @@ int orange_hashmap_free(struct orange_hashmap * hashmap) {
     hashmap->size = 0;
     hashmap->capacity = 0;
     hashmap->tombstones = 0;
-
-    return 0;
 }
 
 int orange_hashmap_resize(struct orange_hashmap * hashmap, const size_t new_capacity) {

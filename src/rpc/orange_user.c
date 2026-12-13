@@ -37,14 +37,10 @@
 
 #include "utils/internal.h"
 #include "utils/string.h"
+#include "utils/crypto/sha256.h"
 #include "utils/utype/avl-cmp.h"
 
 static int _grant_acl(struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
-	if (self == NULL || scope == NULL || object_name == NULL || method_name == NULL || permissions == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
 	const size_t object_name_length = strlen(object_name);
 	if (object_name_length == 0) {
 		ERROR("Object name length is 0!\n");
@@ -124,11 +120,6 @@ static int _grant_acl(struct orange_user * self, const char * scope, const char 
 }
 
 static int _revoke_acl(const struct orange_user * self, const char * scope, const char * object_name, const char * method_name, const char * permissions) {
-	if (self == NULL || scope == NULL || object_name == NULL || method_name == NULL || permissions == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
 	const size_t permissions_len = strlen(permissions);
 	if (permissions_len == 0) {
 		ERROR("Permissions length is null!\n");
@@ -424,32 +415,23 @@ static int _load_user_acls(struct orange_user * user, const char * directory, co
 	return 0;
 }
 
-int orange_user_new(struct orange_string * username, struct orange_user * self) {
-	if (username == NULL || self == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
+int orange_user_init(struct orange_user * self, const struct orange_string * username) {
+	sha256_explicit_bzero(self, sizeof(struct orange_user));
 	if (pthread_mutex_init(&self->lock, NULL) != 0) {
+		ERROR("Failed to init pthread mutex!\n");
 		return -1;
 	}
-
-	self->username = username;
-	self->has_totp = false;
-	self->totp_time_step = 0;
-	self->totp_secret = NULL;
-
+	memcpy(&self->username, username, sizeof(struct orange_string));
 	avl_init(&self->acl_scopes, avl_strcmp, false, NULL);
-
 	return 0;
 }
 
-void orange_user_delete(struct orange_user * self) {
+void orange_user_free(struct orange_user * self) {
 	pthread_mutex_lock(&self->lock);
+	pthread_mutex_lock(&self->active_session_lock);
 
 	struct orange_acl_scope * acl_scope = NULL;
 	struct orange_acl_scope * temp_acl_scope = NULL;
-
 	avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, temp_acl_scope) {
 		struct orange_acl * acl = NULL;
 		struct orange_acl * temp_acl = NULL;
@@ -462,29 +444,33 @@ void orange_user_delete(struct orange_user * self) {
 		free(acl_scope);
 	}
 
-	orange_string_delete(&self->username);
-
-	if (self->totp_secret != NULL) {
-		orange_string_delete(&self->totp_secret);
-	}
+	free(self->username.ptr);
+	sha256_explicit_bzero(self->totp_secret.ptr, self->totp_secret.len);
+	free(self->totp_secret.ptr);
 
 	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);
+	pthread_mutex_unlock(&self->active_session_lock);
+	pthread_mutex_destroy(&self->active_session_lock);
 }
 
 int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory) {
 	return _load_user_acls(self, acl_directory, acl);
 }
 
-int orange_user_add_totp(struct orange_user * self, struct orange_string * totp_secret, const uint32_t time_step) {
+int orange_user_add_totp(struct orange_user * self, const char * totp_secret, const uint32_t time_step) {
 	if (self == NULL || totp_secret == NULL || time_step == 0) {
 		ERROR("Param is null!\n");
 		return -1;
 	}
-
+	pthread_mutex_lock(&self->lock);
 	self->has_totp = true;
 	self->totp_time_step = time_step;
-	self->totp_secret = totp_secret;
-
+	if (orange_string_init(&self->totp_secret, totp_secret) != 0) {
+		ERROR("Failed to allocate memory for totp secret!\n");
+		pthread_mutex_unlock(&self->lock);
+		return -1;
+	}
+	pthread_mutex_unlock(&self->lock);
 	return 0;
 }

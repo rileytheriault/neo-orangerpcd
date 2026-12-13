@@ -42,6 +42,10 @@ int totp_base32_to_bytes(const char * encoded, uint8_t * result, size_t * result
             break;
         }
 
+        if (c == ' ') {
+            continue;
+        }
+
         int val = -1;
         if (c >= 'A' && c <= 'Z') {
             val = c - 'A';

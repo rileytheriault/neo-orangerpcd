@@ -6,6 +6,7 @@
 #include "orange_rpc_impl.h"
 
 #include "iwinfo.h"
+#include "orange.h"
 #include "ping.h"
 #include "system.h"
 #include "uci.h"
@@ -18,5 +19,6 @@ int orange_rpc_impl_publish_apis(struct orange_hashmap * method_map) {
 #endif
     ret |= orange_rpc_impl_publish_system_api(method_map);
     ret |= orange_rpc_impl_publish_uci_api(method_map);
+    ret |= orange_rpc_impl_publish_orange_api(method_map);
     return ret;
 }

@@ -177,4 +177,6 @@
 
 66. Added result filtering to list method. (commit 0603111)
 
-67. Fixed a couple bug in ucode policy code.
+67. Fixed a couple bug in ucode policy code. (commit 6b4090a)
+
+68. Cleaned up some code. Added add and remove totp functionality to base API.
