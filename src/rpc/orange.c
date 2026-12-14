@@ -149,7 +149,7 @@ static int _orange_load_users(struct orange * self) {
 		goto fail_uci;
 	}
 
-	LOG("Loading users from config /etc/config/%s\n", config_name);
+	INFO("Loading users from config /etc/config/%s\n", config_name);
 
 	struct uci_element * section_element;
 	struct orange_string username_string;
@@ -194,7 +194,7 @@ static int _orange_load_users(struct orange * self) {
 			goto fail_user;
 		}
 
-		LOG("Loaded user %s from UCI config.\n", username);
+		INFO("Loaded user %s from UCI config.\n", username);
 	}
 
 	uci_free_context(context);
@@ -754,13 +754,8 @@ static uint64_t _orange_hash_challenge_id(const void * ptr) {
 	return noncryptographic_hash(ptr, sizeof(uint64_t));
 }
 
-struct orange * orange_new(const char * plugin_path, const char * acl_path) {
-	if (plugin_path == NULL || acl_path == NULL) {
-		ERROR("Param is null!\n");
-		return NULL;
-	}
-
-	INFO("Creating new orangerpc state...\n");
+struct orange * orange_new(const struct orange_rpc_config * config) {
+	INFO("Initializing orangerpc state...\n");
 
 	struct orange * self = calloc(1, sizeof(struct orange));
 	if (self == NULL) {
@@ -772,13 +767,13 @@ struct orange * orange_new(const char * plugin_path, const char * acl_path) {
 		goto fail_self;
 	}
 
-	self->plugin_path = strdup(plugin_path);
+	self->plugin_path = strdup(config->plugin_path);
 	if (self->plugin_path == NULL) {
 		ERROR("Failed to strdup plugin path!\n");
 		goto fail_self;
 	}
 
-	self->acl_path = strdup(acl_path);
+	self->acl_path = strdup(config->acl_path);
 	if (self->acl_path == NULL) {
 		ERROR("Failed to strdup acl path!\n");
 		goto fail_plugin_path;

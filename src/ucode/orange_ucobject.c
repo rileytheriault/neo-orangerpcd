@@ -411,6 +411,9 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
             orange_blob_close_table(blob, t);
             break;
         }
+        default: {
+            break;
+        }
     }
 
     pthread_mutex_unlock(&self->lock);

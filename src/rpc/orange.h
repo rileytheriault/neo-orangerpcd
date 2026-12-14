@@ -63,13 +63,18 @@ struct orange {
 	struct orange_rpc_worker * rpc_worker;
 };
 
+struct orange_rpc_config {
+	const char * plugin_path;
+	const char * acl_path;
+};
+
 enum orange_shadow_hash_type {
 	ORANGE_SHADOW_HASH_TYPE_MD5CRYPT = 0,
 	ORANGE_SHADOW_HASH_TYPE_SHA256CRYPT = 1,
 	ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT = 2
 };
 
-struct orange* orange_new(const char * plugin_path, const char * acl_dir);
+struct orange * orange_new(const struct orange_rpc_config * config);
 void orange_delete(struct orange ** _self);
 
 int orange_init_rpc_worker(struct orange * self, orange_server_t websocker_server);

@@ -22,6 +22,7 @@ This is the documentation for the base RPC object implementations, which are wri
 - [/orange](#orange)
   - [/orange add_totp](#orange-add_totp)
   - [/orange remove_totp](#orange-remove_totp)
+  - [/orange build_info](#orange-build_info)
 - [/system](#system)
   - [/system reboot](#system-reboot)
 - [/juci/ping](#juci-ping)
@@ -622,7 +623,7 @@ Request arguments format:
 ```json
 {
   "username": <string>,
-  "secret": <string>,
+  "secret": <base32 encoded string>,
   "time_step": <integer, default: 30>
 }
 ```
@@ -637,16 +638,50 @@ Result format:
 ### /orange remove_totp
 Example:
 ```json
-Sending: {"jsonrpc": "2.0", "method": "call", "params": ["fcd1dd121a4195e48baa45ca662a806ee41eecbe161b5a0d53b4ba13dda5b80a", "/orange", "remove_totp", {"username": "admin"}], "id": 44}
+Sending: {"jsonrpc": "2.0", "method": "call", "params": ["<session ID>", "/orange", "remove_totp", {"username": "admin"}], "id": 44}
 Received: {"jsonrpc":"2.0","id":44,"result":{"success":true}}
+```
+
+### /orange build_info
+Example:
+```json
+Sending: {"jsonrpc": "2.0", "method": "call", "params": ["4edbf403cde15c246aea662a095534057d8a5fbd17deb818b69f52ae0053423f", "/orange", "build_info", {}], "id": 48}
+Received: {"jsonrpc":"2.0","id":48,"result":{"package":{"name":"neo-orangerpcd","version":"alpha-1.70","target":"OpenWrt","target_arch":"x86_64","features":{"lua":true,"ucode":true,"iwinfo":true,"ubus":true},"maintainers":[{"name":"Riley Theriault","email":"rileyjtheriault@gmail.com"}],"security_contacts":[{"name":"Riley Theriault","email":"rileyjtheriault@gmail.com"}]}}}
 ```
 
 Result format:
 ```json
 {
-  "success": <boolean>
+  "package": {
+    "name": <string>,
+    "version": <string>,
+    "target": <string>,
+    "target_arch" <string: x86_64, x86, aarch64, arm32, riscv64, riscv32, mips64, mips32, <unknown>>,
+    "features": {
+      "lua": <boolean>,
+      "ucode": <boolean>,
+      "iwinfo": <boolean>,
+      "ubus": <boolean>
+    },
+    "maintainers": [
+      {
+        "name": <string>,
+        "email": <string>
+      },
+      ...
+    ],
+    "security_contacts": [
+      {
+        "name": <string>,
+        "email": <string>
+      },
+      ...
+    ]
+  }
 }
 ```
+
+Additional security contacts can be added in [config.h](../src/config.h)
 
 ## /system
 

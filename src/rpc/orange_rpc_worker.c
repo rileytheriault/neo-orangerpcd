@@ -6,6 +6,7 @@
 #include "orange_rpc_worker.h"
 
 #include <errno.h>
+// ReSharper disable once CppUnusedIncludeDirective
 #include <limits.h>
 #include <dirent.h>
 #include <sys/prctl.h>
@@ -239,6 +240,16 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
         }
 
         if (ent->d_type == DT_DIR) {
+            struct stat st = { 0 };
+            if (stat(filename, &st) != 0) {
+                ERROR("Failed to get permissions for plugin directory: %s!\n", filename);
+                continue;
+            }
+            if ((st.st_mode & 0777) != 0700) {
+                ERROR("Plugin directory %s must have 0700 permissions! Not loading!\n", filename);
+                continue;
+            }
+
             ret |= _orange_load_plugins(self, filename, base_path);
         } else if (ent->d_type == DT_REG || ent->d_type == DT_LNK) {
             struct stat st = { 0 };
@@ -246,7 +257,6 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
                 ERROR("Failed to get permissions for plugin: %s!\n", filename);
                 continue;
             }
-
             if ((st.st_mode & 0777) != 0700) {
                 ERROR("Plugin %s must have 0700 permissions! Not loading!\n", filename);
                 continue;
@@ -440,11 +450,6 @@ struct __attribute__((aligned(8))) _orange_blob_offset {
 };
 
 int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t websocket_server, struct orange * ctx, const char * plugin_path) {
-    if (out == NULL) {
-        ERROR("Param is null!\n");
-        return -1;
-    }
-
     struct orange_rpc_worker * worker = calloc(1, sizeof(struct orange_rpc_worker));
     if (worker == NULL) {
         ERROR("Failed to allocate lua worker!\n");

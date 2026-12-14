@@ -12,7 +12,7 @@
 
 #include <pthread.h>
 
-static pthread_mutex_t g_console_mutex = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t g_console_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 void orange_log(FILE * stream, const char * function, const char * level, const char * fmt, ...) {
     if (stream == NULL || fmt == NULL) {

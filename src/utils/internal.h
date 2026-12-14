@@ -18,25 +18,26 @@
 #ifndef ORANGERPCD_INTERNAL_H
 #define ORANGERPCD_INTERNAL_H
 
+#include <stdio.h>
 #include <stdint.h>
 #include <syslog.h>
-#include <stdio.h>
+#include <pthread.h>
 
 #include "config.h"
 
-#define ORANGE_DBG_NONE 0
+#define ORANGE_DBG_QUIET -1
+#define ORANGE_DBG_IMPORTANT 0
 #define ORANGE_DBG_INFO 1
 #define ORANGE_DBG_DEBUG 2
 #define ORANGE_DBG_TRACE 3
 
 extern int orange_debug_level;
 
+extern pthread_mutex_t g_console_mutex;
+
 void orange_log(FILE * stream, const char * function, const char * level, const char * fmt, ...);
-
 void orange_log_verbose(FILE * stream, const char * file, const char * function, int line, const char * level, const char * fmt, ...);
-
 void orange_syslog(int32_t priority, const char * function, const char * fmt, ...);
-
 void orange_syslog_verbose(int32_t priority, const char * file, const char * function, int line, const char * fmt, ...);
 
 #ifndef __FILE_NAME__
@@ -71,14 +72,18 @@ void orange_syslog_verbose(int32_t priority, const char * file, const char * fun
 
 #define ERROR(...) \
 	do { \
-		orange_log_verbose(stderr, __FILE_NAME__, __FUNCTION__, __LINE__, "ERROR", __VA_ARGS__); \
-		orange_syslog_verbose(LOG_ERR, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
+		if (orange_debug_level >= ORANGE_DBG_IMPORTANT) { \
+			orange_log_verbose(stderr, __FILE_NAME__, __FUNCTION__, __LINE__, "ERROR", __VA_ARGS__); \
+			orange_syslog_verbose(LOG_ERR, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
+		} \
 	} while (0)
 
 #define LOG(...) \
 	do { \
-		orange_log(stdout, __FUNCTION__, "LOG", __VA_ARGS__); \
-		syslog(LOG_NOTICE, __FUNCTION__, __VA_ARGS__); \
+		if (orange_debug_level >= ORANGE_DBG_IMPORTANT) { \
+			orange_log(stdout, __FUNCTION__, "LOG", __VA_ARGS__); \
+			syslog(LOG_NOTICE, __FUNCTION__, __VA_ARGS__); \
+		} \
 	} while (0)
 #else
 #define TRACE(...) do { } while (0)

@@ -24,6 +24,8 @@
 **/
 #pragma once
 
+#include <linux/limits.h>
+
 #include "../rpc/json_rpc.h"
 
 struct orange_server_api; 
@@ -31,12 +33,19 @@ typedef const struct orange_server_api ** orange_server_t;
 
 struct orange_srv_ws_client;
 
+struct orange_server_config {
+	char proto[6];
+	char ip[16];
+	unsigned int port;
+};
+
 struct orange_server_api {
 	void 	(*destroy)(orange_server_t server);
-	int 	(*listen)(orange_server_t server, const char * path);
+	int 	(*listen)(orange_server_t server, const struct orange_server_config * config);
 	int 	(*send)(orange_server_t server, const struct orange_jsonrpc_response * response);
 	int		(*send_to)(orange_server_t server, const struct orange_jsonrpc_response * response, struct orange_srv_ws_client * client);
 	int64_t (*recv)(orange_server_t server, void * rpc, int (*rpc_callback)(void *, struct orange_srv_ws_client *, struct orange_message *));
+	void    (*signal)(orange_server_t server);
 };
 
 #define orange_server_delete(server) {(*server)->destroy(server); server = NULL;} 
@@ -44,3 +53,4 @@ struct orange_server_api {
 #define orange_server_send(server, msg) (*server)->send(server, msg)
 #define orange_server_send_to(server, msg, client) (*server)->send_to(server, msg, client)
 #define orange_server_recv(server, rpc, rpc_callback) (*server)->recv(server, rpc, rpc_callback)
+#define orange_server_signal(server) (*server)->signal(server)

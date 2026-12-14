@@ -4,18 +4,20 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+set(VERSION "alpha-1.70")
+
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)
 
 option(WITH_UBUS "Include ubus functionality" ON)
 option(WITH_IWINFO "Include iwinfo functionality" ON)
 
-option(BUILD_MIPS32 "Build for MIPS:BE:32" ON)
+option(BUILD_MIPS32 "Build for MIPS:BE:32" OFF)
 option(BUILD_ARM32 "Build for ARM:LE:32" OFF)
 
-option(BUILD_STATIC "Static linking" ON)
+option(BUILD_STATIC "Static linking" OFF)
 
-if (BUILD_MIPS32 OR BUILD_ARM32)
+if (BUILD_MIPS32)
     if (BUILD_STATIC)
         set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-pic -fno-pie")
@@ -81,6 +83,8 @@ else()
     )
 endif()
 
+target_compile_definitions(orange PRIVATE ORANGE_VERSION="${VERSION}")
+
 target_link_libraries(orange PRIVATE
         uci
         pthread
@@ -117,6 +121,8 @@ endif()
 install(TARGETS orange DESTINATION lib)
 
 add_executable(orangerpcd src/main.c)
+
+target_compile_definitions(orangerpcd PRIVATE ORANGE_VERSION="${VERSION}")
 
 if (NOT BUILD_STATIC)
     target_link_libraries(orangerpcd PRIVATE

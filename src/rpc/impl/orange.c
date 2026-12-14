@@ -7,6 +7,7 @@
 
 #include "orange_rpc_impl.h"
 #include "shared/uci.h"
+#include "utils/build.h"
 #include "utils/crypto/sha256.h"
 
 static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
@@ -152,7 +153,7 @@ bad_access:
 }
 
 static int r_orange_remove_totp(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-                             const struct orange_blob_field * args, struct orange_blob * blob) {
+                                const struct orange_blob_field * args, struct orange_blob * blob) {
     struct orange_blob_policy policy[] = {
         { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
     };
@@ -274,10 +275,8 @@ access_ok:
     pthread_mutex_unlock(&user->lock);
     pthread_mutex_unlock(&ctx->lock);
 
-    orange_blob_put_string(blob, "result");
-    const orange_blob_offset_t res_table = orange_blob_open_table(blob);
-    orange_blob_put_string(blob, "success");
-    orange_blob_put_bool(blob, true);
+    const orange_blob_offset_t res_table = orange_blob_check_open_table(blob, "result", res_table, error);
+    orange_blob_check_put_bool(blob, "success", true, error);
     orange_blob_close_table(blob, res_table);
 
     return 0;
@@ -285,11 +284,76 @@ bad_access:
     pthread_mutex_unlock(&ctx->lock);
     orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_ACCESS_DENIED);
     return 1;
+error:
+    return -1;
+}
+
+static int r_orange_build_info(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
+                               const struct orange_blob_field * args, struct orange_blob * blob) {
+
+    const orange_blob_offset_t res_table = orange_blob_check_open_table(blob, "result", res_table, error);
+    const orange_blob_offset_t package_table = orange_blob_check_open_table(blob, "package", package_table, error);
+    orange_blob_check_put_string(blob, "name", orange_package_name, error);
+    orange_blob_check_put_string(blob, "version", ORANGE_VERSION, error);
+    orange_blob_check_put_string(blob, "target", orange_package_target, error);
+    orange_blob_check_put_string(blob, "target_arch", orange_package_arch, error);
+    const orange_blob_offset_t features_table = orange_blob_check_open_table(blob, "features", features_table, error);
+#ifdef ORANGE_WITH_LUA
+    orange_blob_check_put_bool(blob, "lua", true, error);
+#else
+    orange_blob_check_put_bool(blob, "lua", false, error);
+#endif
+#ifdef ORANGE_WITH_UCODE
+    orange_blob_check_put_bool(blob, "ucode", true, error);
+#else
+    orange_blob_check_put_bool(blob, "ucode", false, error);
+#endif
+#ifdef ORANGE_WITH_IWINFO
+    orange_blob_check_put_bool(blob, "iwinfo", true, error);
+#else
+    orange_blob_check_put_bool(blob, "iwinfo", false, error);
+#endif
+#ifdef ORANGE_WITH_UBUS
+    orange_blob_check_put_bool(blob, "ubus", true, error);
+#else
+    orange_blob_check_put_bool(blob, "ubus", false, error);
+#endif
+    orange_blob_close_table(blob, features_table);
+    const orange_blob_offset_t maintainers_array = orange_blob_check_open_array(blob, "maintainers", maintainers_array, error);
+    for (const struct orange_contact_info * maintainer = orange_package_maintainers;
+            maintainer->name != NULL && maintainer->email != NULL; ++maintainer) {
+        const orange_blob_offset_t maintainer_table = orange_blob_open_array(blob);
+        if (maintainer_table == ORANGE_BLOB_INVALID_OFFSET) {
+            goto error;
+        }
+        orange_blob_check_put_string(blob, "name", maintainer->name, error);
+        orange_blob_check_put_string(blob, "email", maintainer->email, error);
+        orange_blob_close_table(blob, maintainer_table);
+    }
+    orange_blob_close_array(blob, maintainers_array);
+    const orange_blob_offset_t sec_contacts_array = orange_blob_check_open_array(blob, "security_contacts", maintainers_array, error);
+    for (const struct orange_contact_info * sec_contact = orange_security_contacts;
+        sec_contact->name != NULL && sec_contact->email != NULL; ++sec_contact) {
+        const orange_blob_offset_t contact_table = orange_blob_open_array(blob);
+        if (contact_table == ORANGE_BLOB_INVALID_OFFSET) {
+            goto error;
+        }
+        orange_blob_check_put_string(blob, "name", sec_contact->name, error);
+        orange_blob_check_put_string(blob, "email", sec_contact->email, error);
+        orange_blob_close_table(blob, contact_table);
+    }
+    orange_blob_close_array(blob, sec_contacts_array);
+    orange_blob_close_table(blob, package_table);
+    orange_blob_close_table(blob, res_table);
+    return 0;
+error:
+    return -1;
 }
 
 int orange_rpc_impl_publish_orange_api(struct orange_hashmap * method_map) {
     int ret = 0;
     ret |= orange_rpc_impl_publish_method(method_map, "/orange", "add_totp", r_orange_add_totp);
     ret |= orange_rpc_impl_publish_method(method_map, "/orange", "remove_totp", r_orange_remove_totp);
+    ret |= orange_rpc_impl_publish_method(method_map, "/orange", "build_info", r_orange_build_info);
     return ret;
 }

@@ -495,7 +495,7 @@ int orange_rpc_new(struct orange_rpc ** out, const orange_server_t server, struc
 
 	*out = self;
 
-	LOG("Initialized RPC server state.\n");
+	INFO("Initialized RPC server state.\n");
 
 	return 0;
 }
@@ -512,10 +512,7 @@ void orange_rpc_delete(struct orange_rpc ** _self) {
 	self->shutdown = 1;
 	pthread_mutex_unlock(&self->lock);
 
-	struct orange_srv_ws * ws = container_of(self->server, struct orange_srv_ws, api);
-	pthread_mutex_lock(&ws->qlock);
-	pthread_cond_signal(&ws->rx_signal);
-	pthread_mutex_unlock(&ws->qlock);
+	orange_server_signal(self->server);
 
 	if (pthread_join(self->thread, NULL) != 0) {
 		ERROR("Failed to join RPC thread!\n");

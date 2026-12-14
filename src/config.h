@@ -11,6 +11,14 @@
  * =================== */
 #define ORANGE_LOGGING_ENABLED 1
 
+
+/* ===================
+ * Security contacts
+ * =================== */
+
+#define ORANGE_ADDITIONAL_SECURITY_CONTACTS // \
+     // SECURITY_CONTACT("John Doe", "johndoe@example.com")
+
 /* ===================
  * ucode
  * =================== */
@@ -31,7 +39,6 @@
 
 #define ORANGE_WS_MAX_WS_FRAME_SIZE 262144
 #define ORANGE_WS_WS_MTU_SIZE 4096
-
 
 /* ===================
  * RPC

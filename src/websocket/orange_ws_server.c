@@ -46,6 +46,25 @@
 #include "utils/utype/list.h"
 #include "utils/utype/utils.h"
 
+struct orange_srv_ws {
+	pthread_cond_t rx_signal;
+	uint64_t rx_window_tracker;
+	uint64_t rx_window_tracker_last_reset;
+	pthread_mutex_t lock;
+	pthread_mutex_t qlock;
+	pthread_mutex_t rx_window_lock;
+
+	struct lws_context * ctx;
+	struct lws_protocols protocols[3];
+	const struct orange_server_api * api;
+	pthread_t thread;
+	bool shutdown;
+
+	struct orange_hashmap clients;
+
+	bool logged_overload;
+};
+
 static int _orange_srv_ws_frame_new(const struct orange_blob * message, struct orange_srv_ws_frame ** out, const uint8_t jsonrpc_flags) {
 	struct orange_srv_ws_frame * self = calloc(1, sizeof(struct orange_srv_ws_frame));
 	if (self == NULL) {
@@ -255,9 +274,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			size_t client_idx = 0;
 			if (orange_hashmap_emplace(&self->clients, &peer_id, NULL, &client_idx) != 0) {
 				ERROR("Failed to add client to map!\n");
-
 				pthread_mutex_unlock(&self->qlock);
-
 				return -1;
 			}
 
@@ -266,11 +283,8 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			struct orange_srv_ws_client * client = NULL;
 			if (_orange_srv_ws_client_new(&client) != 0) {
 				ERROR("Failed to create new websocket client!\n");
-
 				orange_hashmap_remove(&self->clients, &peer_id);
-
 				pthread_mutex_unlock(&self->qlock);
-
 				return -1;
 			}
 
@@ -280,7 +294,13 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			char ipaddr[NAME_MAX] = { 0 };
 
 			const int32_t socket_fd = lws_get_socket_fd(wsi);
-			lws_get_peer_addresses(wsi, socket_fd, hostname, sizeof(hostname), ipaddr, sizeof(ipaddr));
+			if (lws_get_peer_addresses(wsi, socket_fd, hostname, sizeof(hostname), ipaddr, sizeof(ipaddr)) != 0) {
+				ERROR("Failed to get peer addresses for client!\n");
+				orange_hashmap_remove(&self->clients, &peer_id);
+				pthread_mutex_unlock(&self->qlock);
+				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
+				return -1;
+			}
 			DEBUG("Connection established! %s %s %llu\n", hostname, ipaddr, peer_id);
 
 			client->wsi = wsi;
@@ -342,9 +362,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 		case LWS_CALLBACK_SERVER_WRITEABLE: {
 			if (user == NULL || *user == NULL) {
 				ERROR("User is null!\n");
-
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-
 				return -1;
 			}
 
@@ -361,9 +379,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			if (client->disconnect) {
 				pthread_mutex_unlock(&client->lock);
-
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_POLICY_VIOLATION, NULL, 0);
-
 				return -1;
 			}
 
@@ -383,7 +399,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 						pthread_mutex_unlock(&client->lock);
 
 						lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-
 						return -1;
 					}
 
@@ -409,7 +424,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 						pthread_mutex_unlock(&client->lock);
 
 						lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-
 						return -1;
 					}
 
@@ -426,7 +440,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 						pthread_mutex_unlock(&client->lock);
 
 						lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-
 						return -1;
 					}
 
@@ -682,7 +695,9 @@ static void _websocket_destroy(const orange_server_t server) {
 
 	pthread_mutex_lock(&self->lock); 
 	self->shutdown = true; 
-	lws_cancel_service(self->ctx); 
+	if (self->ctx != NULL) {
+		lws_cancel_service(self->ctx);
+	}
 	pthread_mutex_unlock(&self->lock); 
 
 	if (pthread_join(self->thread, NULL) != 0) {
@@ -705,18 +720,9 @@ static void _websocket_destroy(const orange_server_t server) {
 
 	orange_hashmap_free(&self->clients);
 
-	free(self->protocols);
 	free(self);
 
-	LOG("Websocket server successfully cleaned up.\n");
-}
-
-static bool _url_scanf(const char * url, char * proto, char * host, int * port, char * page){
-	if (sscanf(url, "%99[^:]://%99[^:]:%i/%199[^\n]", proto, host, port, page) == 4) return true;
-	if (sscanf(url, "%99[^:]://%99[^/]/%199[^\n]", proto, host, page) == 3) return true;
-	if (sscanf(url, "%99[^:]://%99[^:]:%i[^\n]", proto, host, port) == 3) return true;
-	if (sscanf(url, "%99[^:]://%99[^\n]", proto, host) == 2) return true;
-	return false;
+	INFO("Websocket server successfully cleaned up.\n");
 }
 
 #include <arpa/inet.h>
@@ -724,97 +730,72 @@ static bool _url_scanf(const char * url, char * proto, char * host, int * port, 
 #include <ifaddrs.h>
 
 static int _find_interface_from_ip(const char * ip, char * ifname_buf, const size_t ifname_buf_size) {
-	if (ip == NULL || ifname_buf == NULL || ifname_buf_size == 0) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
 	const size_t ip_length = strlen(ip);
 	if (ip_length == 0 || ip_length > NI_MAXHOST) {
 		ERROR("IP address length is invalid! \n");
 		return -1;
 	}
 
-	struct ifaddrs * addresses = NULL;
-
-	const int getifaddrs_status = getifaddrs(&addresses);
-
+	struct ifaddrs * address_list = NULL;
+	const int getifaddrs_status = getifaddrs(&address_list);
 	if (getifaddrs_status != 0) {
 		ERROR("getifaddrs() returned non 0 status code! Error: %s\n", gai_strerror(getifaddrs_status));
 		return -1;
 	}
-
-	if (addresses == NULL) {
+	if (address_list == NULL) {
 		ERROR("getifaddrs() returned null address list!\n");
 		return -1;
 	}
 
-	for (const struct ifaddrs * address = addresses; address != NULL; address = address->ifa_next) {
+	int ret = -ENOENT;
+	for (const struct ifaddrs * address = address_list; address != NULL; address = address->ifa_next) {
 		if (address->ifa_addr == NULL) {
 			continue;
 		}
 
 		const int family = address->ifa_addr->sa_family;
-
 		if ((address->ifa_flags & IFF_UP) && (family == AF_INET || family == AF_INET6)) {
 			char hostname[NI_MAXHOST + 1] = { 0 };
 
 			const socklen_t socket_addr_len = family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
-
 			const int getnameinfo_status = getnameinfo(address->ifa_addr, socket_addr_len, hostname, sizeof(hostname), NULL, 0, NI_NUMERICHOST);
-
 			if (getnameinfo_status != 0) {
 				ERROR("getnameinfo() returned non 0 status code! Error: %s\n", gai_strerror(getnameinfo_status));
 				continue;
 			}
-
 			if (strcmp(ip, hostname) != 0) {
 				continue;
 			}
 
 			const size_t ifname_len = strlen(address->ifa_name);
-
-			if (ifname_len + 1 > ifname_buf_size) {
+			if (ifname_len >= ifname_buf_size) {
 				ERROR("getnameinfo() interface name is larger than interface name buffer! Length: %zu. Buffer size: %zu\n", ifname_len, ifname_buf_size);
+				ret = -1;
 				break;
 			}
-
-			strncpy(ifname_buf, address->ifa_name, ifname_buf_size);
+			memcpy(ifname_buf, address->ifa_name, ifname_len);
 			ifname_buf[ifname_len] = '\0';
-
-			if (addresses != NULL) {
-				freeifaddrs(addresses);
-			}
-
-			return 0;
+			ret = 0;
+			break;
 		}
 	}
 
-	if (addresses != NULL) {
-		freeifaddrs(addresses);
-	}
-
-	return -ENOENT; 
+	freeifaddrs(address_list);
+	return ret;
 }
 
-static int _websocket_listen(const orange_server_t server, const char * path) {
+static int _websocket_listen(const orange_server_t server, const struct orange_server_config * config) {
 	struct orange_srv_ws * self = container_of(server, struct orange_srv_ws, api);
-	struct lws_context_creation_info info = { 0 };
 
-	char proto[NAME_MAX] = { 0 };
-	char ip[NAME_MAX] = { 0 };
-	char file[NAME_MAX] = { 0 };
-	char ifname[NAME_MAX] = { 0 };
-
-	int port = 5303;
-
-	if (!_url_scanf(path, proto, ip, &port, file)) {
-		ERROR("Could not parse url: %s\n", path);
-		return -1; 
+	if (orange_debug_level == ORANGE_DBG_QUIET) {
+		lws_set_log_level(0, NULL);
+	} else if (orange_debug_level == ORANGE_DBG_IMPORTANT) {
+		lws_set_log_level(LLL_ERR, NULL);
 	}
 
-	if (_find_interface_from_ip(ip, ifname, sizeof(ifname)) != 0) {
-		ERROR("Could not find interface on which to listen for '%s' when creating websocket!\n", ip);
+	char ifname[NAME_MAX + 1] = { 0 };
+	if (_find_interface_from_ip(config->ip, ifname, sizeof(ifname)) != 0) {
+		ERROR("Could not find interface on which to listen for '%s' when creating websocket!\n", config->ip);
 		return -1;
 	}
 
@@ -823,9 +804,7 @@ static int _websocket_listen(const orange_server_t server, const char * path) {
 		return -1;
 	}
 
-	LOG("Starting JSON-RPC websocket server on %s:%d\n", ifname, port);
-
-	static const struct lws_http_mount http_mount = {
+	static struct lws_http_mount http_mount = {
 		.mount_next = NULL,
 		.mountpoint = "/",
 		.origin = "/www",
@@ -835,7 +814,8 @@ static int _websocket_listen(const orange_server_t server, const char * path) {
 		.mountpoint_len = 1
 	};
 
-	info.port = port;
+	struct lws_context_creation_info info = { 0 };
+	info.port = config->port;
 	info.iface = ifname;
 	info.gid = -1;
 	info.uid = -1;
@@ -847,6 +827,8 @@ static int _websocket_listen(const orange_server_t server, const char * path) {
 	pthread_mutex_lock(&self->lock);
 	self->ctx = lws_create_context(&info);
 	pthread_mutex_unlock(&self->lock);
+
+	LOG("Starting JSON-RPC over websocket server on %s:%d\n", ifname, config->port);
 
 	return 0;
 }
@@ -1179,6 +1161,13 @@ static int64_t _websocket_recv(const orange_server_t server, void * rpc, int (*r
 	return received_messages;
 }
 
+static void _websocket_signal(const orange_server_t server) {
+	struct orange_srv_ws * self = container_of(server, struct orange_srv_ws, api);
+	pthread_mutex_lock(&self->qlock);
+	pthread_cond_signal(&self->rx_signal);
+	pthread_mutex_unlock(&self->qlock);
+}
+
 static bool _cmp_peer_id(const void * left, const void * right) {
 	return *(uint64_t *)(left) == *(uint64_t *)(right);
 }
@@ -1191,13 +1180,6 @@ orange_server_t orange_ws_server_new() {
 	struct orange_srv_ws * self = calloc(1, sizeof(struct orange_srv_ws));
 	if (self == NULL) {
 		ERROR("Failed to allocate new websocket server state!\n");
-		return NULL;
-	}
-
-	self->protocols = calloc(3, sizeof(struct lws_protocols));
-	if (self->protocols == NULL) {
-		ERROR("Failed to allocate lws protocols!\n");
-		free(self);
 		return NULL;
 	}
 
@@ -1218,10 +1200,7 @@ orange_server_t orange_ws_server_new() {
 
 	if (orange_hashmap_init(&self->clients, sizeof(uint64_t), sizeof(struct orange_srv_ws_client_ptr), _cmp_peer_id, _hash_peer_id) != 0) {
 		ERROR("Failed to create new hashmap for clients!\n");
-
-		free(self->protocols);
 		free(self);
-
 		return NULL;
 	}
 
@@ -1235,7 +1214,8 @@ orange_server_t orange_ws_server_new() {
 		.listen = _websocket_listen,
 		.send = _websocket_send,
 		.send_to = _websocket_send_to,
-		.recv = _websocket_recv
+		.recv = _websocket_recv,
+		.signal = _websocket_signal
 	};
 
 	self->api = &api;

@@ -31,34 +31,12 @@
 #include "orange_server.h"
 #include "utils/hashmap.h"
 
-struct lws_context;
-struct orange_srv_ws {
-    struct lws_context * ctx;
-    struct lws_protocols * protocols;
-    const struct orange_server_api * api;
-    bool shutdown;
-    pthread_t thread;
-
-    pthread_mutex_t lock;
-    pthread_mutex_t qlock;
-
-    pthread_cond_t rx_signal;
-
-    struct orange_hashmap clients;
-
-    uint64_t rx_window_tracker;
-    uint64_t rx_window_tracker_last_reset;
-    pthread_mutex_t rx_window_lock;
-    bool logged_overload;
-};
-
 struct orange_srv_ws_client {
     uint64_t peer_id;
     char * ip_address;
 
     struct list_head rx_queue;
     uint64_t rx_queue_size;
-
     struct list_head tx_queue;
     uint64_t tx_queue_size;
 
