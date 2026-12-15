@@ -185,4 +185,6 @@
 
 70. Added help text (orangerpcd --help) and build info endpoint (/orange build_info). (commit 23eb32b)
 
-71. Added descriptive JSON parsing error messages.
+71. Added descriptive JSON parsing error messages. (commit ed8336f)
+
+72. Improved base64 encoding & decoding. Added base64 functionality to ucode C API.

@@ -4,7 +4,7 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(VERSION "alpha-1.71")
+set(VERSION "alpha-1.72")
 
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)
