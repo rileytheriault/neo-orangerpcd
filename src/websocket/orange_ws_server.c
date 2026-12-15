@@ -322,7 +322,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			pthread_mutex_unlock(&self->qlock);
 
 			lws_callback_on_writable(wsi);
-
 			break; 
 		}
 		case LWS_CALLBACK_CLOSED: {
@@ -466,10 +465,8 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 		}
 		case LWS_CALLBACK_RECEIVE: {
 			if (user == NULL || *user == NULL) {
-				ERROR("Websocket client is null!\n");	
-
+				ERROR("Websocket client is null!\n");
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-
 				return -1;
 			}
 
@@ -485,25 +482,19 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			pthread_mutex_lock(&client->lock);
 			if (client->disconnect) {
 				pthread_mutex_unlock(&client->lock);
-
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_POLICY_VIOLATION, NULL, 0);
-
 				return -1;
 			}
 
 			if (client->rx_queue_size >= ORANGE_WS_RX_QUEUE_SIZE_LIMIT) {
 				INFO("_orange_socket_callback: Client RX queue hit size limit! Disconnecting client!\n");
-
 				pthread_mutex_unlock(&client->lock);
-
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_POLICY_VIOLATION, NULL, 0);
-
 				return -1;
 			}
 			pthread_mutex_unlock(&client->lock);
 
 			pthread_mutex_lock(&self->rx_window_lock);
-
 			const uint64_t current_timestamp = (uint64_t)(time(NULL));
 
 			if (current_timestamp - self->rx_window_tracker_last_reset >= (uint64_t)(ORANGE_WS_RX_WINDOW_RESET_INTERVAL)) {
@@ -524,19 +515,15 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				}
 
 				pthread_mutex_unlock(&self->rx_window_lock);
-
 				break;
 			}
 
 			TRACE("RX window size is %llu. Last reset %llu seconds ago.\n", self->rx_window_tracker, current_timestamp - self->rx_window_tracker_last_reset);
-
 			pthread_mutex_unlock(&self->rx_window_lock);
 
 			if ((client->rx_window_tracker += 1) >= ORANGE_WS_MAX_CLIENT_RX_WINDOW) {
 				INFO("Websocket server overloaded! Received %llu requests from single client in %llu second window exceeds limit! Disconnecting client!\n", client->rx_window_tracker, current_timestamp - client->rx_window_tracker_last_reset);
-
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_POLICY_VIOLATION, NULL, 0);
-
 				return -1;
 			}
 
@@ -578,12 +565,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					return -1;
 				}
 
-				if (orange_jsonrpc_response_delete(&error_response) != 0) {
-					ERROR("Failed to delete JSON-RPC error response for oversized message!\n");
-					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-					return -1;
-				}
-
+				orange_jsonrpc_response_delete(&error_response);
 				break; 
 			}
 
@@ -591,24 +573,19 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				TRACE("Received fragment of %zu bytes\n", length);
 
 				char * client_buffer_ptr = client->rx_buffer + client->rx_buffer_start;
-
 				memcpy(client_buffer_ptr, in, length);
 				client_buffer_ptr[length] = '\0';
-
 				client->rx_buffer_start += length;
 
 				pthread_mutex_unlock(&client->lock);
-
 				break;
 			}
 
 			TRACE("Received message of %zu bytes\n", length);
 
 			char * client_buffer_ptr = client->rx_buffer + client->rx_buffer_start;
-
 			memcpy(client_buffer_ptr, in, length);
 			client_buffer_ptr[length] = '\0';
-
 			const size_t json_length = client_buffer_ptr + length - client->rx_buffer;
 			client->rx_buffer_start = 0;
 
@@ -616,39 +593,43 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			if (orange_message_new(&incoming_message) != 0) {
 				ERROR("Failed to create new incoming message for client!\n");
-
 				pthread_mutex_unlock(&client->lock);
-
 				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-
 				return -1;
 			}
 
-			if (orange_blob_put_json(&incoming_message->buf, client->rx_buffer, json_length) != 0) {
+			const int json_parse_ret = orange_blob_put_json(&incoming_message->buf, client->rx_buffer, json_length);
+			if (json_parse_ret < 0) {
+				orange_message_delete(&incoming_message);
 				pthread_mutex_unlock(&client->lock);
+				lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
+				return -1;
+			}
 
-				if (orange_message_delete(&incoming_message) != 0) {
-					ERROR("Failed to delete invalid incoming message!\n");
-					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-					return -1;
-				}
+			if (json_parse_ret > 0) {
+				pthread_mutex_unlock(&client->lock);
 
 				struct orange_jsonrpc_response * error_response = NULL;
 				if (orange_jsonrpc_response_new(&error_response) != 0) {
+					orange_message_delete(&incoming_message);
 					ERROR("Failed to create new JSON-RPC response for JSON parse error response!\n");
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				if (orange_jsonrpc_response_initialize(error_response, client->peer_id) != 0) {
-					ERROR("Failed to initialize new JSON-RPC response for JSON parse error response!\n");
 					orange_jsonrpc_response_delete(&error_response);
+					orange_message_delete(&incoming_message);
+					ERROR("Failed to initialize new JSON-RPC response for JSON parse error response!\n");
 					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
 					return -1;
 				}
 
 				error_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;
-				orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_PARSE_ERROR);
+				const char * error_str = orange_blob_field_get_string(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)));
+				orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_CODE_PARSE_ERROR, error_str);
+
+				orange_message_delete(&incoming_message);
 
 				if (orange_jsonrpc_response_complete(error_response) != 0) {
 					ERROR("Failed to complete new JSON-RPC response for JSON parse error response!\n");
@@ -657,15 +638,8 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 					return -1;
 				}
 
-				if (orange_server_send(&self->api, error_response) != 0) {
-					ERROR("Failed to send JSON-RPC parse error response!\n");
-					orange_jsonrpc_response_delete(&error_response);
-					lws_close_reason(wsi, LWS_CLOSE_STATUS_UNEXPECTED_CONDITION, NULL, 0);
-					return -1;
-				}
-
+				orange_server_send(&self->api, error_response);
 				orange_jsonrpc_response_delete(&error_response);
-
 				break;
 			}
 

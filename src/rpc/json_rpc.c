@@ -40,10 +40,9 @@ int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
     return 0;
 }
 
-int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
+void orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
     if (self == NULL || *self == NULL) {
-        ERROR("Self is null!\n");
-        return -1;
+        return;
     }
 
     if ((*self)->status != JSONRPC_RESPONSE_STATUS_COMPLETED && (*self)->status != JSONRPC_RESPONSE_STATUS_ERROR) {
@@ -53,21 +52,11 @@ int orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
     (*self)->response_table = 0;
     (*self)->status = JSONRPC_RESPONSE_STATUS_DELETED;
 
-    if ((*self)->message != NULL) {
-        if (orange_message_delete(&(*self)->message) != 0) {
-            ERROR("Failed to delete underlying message!\n");
-        }
-        (*self)->message = NULL;
-    } else {
-        ERROR("Underlying message is null!\n");
-    }
+    orange_message_delete(&(*self)->message);
+    (*self)->message = NULL;
 
-    if (*self != NULL) {
-        free(*self);
-        *self = NULL;
-    }
-
-    return 0;
+    free(*self);
+    *self = NULL;
 }
 
 int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, const uint64_t peer_id) {
@@ -78,18 +67,14 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
 
     if (self->status != JSONRPC_RESPONSE_STATUS_UNINITIALIZED) {
         ERROR("Response has already been initialized!\n");
-
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
         return -1;
     }
 
     struct orange_message * message = self->message;
     if (message == NULL) {
         ERROR("Underlying message is null!\n");
-
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
         return -1;
     }
 
@@ -209,7 +194,6 @@ int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const in
             free(buf);
             return -1;
         }
-
     } else {
         buf = error_msg_buf;
     }

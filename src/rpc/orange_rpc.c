@@ -373,9 +373,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 	const int status_code = _orange_rpc_process_request(self, incoming_message, &outgoing_response, client);
 
-	if (orange_message_delete(&incoming_message) != 0) {
-		ERROR("Failed to delete incoming message!\n");
-	}
+	orange_message_delete(&incoming_message);
 
 	if (status_code == 0) {
 		if (outgoing_response == NULL) {
@@ -396,25 +394,17 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 
 		if (orange_server_send_to(self->server, outgoing_response, client) != 0) {
 			ERROR("Failed to send response!\n");
-
 			if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
 				sha256_explicit_bzero(outgoing_response->message->buf.buffer, outgoing_response->message->buf.buf_size);
 			}
-
-			if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
-				ERROR("Failed to delete sent outgoing message!\n");
-			}
-
+			orange_jsonrpc_response_delete(&outgoing_response);
 			return -1;
 		}
 
 		if (outgoing_response->flags & JSONRPC_RESPONSE_FLAGS_SENSITIVE) {
 			sha256_explicit_bzero(outgoing_response->message->buf.buffer, outgoing_response->message->buf.buf_size);
 		}
-
-		if (orange_jsonrpc_response_delete(&outgoing_response) != 0) {
-			ERROR("Failed to delete sent outgoing message!\n");
-		}
+		orange_jsonrpc_response_delete(&outgoing_response);
 	}
 
 	return 0;

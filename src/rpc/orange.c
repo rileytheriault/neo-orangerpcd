@@ -221,9 +221,10 @@ static void _prune_sessions(struct orange * self) {
 
 		if (orange_session_expired(session)) {
 			pthread_mutex_lock(&session->user->active_session_lock);
+			struct orange_user * user = session->user;
 			orange_session_free(session);
 			orange_hashmap_remove_index(&self->sessions, i);
-			pthread_mutex_unlock(&session->user->active_session_lock);
+			pthread_mutex_unlock(&user->active_session_lock);
 		}
 	}
 }
@@ -1184,14 +1185,11 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * b
 	}
 
 	struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
+	pthread_mutex_lock(&session->user->active_session_lock);
+	struct orange_user * user = session->user;
 	orange_session_free(session);
-
-	if (orange_hashmap_remove_index(&self->sessions, session_idx) != 0) {
-		ERROR("Failed to remove session from map!\n");
-		pthread_mutex_unlock(&self->lock);
-		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
-		return -1;
-	}
+	orange_hashmap_remove_index(&self->sessions, session_idx);
+	pthread_mutex_unlock(&user->active_session_lock);
 
 	pthread_mutex_unlock(&self->lock);
 

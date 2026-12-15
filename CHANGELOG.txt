@@ -183,4 +183,6 @@
 
 69. Added CRNG and hashing to ucode C API. Improved ubus functionality. Require acls to have 0600 permissions. (commit 5cedde9)
 
-70. Added help text (orangerpcd --help) and build info endpoint (/orange build_info).
+70. Added help text (orangerpcd --help) and build info endpoint (/orange build_info). (commit 23eb32b)
+
+71. Added descriptive JSON parsing error messages.

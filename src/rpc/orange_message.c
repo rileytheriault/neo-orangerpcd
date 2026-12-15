@@ -52,16 +52,13 @@ int orange_message_new(struct orange_message ** out) {
 	return 0;
 }
 
-int orange_message_delete(struct orange_message ** self) {
+void orange_message_delete(struct orange_message ** self) {
 	if (self == NULL || *self == NULL) {
-		ERROR("Cannot free orange_message because self is null!\n");
-		return -1;
+		return;
 	}
 
 	orange_blob_free(&(*self)->buf);
 
 	free(*self);
 	*self = NULL;
-
-	return 0;
 }

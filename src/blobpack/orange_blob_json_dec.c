@@ -21,12 +21,15 @@ struct decode_state {
 
     struct orange_blob * blob;
     size_t depth;
+    uint8_t error;
 };
+
+#define CHAR_TYPE_NUMERIC_OR_DECIMAL 0x80
 
 enum decode_char_type {
     CHAR_TYPE_INVALID = 0,
-    CHAR_TYPE_NUMERIC = 1,
-    CHAR_TYPE_DECIMAL = 2,
+    CHAR_TYPE_NUM = CHAR_TYPE_NUMERIC_OR_DECIMAL + 1,
+    CHAR_TYPE_DECIMAL = CHAR_TYPE_NUMERIC_OR_DECIMAL + 2,
     CHAR_TYPE_MINUS = 3,
     CHAR_TYPE_QUOTE = 4,
     CHAR_TYPE_LBRACKET = 5,
@@ -41,11 +44,31 @@ enum decode_char_type {
     CHAR_TYPE_WHITESPACE = 14
 };
 
+enum decode_error {
+    HEAP_ALLOC_FAIL = 0,
+    INVALID_STRING_CHAR = 1,
+    INVALID_ESCAPE_CHAR = 2,
+    UNPAIRED_HIGH_SURROGATE = 3,
+    UNPAIRED_LOW_SURROGATE = 4,
+    INVALID_UNICODE_ESC_HEX = 5,
+    DOUBLE_OVERFLOW = 6,
+    DEPTH_LIMIT_EXCEEDED = 7,
+    INVALID_ELEMENT_START = 8,
+    INVALID_NULL_ELEMENT = 9,
+    INVALID_FALSE_ELEMENT = 10,
+    INVALID_TRUE_ELEMENT = 11,
+    EXPECTED_NUMERIC = 12,
+    MISSING_COMMA_IN_ARRAY = 13,
+    MISSING_COMMA_IN_OBJECT = 14,
+    MISSING_COLON_IN_OBJECT = 15,
+    OBJECT_KEY_NOT_STRING = 16
+};
+
 static const uint8_t decoder_lut[256] = {
     /* 0x00 - 0x0f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_WHITESPACE, CHAR_TYPE_WHITESPACE, 0, 0, CHAR_TYPE_WHITESPACE, 0, 0,
     /* 0x10 - 0x1f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x20 - 0x2f */ CHAR_TYPE_WHITESPACE, 0, CHAR_TYPE_QUOTE, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_COMMA, CHAR_TYPE_MINUS, CHAR_TYPE_DECIMAL, 0,
-    /* 0x30 - 0x3f */ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, CHAR_TYPE_COLON, 0, 0, 0, 0, 0,
+    /* 0x30 - 0x3f */ CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_NUM, CHAR_TYPE_COLON, 0, 0, 0, 0, 0,
     /* 0x40 - 0x4f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x50 - 0x5f */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_LBRACKET, 0, CHAR_TYPE_RBRACKET, 0, 0,
     /* 0x60 - 0x6f */ 0, 0, 0, 0, 0, CHAR_TYPE_DECIMAL, CHAR_TYPE_F, 0, 0, 0, 0, 0, 0, 0, CHAR_TYPE_N, 0,
@@ -178,11 +201,13 @@ static int _decode_string(struct decode_state * state) {
 
                 switch (esc) {
                     case ESCAPE_CHAR_INVALID: {
+                        state->error = INVALID_ESCAPE_CHAR;
                         return -1;
                     }
                     case ESCAPE_CHAR_UNICODE: {
                         uint16_t code = 0;
                         if (_parse_hex4(state, &code) != 0) {
+                            state->error = INVALID_UNICODE_ESC_HEX;
                             return -1;
                         }
 
@@ -191,21 +216,25 @@ static int _decode_string(struct decode_state * state) {
                         if (code >= 0xd800u && code <= 0xdbffu) {
                             if ((size_t)(state->end - state->current) < 2 ||
                                 *state->current != '\\' || *(state->current + 1) != 'u') {
+                                state->error = UNPAIRED_HIGH_SURROGATE;
                                 return -1;
                             }
                             state->current += 2;
 
                             uint16_t low = 0;
                             if (_parse_hex4(state, &low) != 0) {
+                                state->error = INVALID_UNICODE_ESC_HEX;
                                 return -1;
                             }
 
                             if (low < 0xdc00u || low > 0xdfffu) {
+                                state->error = UNPAIRED_HIGH_SURROGATE;
                                 return -1;
                             }
 
                             cp = 0x10000u + (((uint32_t)(code - 0xd800u) << 10) | (uint32_t)(low - 0xdc00u));
                         } else if (code >= 0xdc00u && code <= 0xdfffu) {
+                            state->error = UNPAIRED_LOW_SURROGATE;
                             return -1;
                         }
 
@@ -224,10 +253,8 @@ static int _decode_string(struct decode_state * state) {
             case STR_CHAR_TYPE_QUOTE: {
                 return 0;
             }
-            case STR_CHAR_TYPE_INVALID: {
-                // fallthrough
-            }
             default: {
+                state->error = INVALID_STRING_CHAR;
                 return -1;
             }
         }
@@ -245,7 +272,7 @@ static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
 
 #define PARSE_NUMERIC(x) \
     ch = *(++state->current); \
-    if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUMERIC) ull = (uint64_t)(ch - 0x30) + ull * 10; \
+    if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUM) ull = (uint64_t)(ch - 0x30) + ull * 10; \
     else goto numeric_end;
 
     REPEAT_17(PARSE_NUMERIC)
@@ -253,16 +280,44 @@ static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
 #undef PARSE_NUMERIC
 
     ch = *(++state->current);
-    if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUMERIC) {
-        const uint64_t n = (uint64_t)(ch - 0x30);
-        if ((ull >= (INT64_MAX / 10)) && (ull != (INT64_MAX / 10) || n > ((INT64_MAX % 10) + sign))) {
+    if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUM) {
+        uint64_t n = (uint64_t)(ch - 0x30);
+        ull = n + ull * 10;
+
+        if (sign) {
+            if (ull > (uint64_t)(INT64_MIN)) {
+                goto decode_real;
+            }
+            goto int64;
+        }
+
+        ch = *(++state->current);
+        if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUM) {
+            if (sign) {
+                goto decode_real;
+            }
+
+            n = (uint64_t)(ch - 0x30);
+            if (sign && ull >= (UINT64_MAX / 10) &&
+                (ull != (UINT64_MAX / 10) ||
+                n > ((UINT64_MAX % 10)))) {
+                goto decode_real;
+            }
+
+            if (decoder_lut[(uint8_t)(*(++state->current))] & CHAR_TYPE_NUMERIC_OR_DECIMAL) {
+                goto decode_real;
+            }
+
+            ull = n + ull * 10;
+            return orange_blob_put_u64(state->blob, ull) == NULL;
+        }
+
+        if (c == CHAR_TYPE_DECIMAL) {
             goto decode_real;
         }
 
-        ull = n + ull * 10;
-
-        if (decoder_lut[(uint8_t)(*(++state->current))] == CHAR_TYPE_NUMERIC) {
-            goto decode_real;
+        if (ull > INT64_MAX) {
+            return orange_blob_put_u64(state->blob, ull) == NULL;
         }
     }
 
@@ -272,6 +327,7 @@ decode_real:
         errno = 0;
         const double d = strtod(sign ? start - 1 : start, (char **)(&state->current));
         if (errno == ERANGE) {
+            state->error = DOUBLE_OVERFLOW;
             return -1;
         }
 
@@ -279,8 +335,8 @@ decode_real:
     }
 
     if (ull > INT32_MAX + sign) {
-        const int64_t ll = (int64_t)(sign ? ~ull + 1 : ull);
-        return orange_blob_put_i64(state->blob, ll) == NULL;
+int64:
+        return orange_blob_put_i64(state->blob, (int64_t)(sign ? ~ull + 1 : ull)) == NULL;
     }
 
     const int32_t i = (int32_t)(sign ? ~ull + 1 : ull);
@@ -312,7 +368,8 @@ static int _decode(struct decode_state * state) {
             break;
         }
         case CHAR_TYPE_MINUS: {
-            if (decoder_lut[(uint8_t)(*(++state->current))] != CHAR_TYPE_NUMERIC) {
+            if (decoder_lut[(uint8_t)(*(++state->current))] != CHAR_TYPE_NUM) {
+                state->error = EXPECTED_NUMERIC;
                 return -1;
             }
 
@@ -322,7 +379,7 @@ static int _decode(struct decode_state * state) {
 
             break;
         }
-        case CHAR_TYPE_NUMERIC: {
+        case CHAR_TYPE_NUM: {
             if (_decode_numeric(state, 0) != 0) {
                 return -1;
             }
@@ -350,6 +407,7 @@ static int _decode(struct decode_state * state) {
             while (true) {
                 state->depth++;
                 if (state->depth >= ORANGE_JSON_DECODE_DEPTH_LIMIT) {
+                    state->error = DEPTH_LIMIT_EXCEEDED;
                     return -1;
                 }
 
@@ -370,6 +428,7 @@ static int _decode(struct decode_state * state) {
                 }
 
                 if (c != CHAR_TYPE_COMMA) {
+                    state->error = MISSING_COMMA_IN_ARRAY;
                     return -1;
                 }
                 state->current++;
@@ -404,6 +463,7 @@ close_array:
 
             while (true) {
                 if (c != CHAR_TYPE_QUOTE) {
+                    state->error = OBJECT_KEY_NOT_STRING;
                     return -1;
                 }
                 state->current++;
@@ -424,6 +484,7 @@ close_array:
                 }
 
                 if (c != CHAR_TYPE_COLON) {
+                    state->error = MISSING_COLON_IN_OBJECT;
                     return -1;
                 }
                 state->current++;
@@ -435,6 +496,7 @@ close_array:
 
                 state->depth++;
                 if (state->depth >= ORANGE_JSON_DECODE_DEPTH_LIMIT) {
+                    state->error = DEPTH_LIMIT_EXCEEDED;
                     return -1;
                 }
 
@@ -455,6 +517,7 @@ close_array:
                 }
 
                 if (c != CHAR_TYPE_COMMA) {
+                    state->error = MISSING_COMMA_IN_OBJECT;
                     return -1;
                 }
                 state->current++;
@@ -472,15 +535,15 @@ close_table:
             state->current++;
 
             if (*(state->current++) != 'r') {
-                return -1;
+                goto invalid_true;
             }
 
             if (*(state->current++) != 'u') {
-                return -1;
+                goto invalid_true;
             }
 
             if (*(state->current++) != 'e') {
-                return -1;
+                goto invalid_true;
             }
 
             if (orange_blob_put_bool(state->blob, true) == NULL) {
@@ -488,24 +551,27 @@ close_table:
             }
 
             break;
+invalid_true:
+            state->error = INVALID_TRUE_ELEMENT;
+            return -1;
         }
         case CHAR_TYPE_F: {
             state->current++;
 
             if (*(state->current++) != 'a') {
-                return -1;
+                goto invalid_false;
             }
 
             if (*(state->current++) != 'l') {
-                return -1;
+                goto invalid_false;
             }
 
             if (*(state->current++) != 's') {
-                return -1;
+                goto invalid_false;
             }
 
             if (*(state->current++) != 'e') {
-                return -1;
+                goto invalid_false;
             }
 
             if (orange_blob_put_bool(state->blob, false) == NULL) {
@@ -513,20 +579,23 @@ close_table:
             }
 
             break;
+invalid_false:
+            state->error = INVALID_FALSE_ELEMENT;
+            return -1;
         }
         case CHAR_TYPE_N: {
             state->current++;
 
             if (*(state->current++) != 'u') {
-                return -1;
+                goto invalid_null;
             }
 
             if (*(state->current++) != 'l') {
-                return -1;
+                goto invalid_null;
             }
 
             if (*(state->current++) != 'l') {
-                return -1;
+                goto invalid_null;
             }
 
             if (orange_blob_put_null(state->blob) == NULL) {
@@ -534,16 +603,40 @@ close_table:
             }
 
             break;
-        }
-        case CHAR_TYPE_INVALID: {
-            // fallthrough
+invalid_null:
+            state->error = INVALID_NULL_ELEMENT;
+            return -1;
         }
         default: {
+            state->error = INVALID_ELEMENT_START;
             return -1;
         }
     }
 
     return 0;
+}
+
+static const char * _error_to_string(const enum decode_error error) {
+    switch (error) {
+        case HEAP_ALLOC_FAIL: return "Failed to allocate heap memory to resize blob";
+        case INVALID_STRING_CHAR: return "Invalid character in string";
+        case INVALID_ESCAPE_CHAR: return "Invalid escape character in string";
+        case UNPAIRED_HIGH_SURROGATE: return "Unpaired high surrogate unicode escape in string";
+        case UNPAIRED_LOW_SURROGATE: return "Unpaired low surrogate unicode escape in string";
+        case INVALID_UNICODE_ESC_HEX: return "Invalid hex code unicode escape in string";
+        case DOUBLE_OVERFLOW: return "Floating point value overflows a double";
+        case DEPTH_LIMIT_EXCEEDED: return "JSON parse depth limit exceeded";
+        case INVALID_ELEMENT_START: return "Invalid JSON element start";
+        case INVALID_NULL_ELEMENT: return "Failed to parse null element";
+        case INVALID_FALSE_ELEMENT: return "Failed to parse false element";
+        case INVALID_TRUE_ELEMENT: return "Failed to parse true element";
+        case EXPECTED_NUMERIC: return "Expected numeric character (0-9)";
+        case MISSING_COMMA_IN_ARRAY: return "Expected comma or closing bracket after array element";
+        case MISSING_COMMA_IN_OBJECT: return "Expected comma or closing brace after object pair";
+        case MISSING_COLON_IN_OBJECT: return "Expected colon after key in object pair";
+        case OBJECT_KEY_NOT_STRING: return "Expected string for object key";
+        default: return "Unknown error";
+    }
 }
 
 int orange_blob_put_json(struct orange_blob * blob, const char * json, const size_t json_len) {
@@ -560,14 +653,15 @@ int orange_blob_put_json(struct orange_blob * blob, const char * json, const siz
 
     state.blob = blob;
     state.depth = 0;
+    state.error = HEAP_ALLOC_FAIL;
 
     if (_decode(&state) != 0) {
-        sha256_explicit_bzero(state.buffer, json_len);
         free(state.buffer);
-        return -1;
+        orange_blob_reset(blob);
+        orange_blob_put_string(blob, _error_to_string(state.error));
+        return 1;
     }
 
-    sha256_explicit_bzero(state.buffer, json_len);
     free(state.buffer);
 
     for (uint8_t c = decoder_lut[(uint8_t)(*state.current)]; c == CHAR_TYPE_WHITESPACE;) {
@@ -576,7 +670,9 @@ int orange_blob_put_json(struct orange_blob * blob, const char * json, const siz
     }
 
     if (state.current != state.end || *state.current != '\0') {
-        return -1;
+        orange_blob_reset(blob);
+        orange_blob_put_string(blob, "Trailing garbage after JSON end!");
+        return 1;
     }
 
     return 0;

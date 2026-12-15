@@ -35,10 +35,7 @@ static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
 
     pthread_mutex_unlock(&task->session->user->active_session_lock);
 
-    if (orange_jsonrpc_response_delete(&task->jsonrpc_response) != 0) {
-        ERROR("Failed to delete sent JSON-RPC response!\n");
-    }
-
+    orange_jsonrpc_response_delete(&task->jsonrpc_response);
     orange_blob_free(&task->args_blob);
     free(task->method_name);
     free(task->object_name);
@@ -756,15 +753,9 @@ int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct oran
     struct orange_rpc_task * task = calloc(1, sizeof(struct orange_rpc_task));
     if (task == NULL) {
         ERROR("Failed to allocate task!\n");
-
         orange_blob_free(args_blob);
-
         response->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
-        if (orange_jsonrpc_response_delete(&response) != 0) {
-            ERROR("Failed to delete JSON-RPC response!\n");
-        }
-
+        orange_jsonrpc_response_delete(&response);
         return -1;
     }
 
@@ -778,19 +769,13 @@ int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct oran
         if (task->object_name != NULL) {
             free(task->object_name);
         }
-
         if (task->method_name != NULL) {
             free(task->method_name);
         }
-
         free(task);
 
         response->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
-        if (orange_jsonrpc_response_delete(&response) != 0) {
-            ERROR("Failed to delete JSON-RPC response!\n");
-        }
-
+        orange_jsonrpc_response_delete(&response);
         return -1;
     }
 

@@ -261,7 +261,6 @@ int main(const int argc, char ** argv) {
 	
     orange_server_t server = orange_ws_server_new();
 	if (server == NULL) {
-		ERROR("Failed to create new websocket server!\n");
 		return 1;
 	}
 
@@ -275,7 +274,6 @@ int main(const int argc, char ** argv) {
 
 	struct orange * app = orange_new(&rpc_config);
 	if (app == NULL) {
-		ERROR("Failed to create new RPC context!\n");
 		orange_server_delete(server);
 		return 1;
 	}
@@ -283,7 +281,6 @@ int main(const int argc, char ** argv) {
 	struct orange_rpc * rpc = NULL;
 
 	if (orange_rpc_new(&rpc, server, app) != 0) {
-		ERROR("Failed to initialize RPC thread!\n");
 		orange_delete(&app);
 		orange_server_delete(server);
 		return 1;

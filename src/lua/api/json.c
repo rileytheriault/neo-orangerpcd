@@ -22,8 +22,16 @@ static int l_json_parse(lua_State * L) {
         lua_error(L);
     }
 
-    if (orange_blob_put_json(&blob, json, json_len) != 0) {
-        ERROR("Invalid json!\n");
+    const int json_ret = orange_blob_put_json(&blob, json, json_len);
+    if (json_ret < 0) {
+        orange_blob_free(&blob);
+        lua_error(L);
+    }
+
+    if (json_ret > 0) {
+        const char * parse_error = orange_blob_field_get_string(
+            orange_blob_field_first_child(orange_blob_head(&blob)));
+        ERROR("JSON parse error: %s", parse_error);
         orange_blob_free(&blob);
         lua_pushnil(L);
         return 1;

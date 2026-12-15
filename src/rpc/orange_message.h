@@ -33,7 +33,7 @@ struct orange_message {
 }; 
 
 int orange_message_new(struct orange_message ** out);
-int orange_message_delete(struct orange_message ** self);
+void orange_message_delete(struct orange_message ** self);
 
 static struct orange_blob * orange_message_blob(struct orange_message * self) {
 	return &self->buf;

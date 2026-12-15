@@ -81,10 +81,20 @@ static uc_value_t * u_json_decode(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
 
-    if (orange_blob_put_json(&blob, json, strlen(json))) {
+    const int json_ret = orange_blob_put_json(&blob, json, ucv_string_length(policy[0].value));
+    if (json_ret < 0) {
         orange_blob_free(&blob);
         ERROR("Failed to parse JSON!\n");
         uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to parse JSON!");
+        return NULL;
+    }
+
+    if (json_ret > 0) {
+        const char * parse_error = orange_blob_field_get_string(
+            orange_blob_field_first_child(orange_blob_head(&blob)));
+        ERROR("JSON parse error: %s", parse_error);
+        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "JSON parse error: %s", parse_error);
+        orange_blob_free(&blob);
         return NULL;
     }
 
