@@ -125,6 +125,10 @@ See [base-api.md](base-api.md) for parameter structures.
 - integer CRNG.int()
 - string CRNG.hex(integer length)
 
+### BASE32
+- string BASE32.encode(string input)
+- string BASE32.decode(string base32)
+
 ## C API Parameter Errors
 
 If a plugin passes invalid parameters to a C API function, an exception will be raised.

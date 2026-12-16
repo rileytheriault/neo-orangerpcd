@@ -27,52 +27,6 @@ static void totp_encode_counter(uint8_t * output, const uint64_t input) {
     output[7] = (uint8_t)(input & 0xff);
 }
 
-int totp_base32_to_bytes(const char * encoded, uint8_t * result, size_t * result_size) {
-    const size_t input_length = strlen(encoded);
-    const size_t result_buf_size = *result_size;
-    size_t out_len = 0;
-
-    uint32_t buffer = 0;
-    int bits_left = 0;
-
-    for (size_t i = 0; i < input_length; ++i) {
-        const char c = encoded[i];
-
-        if (c == '=') {
-            break;
-        }
-
-        if (c == ' ') {
-            continue;
-        }
-
-        int val = -1;
-        if (c >= 'A' && c <= 'Z') {
-            val = c - 'A';
-        } else if (c >= 'a' && c <= 'z') {
-            val = c - 'a';
-        } else if (c >= '2' && c <= '7') {
-            val = c - '2' + 26;
-        } else {
-            return -1;
-        }
-
-        buffer = (buffer << 5) | val;
-        bits_left += 5;
-
-        if (bits_left >= 8) {
-            bits_left -= 8;
-            if (out_len >= result_buf_size) {
-                return -1;
-            }
-            result[out_len++] = (uint8_t)(buffer >> bits_left);
-        }
-    }
-
-    *result_size = out_len;
-    return 0;
-}
-
 int totp_generate_hmac_sha1(const void * key, const uint32_t key_length, const uint64_t time_step, const size_t digits, char * out_totp, const size_t out_totp_buf_size) {
     if (digits > 8) {
         return -1;

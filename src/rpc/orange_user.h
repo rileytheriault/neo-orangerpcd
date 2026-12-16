@@ -35,7 +35,8 @@ struct orange_user {
 
 	bool has_totp;
 	uint32_t totp_time_step;
-	struct orange_string totp_secret;
+	uint8_t * totp_secret;
+	size_t totp_secret_len;
 
 	pthread_mutex_t lock;
 	pthread_mutex_t active_session_lock;

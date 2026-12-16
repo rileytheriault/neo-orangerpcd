@@ -98,7 +98,9 @@ static int _orange_user_load_config(struct orange_user * self, const struct uci_
 			ERROR("TOTP time step missing from UCI config!\n");
 			return -1;
 		}
-		orange_user_add_totp(self, totp_secret, totp_time_step);
+		if (orange_user_add_totp(self, totp_secret, totp_time_step) != 0) {
+			return -1;
+		}
 	}
 
 	return 0;
@@ -571,26 +573,15 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 
 	char expected_totp[32] = { 0 };
 
-	uint8_t secret_bytes[128] = { 0 };
-	size_t secret_size = sizeof(secret_bytes);
-
 	uint8_t digest[SHA256_HASH_SIZE];
 	char expected_response[sizeof(digest) * 2 + 1] = { 0 };
 
 	if (user->has_totp && totp_response != NULL) {
-		if (totp_base32_to_bytes(user->totp_secret.ptr, secret_bytes, &secret_size) != 0) {
-			ERROR("Failed to convert TOTP secret to raw bytes!\n");
-			sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
-			return -1;
-		}
-
-		if (totp_generate_hmac_sha1(secret_bytes, secret_size, user->totp_time_step, 6, expected_totp, sizeof(expected_totp)) != 0) {
+		if (totp_generate_hmac_sha1(user->totp_secret, user->totp_secret_len, user->totp_time_step, 6,
+			expected_totp, sizeof(expected_totp)) != 0) {
 			ERROR("Failed to generate expected TOTP!\n");
-			sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
 			return -1;
 		}
-
-		sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
 
 		struct hmac_sha256_context context;
 		hmac_sha256_init(&context, expected_totp, strlen(expected_totp));
@@ -612,11 +603,7 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 		return 0;
 	}
 
-	totp_base32_to_bytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", secret_bytes, &secret_size);
-
-	totp_generate_hmac_sha1(secret_bytes, 10, 30, 6, expected_totp, sizeof(expected_totp));
-
-	sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
+	totp_generate_hmac_sha1(garbage, 20, 30, 6, expected_totp, sizeof(expected_totp));
 
 	struct hmac_sha256_context context;
 	hmac_sha256_init(&context, garbage, 6);
@@ -720,14 +707,8 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 	}
 #endif
 
-	uint8_t secret_bytes[128] = { 0 };
-	size_t secret_size = sizeof(secret_bytes);
-	totp_base32_to_bytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", secret_bytes, &secret_size);
-
 	char expected_totp[32] = { 0 };
-	totp_generate_hmac_sha1(secret_bytes, 10, 30, 6, expected_totp, sizeof(expected_totp));
-
-	sha256_explicit_bzero(secret_bytes, sizeof(secret_bytes));
+	totp_generate_hmac_sha1(garbage, 20, 30, 6, expected_totp, sizeof(expected_totp));
 
 	struct hmac_sha256_context context;
 	hmac_sha256_init(&context, garbage, 6);

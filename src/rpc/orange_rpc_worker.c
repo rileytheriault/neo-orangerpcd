@@ -163,8 +163,10 @@ not_found:
                         continue;
                     }
                 }
+                goto finish;
             }
 #endif
+            orange_blob_add_jsonrpc_error(&response_message->buf, JSONRPC_ERROR_METHOD_NOT_FOUND);
 finish:
             if (orange_jsonrpc_response_complete(task->jsonrpc_response) != 0) {
                 ERROR("Failed to complete new JSON-RPC response!\n");

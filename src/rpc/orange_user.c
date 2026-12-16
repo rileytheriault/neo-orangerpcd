@@ -35,6 +35,7 @@
 #include "orange_acl.h"
 
 #include "blobpack/orange_blob.h"
+#include "utils/base32.h"
 
 #include "utils/internal.h"
 #include "utils/string.h"
@@ -450,8 +451,11 @@ void orange_user_free(struct orange_user * self) {
 	}
 
 	free(self->username.ptr);
-	sha256_explicit_bzero(self->totp_secret.ptr, self->totp_secret.len);
-	free(self->totp_secret.ptr);
+	if (self->totp_secret != NULL) {
+		sha256_explicit_bzero(self->totp_secret, self->totp_secret_len);
+		free(self->totp_secret);
+		self->totp_secret = NULL;
+	}
 
 	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);
@@ -464,16 +468,11 @@ int orange_user_add_acl(struct orange_user * self, const char * acl, const char 
 }
 
 int orange_user_add_totp(struct orange_user * self, const char * totp_secret, const uint32_t time_step) {
-	if (self == NULL || totp_secret == NULL || time_step == 0) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
 	pthread_mutex_lock(&self->lock);
 	self->has_totp = true;
 	self->totp_time_step = time_step;
-	if (orange_string_init(&self->totp_secret, totp_secret) != 0) {
-		ERROR("Failed to allocate memory for totp secret!\n");
-		pthread_mutex_unlock(&self->lock);
+	if (base32_decode(totp_secret, strlen(totp_secret), &self->totp_secret, &self->totp_secret_len) != 0) {
+		ERROR("TOTP secret must be base32 formatted string!\n");
 		return -1;
 	}
 	pthread_mutex_unlock(&self->lock);

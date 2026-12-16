@@ -22,6 +22,7 @@ This is the documentation for the base RPC object implementations, which are wri
 - [/orange](#orange)
   - [/orange add_totp](#orange-add_totp)
   - [/orange remove_totp](#orange-remove_totp)
+  - [/orange generate_totp_secret](#orange-generate_totp_secret)
   - [/orange build_info](#orange-build_info)
 - [/system](#system)
   - [/system reboot](#system-reboot)
@@ -624,6 +625,7 @@ Request arguments format:
 {
   "username": <string>,
   "secret": <base32 encoded string>,
+  "current_totp": <current TOTP for new secret>,
   "time_step": <integer, default: 30>
 }
 ```
@@ -640,6 +642,27 @@ Example:
 ```json
 Sending: {"jsonrpc": "2.0", "method": "call", "params": ["<session ID>", "/orange", "remove_totp", {"username": "admin"}], "id": 44}
 Received: {"jsonrpc":"2.0","id":44,"result":{"success":true}}
+```
+
+Result format:
+```json
+{
+  "success": <boolean>
+}
+```
+
+### /orange generate_totp_secret
+Example:
+```json
+Sending: {"jsonrpc": "2.0", "method": "call", "params": ["dad1f6d8f3396316f5cf3b83a3da2e577c78a29c70291e327db7e5bde56973a4", "/orange", "generate_totp_secret", {}], "id": 46}
+Received: {"jsonrpc":"2.0","id":46,"result":{"secret":"2ZCNU433FEPITR4L44RNLIEXKIT2OWEB"}}
+```
+
+Result format:
+```json
+{
+  "secret": <string>
+}
 ```
 
 ### /orange build_info

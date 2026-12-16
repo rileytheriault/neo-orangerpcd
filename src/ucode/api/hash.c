@@ -25,11 +25,9 @@ static uc_value_t * u_hash_md5(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
     
-    const char * input = ucv_string_get(policy[0].value);
-    
     struct md5_context context;
     md5_init(&context);
-    md5_update(&context, input, strlen(input));
+    md5_update(&context, ucv_string_get(policy[0].value), ucv_string_length(policy[0].value));
 
     uint8_t digest[MD5_HASH_SIZE];
     md5_digest(&context, digest);
@@ -53,12 +51,10 @@ static uc_value_t * u_hash_sha1(uc_vm_t * vm, const size_t nargs) {
     if (orange_ucpolicy_check_args("HASH.sha1", vm, nargs, policy, 1) != 0) {
         return NULL;
     }
-    
-    const char * input = ucv_string_get(policy[0].value);
-    
+
     struct sha1_context context;
     sha1_init(&context);
-    sha1_update(&context, input, strlen(input));
+    sha1_update(&context, ucv_string_get(policy[0].value), ucv_string_length(policy[0].value));
 
     uint8_t digest[SHA1_HASH_SIZE];
     sha1_digest(&context, digest);
@@ -83,11 +79,9 @@ static uc_value_t * u_hash_sha256(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
     
-    const char * input = ucv_string_get(policy[0].value);
-    
     struct sha256_context context;
     sha256_init(&context);
-    sha256_update(&context, input, strlen(input));
+    sha256_update(&context, ucv_string_get(policy[0].value), ucv_string_length(policy[0].value));
 
     uint8_t digest[SHA256_HASH_SIZE];
     sha256_digest(&context, digest);
@@ -113,12 +107,9 @@ static uc_value_t * u_hmac_sha1(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
     
-    const char * key = ucv_string_get(policy[0].value);
-    const char * message = ucv_string_get(policy[1].value);
-    
     struct hmac_sha1_context context;
-    hmac_sha1_init(&context, key, strlen(key));
-    hmac_sha1_update(&context, message, strlen(message));
+    hmac_sha1_init(&context, ucv_string_get(policy[0].value), ucv_string_length(policy[0].value));
+    hmac_sha1_update(&context, ucv_string_get(policy[1].value), ucv_string_length(policy[1].value));
 
     uint8_t digest[SHA1_HASH_SIZE];
     hmac_sha1_digest(&context, digest);
@@ -144,12 +135,9 @@ static uc_value_t * u_hmac_sha256(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
     
-    const char * key = ucv_string_get(policy[0].value);
-    const char * message = ucv_string_get(policy[1].value);
-    
     struct hmac_sha256_context context;
-    hmac_sha256_init(&context, key, strlen(key));
-    hmac_sha256_update(&context, message, strlen(message));
+    hmac_sha256_init(&context, ucv_string_get(policy[0].value), ucv_string_length(policy[0].value));
+    hmac_sha256_update(&context, ucv_string_get(policy[1].value), ucv_string_length(policy[1].value));
 
     uint8_t digest[SHA256_HASH_SIZE];
     hmac_sha256_digest(&context, digest);
