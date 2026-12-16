@@ -207,6 +207,7 @@ static int _load_acl_file(struct orange_user * user, const char * acl_path) {
 		}
 
 		if (*c == '\0') {
+			free(line_copy);
 			continue;
 		}
 

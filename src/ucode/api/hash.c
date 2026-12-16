@@ -5,8 +5,6 @@
 
 #include "hash.h"
 
-#include <string.h>
-
 #include "ucode/orange_ucpolicy.h"
 #include "utils/internal.h"
 

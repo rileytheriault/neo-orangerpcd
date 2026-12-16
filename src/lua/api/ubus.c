@@ -156,7 +156,6 @@ static int l_ubus_call(lua_State * L) {
             }
         }
 
-        orange_blob_reset(&result.blob);
         orange_blob_free(&result.blob);
     } else {
         lua_pushboolean(L, true);

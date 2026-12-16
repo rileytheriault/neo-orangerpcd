@@ -39,7 +39,7 @@ static uc_value_t * u_crng_alphanum(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
 
-    char * out_buf = malloc(length);
+    char * out_buf = malloc(length + 1);
     if (out_buf == NULL) {
         fclose(urandom);
         ERROR("Failed to allocate buffer!");
@@ -146,7 +146,7 @@ static uc_value_t * u_crng_hex(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
 
-    char * out_buf = malloc(length);
+    char * out_buf = malloc(length + 1);
     if (out_buf == NULL) {
         fclose(urandom);
         ERROR("Failed to allocate buffer!");

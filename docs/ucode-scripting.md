@@ -129,6 +129,10 @@ See [base-api.md](base-api.md) for parameter structures.
 - string BASE32.encode(string input)
 - string BASE32.decode(string base32)
 
+### BASE64
+- string BASE64.encode(string input)
+- string BASE64.decode(string base64)
+
 ## C API Parameter Errors
 
 If a plugin passes invalid parameters to a C API function, an exception will be raised.

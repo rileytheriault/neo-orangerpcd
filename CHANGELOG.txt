@@ -189,4 +189,6 @@
 
 72. Improved base64 encoding & decoding. Added base64 functionality to ucode C API. (commit 0c022d7)
 
-73. Improved base32 functionality for TOTP authentication
+73. Improved base32 functionality for TOTP authentication. (commit 08914b0)
+
+74. Small bug fixes.

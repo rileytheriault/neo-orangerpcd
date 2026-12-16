@@ -42,11 +42,13 @@ static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ct
 
     char expected_totp[16] = { 0 };
     if (totp_generate_hmac_sha1(decoded_secret, decoded_len, time_step, 6, expected_totp, sizeof(expected_totp)) != 0) {
+        free(decoded_secret);
         ERROR("Failed to generate expected TOTP!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to generate expected TOTP!");
         return 1;
     }
     if (strcmp(current_totp, expected_totp) != 0) {
+        free(decoded_secret);
         ERROR("Provided TOTP does not match expected TOTP for given secret!\n");
         orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_INVALID_PARAMS, "Provided TOTP does not match expected TOTP for given secret!");
         return 1;

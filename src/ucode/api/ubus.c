@@ -14,13 +14,11 @@
 #include <libubox/blobmsg_json.h>
 
 #include "blobpack/orange_blob.h"
-#include "blobpack/orange_blob_debug.h"
 #include "blobpack/orange_blob_json.h"
 #include "ucode/orange_ucode.h"
 
 #include "utils/internal.h"
 #include "ucode/orange_ucpolicy.h"
-#include "utils/crypto/sha256.h"
 
 struct ubus_result_data {
     struct orange_blob blob;
@@ -29,13 +27,13 @@ struct ubus_result_data {
 // ReSharper disable once CppParameterMayBeConstPtrOrRef
 static void _ubus_cb(struct ubus_request * request, int type, // ReSharper disable once CppParameterMayBeConstPtrOrRef
                      struct blob_attr * message) {
-    if (request == NULL || message == NULL) {
+    if (request == NULL) {
         return;
     }
-
     struct ubus_result_data * res = (struct ubus_result_data *)(request->priv);
-
-    if (orange_blob_init(&res->blob, 0) != 0) {
+    if (message == NULL) {
+        const orange_blob_offset_t table = orange_blob_open_table(&res->blob);
+        orange_blob_close_table(&res->blob, table);
         return;
     }
 
@@ -133,6 +131,13 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
     msg_data = b.head;
 
     struct ubus_result_data result = { 0 };
+    if (orange_blob_init(&result.blob, 0) != 0) {
+        blob_buf_free(&b);
+        ubus_free(context);
+        ERROR("Failed to init blob buffer!\n");
+        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to init blob buffer!");
+        return NULL;
+    }
     ret = ubus_invoke(context, id, method, msg_data, _ubus_cb, &result, UBUS_TIMEOUT);
 
     blob_buf_free(&b);
@@ -145,20 +150,16 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
         return NULL;
     }
 
-    if (result.blob.buffer != NULL) {
-        uc_value_t * res = NULL;
-        if (orange_ucode_blob_field_to_ucv(vm, orange_blob_field_first_child(orange_blob_head(&result.blob)), &res) != 0) {
-            orange_blob_free(&blob);
-            ERROR("Failed to convert JSON blob to ucode value!\n");
-            uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert JSON blob to ucode value!");
-            return NULL;
-        }
-        orange_blob_free(&blob);
-
-        return res;
+    uc_value_t * res = NULL;
+    if (orange_ucode_blob_field_to_ucv(vm, orange_blob_field_first_child(orange_blob_head(&result.blob)), &res) != 0) {
+        orange_blob_free(&result.blob);
+        ERROR("Failed to convert JSON blob to ucode value!\n");
+        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert JSON blob to ucode value!");
+        return NULL;
     }
+    orange_blob_free(&result.blob);
 
-    return ucv_boolean_new(true);
+    return res;
 }
 
 void orange_ucode_publish_ubus_api(uc_vm_t * vm) {
