@@ -37,8 +37,8 @@
 #include "rpc/orange.h"
 #include "rpc/json_rpc.h"
 
-#include "utils/internal.h"
-#include "utils/crypto/sha256.h"
+#include "internal.h"
+#include "../../include/crypto/sha256.h"
 
 #include "blobpack/orange_blob_json_enc.h"
 #include "blobpack/orange_blob_json_dec.h"
@@ -160,7 +160,8 @@ static int _orange_srv_ws_client_new(struct orange_srv_ws_client ** out) {
 
 		return -1;
 	}
-	self->rx_buffer_start = 0;
+	self->rx_buffer_pos = self->rx_buffer;
+	self->rx_buffer_end = self->rx_buffer + ORANGE_WS_CLIENT_RX_BUFFER_SIZE;
 
 	self->rx_window_tracker = 0;
 	self->rx_window_tracker_last_reset = 0;
@@ -529,8 +530,8 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			pthread_mutex_lock(&client->lock);
 
-			if (client->rx_buffer_start + length >= ORANGE_WS_CLIENT_RX_BUFFER_SIZE) {
-				client->rx_buffer_start = 0;
+			if (client->rx_buffer_pos + length >= client->rx_buffer_end) {
+				client->rx_buffer_pos = client->rx_buffer;
 
 				pthread_mutex_unlock(&client->lock);
 
@@ -549,7 +550,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 				}
 
 				error_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;
-				orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_MESSAGE_TOO_LARGE);
+				orange_blob_add_jsonrpc_error(&error_response->message.buf, JSONRPC_ERROR_MESSAGE_TOO_LARGE);
 
 				if (orange_jsonrpc_response_complete(error_response) != 0) {
 					ERROR("Failed to complete new JSON-RPC error response for oversized message!\n");
@@ -572,10 +573,9 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			if (!lws_is_final_fragment(wsi)) {
 				TRACE("Received fragment of %zu bytes\n", length);
 
-				char * client_buffer_ptr = client->rx_buffer + client->rx_buffer_start;
-				memcpy(client_buffer_ptr, in, length);
-				client_buffer_ptr[length] = '\0';
-				client->rx_buffer_start += length;
+				memcpy(client->rx_buffer_pos, in, length);
+				client->rx_buffer_pos[length] = '\0';
+				client->rx_buffer_pos += length;
 
 				pthread_mutex_unlock(&client->lock);
 				break;
@@ -583,11 +583,10 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			TRACE("Received message of %zu bytes\n", length);
 
-			char * client_buffer_ptr = client->rx_buffer + client->rx_buffer_start;
-			memcpy(client_buffer_ptr, in, length);
-			client_buffer_ptr[length] = '\0';
-			const size_t json_length = client_buffer_ptr + length - client->rx_buffer;
-			client->rx_buffer_start = 0;
+			memcpy(client->rx_buffer_pos, in, length);
+			client->rx_buffer_pos[length] = '\0';
+			const size_t json_length = client->rx_buffer_pos + length - client->rx_buffer;
+			client->rx_buffer_pos = client->rx_buffer;
 
 			struct orange_message * incoming_message = NULL;
 
@@ -627,7 +626,7 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 				error_response->status = JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED;
 				const char * error_str = orange_blob_field_get_string(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)));
-				orange_blob_add_jsonrpc_error(&error_response->message->buf, JSONRPC_ERROR_CODE_PARSE_ERROR, error_str);
+				orange_blob_add_jsonrpc_error(&error_response->message.buf, JSONRPC_ERROR_CODE_PARSE_ERROR, error_str);
 
 				orange_message_delete(&incoming_message);
 
@@ -875,7 +874,7 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 		return -1;
 	}
 
-	const struct orange_message * message = response->message;
+	const struct orange_message * message = &response->message;
 
 	if (message->peer == 0) {
 		pthread_mutex_lock(&self->qlock);
@@ -1030,7 +1029,7 @@ static int _websocket_send_to(const orange_server_t server, const struct orange_
 
 	struct orange_srv_ws_frame * frame = NULL;
 
-	if (_orange_srv_ws_frame_new(&response->message->buf, &frame, response->flags) != 0) {
+	if (_orange_srv_ws_frame_new(&response->message.buf, &frame, response->flags) != 0) {
 		ERROR("Failed to create new websocket frame!\n");
 
 		pthread_mutex_unlock(&client->lock);

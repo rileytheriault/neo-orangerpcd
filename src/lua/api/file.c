@@ -15,8 +15,8 @@
 #include <unistd.h>
 
 #include "utils/base64.h"
-#include "utils/internal.h"
-#include "utils/crypto/sha256.h"
+#include "internal.h"
+#include "../../../include/crypto/sha256.h"
 
 // TODO: Rewrite this old code and implement a proper filesystem API
 static int l_file_write_fragment(lua_State * L){

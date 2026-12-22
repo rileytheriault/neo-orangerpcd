@@ -25,34 +25,26 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <fnmatch.h>
 #include <pthread.h>
-#include <sys/types.h>
-
-#include "utils/utype/list.h"
-#include "utils/utype/utils.h"
 
 #include "blobpack/orange_blob.h"
 
 #include "orange_acl.h"
 #include "orange_session.h"
+#include "orange_group.h"
 
 #include "utils/string.h"
-#include "utils/internal.h"
+#include "internal.h"
 
-struct orange_session_data {
-	struct avl_node avl;
-	struct orange_blob_field * attr;
-};
-
-int orange_session_init(struct orange_user * user, const uint64_t timeout_s, struct orange_session * self, const struct orange_string * sid) {
-	if (user == NULL || self == NULL || sid == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
+int orange_session_init(struct orange_session * self, struct orange_user /* nullable */ * user,
+						struct orange_group * /* nullable */ group, struct orange * ctx,
+						const uint64_t timeout_s, const struct orange_string /* nullable */ * sid) {
 	self->user = user;
-	memcpy(&self->sid, sid, sizeof(struct orange_string));
+	self->group = group;
+	self->ctx = ctx;
+	if (sid != NULL) {
+		memcpy(&self->sid, sid, sizeof(struct orange_string));
+	}
 
 	self->expires_at = (uint64_t)(time(NULL)) + timeout_s;
 	self->timeout = timeout_s;
@@ -67,84 +59,96 @@ void orange_session_free(struct orange_session * self) {
 		return;
 	}
 
+	pthread_mutex_lock(&self->lock);
+	pthread_mutex_lock(&self->user->active_session_lock);
+
 	free(self->sid.ptr);
 	self->sid.ptr = NULL;
 
+	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);
+	pthread_mutex_unlock(&self->user->active_session_lock);
 }
 
-int orange_session_access(struct orange_session * self, const char * scope, const char * object_name, const char * method_name, const char * permissions_required, bool * result) {
-	if (self == NULL || scope == NULL || object_name == NULL || method_name == NULL || permissions_required == NULL || result == NULL) {
-		ERROR("Param is null!\n");
+static int _check_group_access(struct orange_group * group, const char * scope, const char * object,
+							   const char * method, const char * permissions, bool * result) {
+	pthread_mutex_lock(&group->lock);
+
+	if (orange_acl_access(&group->permissions, scope, object, method, permissions, result) != 0) {
+		pthread_mutex_unlock(&group->lock);
 		return -1;
 	}
 
-	const size_t permissions_required_length = strlen(permissions_required);
-	if (permissions_required_length == 0) {
-		ERROR("Length of required permissions list is 0!\n");
+	pthread_mutex_unlock(&group->lock);
+	return 0;
+}
+
+static int _check_user_access(const struct orange_session * self, const char * scope, const char * object,
+						      const char * method, const char * permissions, bool * result) {
+	struct orange_user * user = self->user;
+	pthread_mutex_lock(&user->lock);
+
+	if (orange_acl_access(&user->permissions, scope, object, method, permissions, result) != 0) {
+		pthread_mutex_unlock(&user->lock);
 		return -1;
 	}
 
+	if (*result) {
+		goto success;
+	}
+
+	struct orange * ctx = self->ctx;
+	pthread_mutex_lock(&ctx->lock);
+	for (int i = 0; i < user->ngroups; ++i) {
+		const struct orange_group_id gid = { .gid = user->groups[i] };
+		size_t group_idx = 0;
+		if (orange_hashmap_find(&ctx->groups, &gid, &group_idx) != 0) {
+			continue;
+		}
+		struct orange_group * group = orange_hashmap_get_index_value(&ctx->groups, group_idx, struct orange_group);
+		if (_check_group_access(group, scope, object, method, permissions, result) != 0) {
+			pthread_mutex_unlock(&ctx->lock);
+			pthread_mutex_unlock(&user->lock);
+			return -1;
+		}
+		if (*result) {
+			break;
+		}
+	}
+	pthread_mutex_unlock(&ctx->lock);
+success:
+	pthread_mutex_unlock(&user->lock);
+	return 0;
+}
+
+int orange_session_access(struct orange_session * self, const char * scope, const char * object,
+						  const char * method, const char * permissions, bool * result) {
 	pthread_mutex_lock(&self->lock);
-	pthread_mutex_lock(&self->user->lock);
 
 	self->expires_at = (uint64_t)(time(NULL)) + self->timeout;
 
-	struct orange_acl * acl = NULL;
-	struct orange_acl_scope * acl_scope = NULL;
-
-	acl_scope = avl_find_element(&self->user->acl_scopes, scope, acl_scope, avl);
-
-	if (acl_scope == NULL) {
-		ERROR("Failed to find acl scope '%s'!\n", scope);
-		goto error;
-	}
-
-	uint8_t * matching_permissions = calloc(permissions_required_length, sizeof(uint8_t));
-
-	if (matching_permissions == NULL) {
-		ERROR("Failed to allocate memory on heap for matching permissions list!\n");
-		goto error;
-	}
-
-	memset(matching_permissions, 0x00, permissions_required_length);
-
-	uh_foreach_matching_acl(acl, &acl_scope->acls, object_name, method_name) {
-		const size_t acl_permissions_length = strlen(acl->perms);
-
-		if (acl_permissions_length == 0) {
-			ERROR("acl permissions list length for method %s from object %s is 0!\n", method_name, object_name);
-			continue;
+	if (self->group != NULL) {
+		if (_check_group_access(self->group, scope, object, method, permissions, result) != 0) {
+			goto error;
 		}
-
-		for (size_t required_permission_index = 0; required_permission_index < permissions_required_length; ++required_permission_index) {
-			for (size_t acl_permission_index = 0; acl_permission_index < acl_permissions_length; ++acl_permission_index) {
-				if (permissions_required[required_permission_index] == acl->perms[acl_permission_index]) {
-					matching_permissions[required_permission_index] = 0x01;
-					break;
-				}
-			}
-		}
-	}
-
-	for (size_t required_permission_index = 0; required_permission_index < permissions_required_length; ++required_permission_index) {
-		if (matching_permissions[required_permission_index] == 0x00) {
-			free(matching_permissions);
-			*result = false;
+		if (*result) {
 			goto success;
 		}
 	}
 
-	free(matching_permissions);
+	if (self->user != NULL) {
+		if (_check_user_access(self, scope, object, method, permissions, result) != 0) {
+			goto error;
+		}
+		goto success;
+	}
 
-	*result = true;
+	*result = false;
 
 success:
-	pthread_mutex_unlock(&self->user->lock);
 	pthread_mutex_unlock(&self->lock);
 	return 0;
 error:
-	pthread_mutex_unlock(&self->user->lock);
 	pthread_mutex_unlock(&self->lock);
 	return -1;
 }
@@ -157,45 +161,74 @@ bool orange_session_expired(struct orange_session * self) {
 	return current_timestamp >= expires_at;
 }
 
-void orange_session_to_blob(struct orange_session * self, struct orange_blob * blob) {
-	pthread_mutex_lock(&self->lock);
-	pthread_mutex_lock(&self->user->lock);
-
-	const orange_blob_offset_t table = orange_blob_open_table(blob);
-	orange_blob_put_string(blob, "username");
-	orange_blob_put_string(blob, self->user->username.ptr);
-	orange_blob_put_string(blob, "acls");
-	const orange_blob_offset_t acls_table = orange_blob_open_table(blob);
-
-	struct orange_acl_scope * acl_scope = NULL;
-	struct orange_acl_scope * temp_acl_scope = NULL;
-    avl_for_each_element_safe(&self->user->acl_scopes, acl_scope, avl, temp_acl_scope) {
-		orange_blob_put_string(blob, acl_scope->avl.key);
-		const orange_blob_offset_t scope_table = orange_blob_open_table(blob);
-
-    	struct orange_acl * acl = NULL;
-    	struct orange_acl * temp_acl = NULL;
-        avl_for_each_element(&acl_scope->acls, acl, avl){
-			orange_blob_put_string(blob, acl->avl.key);
-			const orange_blob_offset_t acl_table = orange_blob_open_table(blob);
-
-			orange_blob_put_string(blob, "object");
-			orange_blob_put_string(blob, acl->object);
-			orange_blob_put_string(blob, "method");
-			orange_blob_put_string(blob, acl->function);
-			orange_blob_put_string(blob, "perms");
-			orange_blob_put_string(blob, acl->perms);
-
-			orange_blob_close_table(blob, acl_table);
+static void _user_groups_to_blob(const struct orange_session * self, struct orange_blob * blob) {
+	orange_blob_put_string(blob, "groups");
+	const orange_blob_offset_t array = orange_blob_open_array(blob);
+	const struct orange_user * user = self->user;
+	struct orange * ctx = self->ctx;
+	pthread_mutex_lock(&ctx->lock);
+	for (int i = 0; i < user->ngroups; ++i) {
+		const struct orange_group_id gid = { .gid = user->groups[i] };
+		size_t group_idx = 0;
+		if (orange_hashmap_find(&ctx->groups, &gid, &group_idx) != 0) {
+			continue;
 		}
-
-		orange_blob_close_table(blob, scope_table);
-    }
-
-	orange_blob_close_table(blob, acls_table);
-	orange_blob_close_table(blob, table);
-
-	pthread_mutex_unlock(&self->user->lock);
-	pthread_mutex_unlock(&self->lock);
+		struct orange_group * group = orange_hashmap_get_index_value(&ctx->groups, group_idx, struct orange_group);
+		pthread_mutex_lock(&group->lock);
+		const orange_blob_offset_t group_table = orange_blob_open_table(blob);
+		orange_blob_put_string(blob, "gid");
+		orange_blob_put_i32(blob, group->gid);
+		orange_blob_put_string(blob, "group_name");
+		orange_blob_put_string(blob, group->group_name);
+		orange_blob_put_string(blob, "acls");
+		const orange_blob_offset_t acls_table = orange_blob_open_table(blob);
+		orange_acl_to_blob(&group->permissions, blob);
+		orange_blob_close_table(blob, acls_table);
+		orange_blob_close_table(blob, group_table);
+		pthread_mutex_unlock(&group->lock);
+	}
+	pthread_mutex_unlock(&ctx->lock);
+	orange_blob_close_array(blob, array);
 }
 
+void orange_session_to_blob(struct orange_session * self, struct orange_blob * blob) {
+	pthread_mutex_lock(&self->lock);
+
+	const orange_blob_offset_t table = orange_blob_open_table(blob);
+	orange_blob_put_string(blob, "user");
+	if (self->user != NULL) {
+		pthread_mutex_lock(&self->user->lock);
+		const orange_blob_offset_t user_table = orange_blob_open_table(blob);
+		orange_blob_put_string(blob, "username");
+		orange_blob_put_string(blob, self->user->username.ptr);
+		orange_blob_put_string(blob, "acls");
+		const orange_blob_offset_t acls_table = orange_blob_open_table(blob);
+		orange_acl_to_blob(&self->user->permissions, blob);
+		orange_blob_close_table(blob, acls_table);
+		_user_groups_to_blob(self, blob);
+		orange_blob_close_table(blob, user_table);
+		pthread_mutex_unlock(&self->user->lock);
+	} else {
+		orange_blob_put_null(blob);
+	}
+	orange_blob_put_string(blob, "group");
+	if (self->group != NULL) {
+		pthread_mutex_lock(&self->group->lock);
+		const orange_blob_offset_t group_table = orange_blob_open_table(blob);
+		orange_blob_put_string(blob, "gid");
+		orange_blob_put_i32(blob, self->group->gid);
+		orange_blob_put_string(blob, "group_name");
+		orange_blob_put_string(blob, self->group->group_name);
+		orange_blob_put_string(blob, "acls");
+		const orange_blob_offset_t acls_table = orange_blob_open_table(blob);
+		orange_acl_to_blob(&self->group->permissions, blob);
+		orange_blob_close_table(blob, acls_table);
+		orange_blob_close_table(blob, group_table);
+		pthread_mutex_unlock(&self->group->lock);
+	} else {
+		orange_blob_put_null(blob);
+	}
+	orange_blob_close_table(blob, table);
+
+	pthread_mutex_unlock(&self->lock);
+}

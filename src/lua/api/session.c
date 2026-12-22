@@ -11,7 +11,7 @@
 #include <lauxlib.h>
 
 #include "utils/string.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 static struct orange_session * l_get_session_ptr(lua_State * L){
     lua_getglobal(L, "SESSION");

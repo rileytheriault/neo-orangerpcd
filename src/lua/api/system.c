@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <sys/reboot.h>
 
-#include "utils/internal.h"
+#include "internal.h"
 
 static int l_system_reboot(lua_State * L) {
     const pid_t pid = fork();

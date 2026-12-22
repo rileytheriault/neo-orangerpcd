@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_blob_debug.h"
+#include "blobpack/orange_blob_debug.h"
 
 #include <stdio.h>
 

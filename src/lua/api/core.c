@@ -16,7 +16,7 @@
 #include <bits/signum.h>
 
 #include "utils/base64.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 static int l_core_fork_shell(lua_State *L){
 	const char *cmd = luaL_checkstring(L, 1);

@@ -108,6 +108,10 @@ See [base-api.md](base-api.md) for parameter structures.
 - string JSON.encode((object | array) in)
 - any JSON.decode(string json)
 
+### SESSION
+- object SESSION.get()
+- boolean SESSION.access(string scope, string object, string method, string permissions)
+
 ### SYSTEM
 - bool SYSTEM.reboot()
 

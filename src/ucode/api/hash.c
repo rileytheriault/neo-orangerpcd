@@ -6,13 +6,13 @@
 #include "hash.h"
 
 #include "ucode/orange_ucpolicy.h"
-#include "utils/internal.h"
+#include "internal.h"
 
-#include "utils/crypto/md5.h"
-#include "utils/crypto/sha1.h"
-#include "utils/crypto/sha256.h"
-#include "utils/crypto/hmac_sha1.h"
-#include "utils/crypto/hmac_sha256.h"
+#include "crypto/md5.h"
+#include "crypto/sha1.h"
+#include "crypto/sha256.h"
+#include "crypto/hmac_sha1.h"
+#include "crypto/hmac_sha256.h"
 
 static uc_value_t * u_hash_md5(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {

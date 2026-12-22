@@ -9,8 +9,8 @@
 #include "ucode/orange_ucobject.h"
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
-#include "utils/internal.h"
-#include "utils/crypto/sha256.h"
+#include "internal.h"
+#include "../../include/crypto/sha256.h"
 
 int orange_ucexception_init(struct orange_ucexception * exception, const size_t buffer_size) {
     exception->buffer_size = buffer_size > 512 ? buffer_size : 512;

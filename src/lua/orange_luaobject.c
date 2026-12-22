@@ -42,7 +42,7 @@
 #include "api/uci.h"
 #include "api/iwinfo.h"
 
-#include "utils/internal.h"
+#include "internal.h"
 #include "orange_lua.h"
 #include "api/system.h"
 

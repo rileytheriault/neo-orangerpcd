@@ -15,7 +15,7 @@
 #include "shared/iwinfo.h"
 
 #include "lua/orange_lua.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 static int l_iwinfo_devices(lua_State * L) {
     pthread_mutex_lock(&g_iwinfo_lock);

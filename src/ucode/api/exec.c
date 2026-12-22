@@ -13,8 +13,8 @@
 #include "ucode/orange_ucode.h"
 #include "ucode/orange_ucpolicy.h"
 
-#include "utils/internal.h"
-#include "utils/crypto/sha256.h"
+#include "internal.h"
+#include "../../../include/crypto/sha256.h"
 
 static uc_value_t * u_exec_run(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {

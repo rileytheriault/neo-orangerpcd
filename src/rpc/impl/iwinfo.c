@@ -13,7 +13,7 @@
 
 #include "shared/iwinfo.h"
 #include "orange_rpc_impl.h"
-#include "utils/crypto/sha256.h"
+#include "../../../include/crypto/sha256.h"
 
 static int r_iwinfo_devices(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                             const struct orange_blob_field * args, struct orange_blob * blob) {

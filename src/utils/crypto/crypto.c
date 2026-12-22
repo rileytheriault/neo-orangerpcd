@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "crypto.h"
+#include "crypto/crypto.h"
 
 #include "stdint.h"
 

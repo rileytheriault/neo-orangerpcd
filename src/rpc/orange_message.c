@@ -25,30 +25,20 @@
 
 #include "orange_message.h"
 
-#include "utils/internal.h"
+#include "internal.h"
 
 int orange_message_new(struct orange_message ** out) {
-	if (out == NULL) {
-		ERROR("Param was null!\n");
-		return -1;
-	}
-
 	struct orange_message * self = calloc(1, sizeof(struct orange_message));
-
 	if (self == NULL) {
 		ERROR("Failed to allocate new orange_message!\n");
 		return -1;
 	}
-
 	if (orange_blob_init(&self->buf, 0) != 0) {
 		ERROR("Blob init failed!\n");
 		return -1;
 	}
-
 	INIT_LIST_HEAD(&self->list);
-
 	*out = self;
-
 	return 0;
 }
 
@@ -56,9 +46,18 @@ void orange_message_delete(struct orange_message ** self) {
 	if (self == NULL || *self == NULL) {
 		return;
 	}
-
 	orange_blob_free(&(*self)->buf);
-
 	free(*self);
 	*self = NULL;
+}
+
+int orange_message_init(struct orange_message * self) {
+	if (orange_blob_init(&self->buf, 0) != 0) {
+		ERROR("Blob init failed!\n");
+		return -1;
+	}
+	INIT_LIST_HEAD(&self->list);
+	return 0;
+
+
 }

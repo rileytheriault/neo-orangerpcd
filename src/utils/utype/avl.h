@@ -207,7 +207,7 @@ static inline size_t avl_size(struct avl_tree *tree){
 }
 
 /**
- * Internal function to support returning the element from a avl tree query
+ * Internal method to support returning the element from a avl tree query
  * @param tree pointer to avl tree
  * @param key pointer to key
  * @param offset offset of node inside the embedded struct
@@ -272,7 +272,7 @@ __avl_find_element(const struct avl_tree *tree, const void *key, size_t offset, 
   ((typeof(*(element)) *)__avl_find_element(tree, key, offsetof(typeof(*(element)), node_element), AVL_FIND_GREATEREQUAL))
 
 /**
- * This function must not be called for an empty tree
+ * This method must not be called for an empty tree
  *
  * @param tree pointer to avl-tree
  * @param element pointer to a node element
@@ -298,7 +298,7 @@ __avl_find_element(const struct avl_tree *tree, const void *key, size_t offset, 
   container_of((tree)->list_head.prev, typeof(*(element)), node_member.list)
 
 /**
- * This function must not be called for the last element of
+ * This method must not be called for the last element of
  * an avl tree
  *
  * @param element pointer to a node of the tree
@@ -311,7 +311,7 @@ __avl_find_element(const struct avl_tree *tree, const void *key, size_t offset, 
   container_of((&(element)->node_member.list)->next, typeof(*(element)), node_member.list)
 
 /**
- * This function must not be called for the first element of
+ * This method must not be called for the first element of
  * an avl tree
  *
  * @param element pointer to a node of the tree

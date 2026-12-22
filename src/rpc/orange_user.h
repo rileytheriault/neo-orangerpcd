@@ -25,13 +25,22 @@
 #ifndef ORANGERPCD_ORANGE_USER_H
 #define ORANGERPCD_ORANGE_USER_H
 
+#include <grp.h>
+#include <uci.h>
 #include <pthread.h>
+
+#include "orange_acl.h"
 #include "utils/string.h"
+#include "utils/hashmap.h"
 #include "utils/utype/avl.h"
 
 struct orange_user {
 	struct orange_string username;
-	struct avl_tree acl_scopes;
+	struct orange_acl permissions;
+	gid_t * groups;
+	int ngroups;
+
+	bool allow_login;
 
 	bool has_totp;
 	uint32_t totp_time_step;
@@ -44,6 +53,10 @@ struct orange_user {
 
 int orange_user_init(struct orange_user * self, const struct orange_string * username);
 void orange_user_free(struct orange_user * self);
+
+int orange_user_load_config(struct orange_user * self, const struct uci_section * section, const char * acl_directory);
+
+int orange_user_add_groups(struct orange_user * self, const struct orange_hashmap * loaded_groups);
 
 int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory);
 int orange_user_add_totp(struct orange_user * self, const char * totp_secret, uint32_t time_step);

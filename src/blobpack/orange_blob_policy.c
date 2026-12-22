@@ -3,11 +3,11 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_blob_policy.h"
+#include "blobpack/orange_blob_policy.h"
 
 #include <string.h>
 
-#include "utils/internal.h"
+#include "internal.h"
 
 int orange_blob_field_parse_array_values(const struct orange_blob_field * array, struct orange_blob_policy * policy, const size_t policy_size) {
 	if (array == NULL || policy == NULL || policy_size == 0) {

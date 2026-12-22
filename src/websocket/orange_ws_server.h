@@ -43,7 +43,8 @@ struct orange_srv_ws_client {
     struct lws * wsi;
 
     char * rx_buffer;
-    size_t rx_buffer_start;
+    char * rx_buffer_end;
+    char * rx_buffer_pos;
 
     bool disconnect;
 

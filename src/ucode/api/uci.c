@@ -10,7 +10,7 @@
 
 #include "ucode/orange_ucpolicy.h"
 #include "ucode/orange_ucode.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 static uc_value_t * u_uci_configs(uc_vm_t * vm, const size_t nargs) {
     if (orange_ucpolicy_check_args("UCI.configs", vm, nargs, NULL, 0) != 0) {

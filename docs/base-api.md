@@ -728,7 +728,7 @@ Result format:
 ## /juci/ping
 
 ### /juci/ping send
-Useful for keeping the websocket connection alive and checking if the router is still reachable.
+Useful for checking if the router is still reachable.
 
 Request arguments format:
 ```json

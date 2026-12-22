@@ -6,77 +6,58 @@
 
 #include "stdarg.h"
 
-#include "utils/internal.h"
+#include "internal.h"
 
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
-    if (out == NULL) {
-        ERROR("Param is null!\n");
-        return -1;
-    }
-
-    struct orange_jsonrpc_response * response = calloc(1, sizeof(struct orange_jsonrpc_response));
-
-    if (response == NULL) {
+    struct orange_jsonrpc_response * self = calloc(1, sizeof(struct orange_jsonrpc_response));
+    if (self == NULL) {
         ERROR("Failed to allocate new jsonrpc response!\n");
         return -1;
     }
 
-    response->message = NULL;
-
-    if (orange_message_new(&response->message) != 0) {
-        ERROR("Failed to create new response message!\n");
-
-        free(response);
-
+    if (orange_blob_init(&self->message.buf, 0) != 0) {
+        free(self);
+        ERROR("Failed to initialize response blob!\n");
         return -1;
     }
 
-    response->response_table = 0;
-    response->status = JSONRPC_RESPONSE_STATUS_UNINITIALIZED;
-    response->flags = JSONRPC_RESPONSE_FLAGS_NONE;
+    self->response_table = 0;
+    self->status = JSONRPC_RESPONSE_STATUS_UNINITIALIZED;
+    self->flags = JSONRPC_RESPONSE_FLAGS_NONE;
 
-    *out = response;
+    *out = self;
 
     return 0;
 }
 
-void orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self) {
-    if (self == NULL || *self == NULL) {
+void orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** _self) {
+    if (_self == NULL || *_self == NULL) {
         return;
     }
 
-    if ((*self)->status != JSONRPC_RESPONSE_STATUS_COMPLETED && (*self)->status != JSONRPC_RESPONSE_STATUS_ERROR) {
+    struct orange_jsonrpc_response * self = *_self;
+
+    if (self->status != JSONRPC_RESPONSE_STATUS_COMPLETED && self->status != JSONRPC_RESPONSE_STATUS_ERROR) {
         ERROR("Deleting incomplete JSON-RPC response!\n");
     }
 
-    (*self)->response_table = 0;
-    (*self)->status = JSONRPC_RESPONSE_STATUS_DELETED;
+    self->response_table = 0;
+    self->status = JSONRPC_RESPONSE_STATUS_DELETED;
 
-    orange_message_delete(&(*self)->message);
-    (*self)->message = NULL;
+    orange_blob_free(&self->message.buf);
 
-    free(*self);
-    *self = NULL;
+    free(self);
+    *_self = NULL;
 }
 
 int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, const uint64_t peer_id) {
-    if (self == NULL) {
-        ERROR("Self is null!\n");
-        return -1;
-    }
-
     if (self->status != JSONRPC_RESPONSE_STATUS_UNINITIALIZED) {
         ERROR("Response has already been initialized!\n");
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
         return -1;
     }
 
-    struct orange_message * message = self->message;
-    if (message == NULL) {
-        ERROR("Underlying message is null!\n");
-        self->status = JSONRPC_RESPONSE_STATUS_ERROR;
-        return -1;
-    }
+    struct orange_message * message = &self->message;
 
     message->peer = peer_id;
 
@@ -98,24 +79,12 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, co
 }
 
 int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, const uint32_t request_id) {
-    if (self == NULL) {
-        ERROR("Self is null!\n");
-        return -1;
-    }
-
     if (self->status != JSONRPC_RESPONSE_STATUS_INITIALIZED) {
         ERROR("JSON-RPC response not properly initialized!\n");
         return -1;
     }
 
-    struct orange_message * message = self->message;
-    if (message == NULL) {
-        ERROR("Underlying message is null!\n");
-
-        self->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
-        return -1;
-    }
+    struct orange_message * message = &self->message;
 
     orange_blob_put_string(&message->buf, "id");
     orange_blob_put_u32(&message->buf, request_id);
@@ -127,30 +96,16 @@ int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, con
 }
 
 int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
-    if (self == NULL) {
-        ERROR("Self is null!\n");
-        return -1;
-    }
-
     if (self->status != JSONRPC_RESPONSE_STATUS_ENUMERATED && self->status != JSONRPC_RESPONSE_STATUS_ENUMERATION_SKIPPED) {
         ERROR("JSON-RPC response not properly enumerated!\n");
         return -1;
     }
 
-    const struct orange_message * message = self->message;
-    if (message == NULL || message->buf.buffer == NULL) {
-        ERROR("Underlying message is null!\n");
-
-        self->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
-        return -1;
-    }
+    const struct orange_message * message = &self->message;
 
     if (self->response_table == ORANGE_BLOB_INVALID_OFFSET) {
-        ERROR("Response table is null!\n");
-
+        ERROR("Response table is invalid!\n");
         self->status = JSONRPC_RESPONSE_STATUS_ERROR;
-
         return -1;
     }
 

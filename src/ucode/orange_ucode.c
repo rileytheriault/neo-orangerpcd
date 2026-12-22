@@ -7,7 +7,7 @@
 
 #include <errno.h>
 
-#include "utils/internal.h"
+#include "internal.h"
 
 int orange_ucode_ucv_to_blob(struct uc_value * val, struct orange_blob * blob) {
     switch (ucv_type(val)) {

@@ -68,8 +68,7 @@
 #include "blobpack/orange_blob.h"
 
 struct orange_jsonrpc_response {
-    struct list_head list;
-    struct orange_message * message;
+    struct orange_message message;
     orange_blob_offset_t response_table;
     uint32_t id;
     uint8_t status;
@@ -77,7 +76,7 @@ struct orange_jsonrpc_response {
 };
 
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out);
-void orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** self);
+void orange_jsonrpc_response_delete(struct orange_jsonrpc_response ** _self);
 
 int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, uint64_t peer_id);
 int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, uint32_t request_id);

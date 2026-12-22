@@ -4,7 +4,7 @@
 // Code based off the RFC 6234 specification
 //
 
-#include "hmac_sha256.h"
+#include "../../../include/crypto/hmac_sha256.h"
 
 #define INNER_PADDING_CONSTANT (uint8_t)(0x36)
 #define OUTER_PADDING_CONSTANT (uint8_t)(0x5c)

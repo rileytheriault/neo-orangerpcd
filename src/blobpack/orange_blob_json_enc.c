@@ -3,14 +3,13 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_blob_json_enc.h"
+#include "blobpack/orange_blob_json_enc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "orange_blob_field.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 struct json_buffer {
     char * buffer;

@@ -10,8 +10,8 @@
 #include "ucode/orange_ucexception.h"
 #include "utils/base32.h"
 #include "utils/build.h"
-#include "utils/crypto/sha256.h"
-#include "utils/crypto/totp.h"
+#include "crypto/sha256.h"
+#include "crypto/totp.h"
 
 static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
                              const struct orange_blob_field * args, struct orange_blob * blob) {
@@ -42,6 +42,7 @@ static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ct
 
     char expected_totp[16] = { 0 };
     if (totp_generate_hmac_sha1(decoded_secret, decoded_len, time_step, 6, expected_totp, sizeof(expected_totp)) != 0) {
+        sha256_explicit_bzero(decoded_secret, decoded_len);
         free(decoded_secret);
         ERROR("Failed to generate expected TOTP!\n");
         orange_blob_add_jsonrpc_error(blob, -1, "Failed to generate expected TOTP!");
@@ -58,16 +59,16 @@ static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ct
     struct orange_blob uci_modifications = { 0 };
 
     pthread_mutex_lock(&ctx->lock);
-
     size_t user_idx = 0;
     if (orange_hashmap_find(&ctx->users, &username_str, &user_idx) != 0) {
-        free(decoded_secret);
         pthread_mutex_unlock(&ctx->lock);
+        sha256_explicit_bzero(decoded_secret, decoded_len);
+        free(decoded_secret);
         orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_USER_NOT_FOUND);
         return 1;
     }
-
     struct orange_user * user = orange_hashmap_get_index_value(&ctx->users, user_idx, struct orange_user);
+    pthread_mutex_unlock(&ctx->lock);
     if (strcmp(user->username.ptr, session->user->username.ptr) == 0) {
         goto access_ok;
     }
@@ -80,7 +81,6 @@ static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ct
 access_ok:
     if (orange_blob_init(&uci_modifications, 0) != 0) {
         free(decoded_secret);
-        pthread_mutex_unlock(&ctx->lock);
         ERROR("Failed to initialize blob!\n");
         return -1;
     }
@@ -95,8 +95,8 @@ access_ok:
     const int snprintf_ret = snprintf(time_step_str, sizeof(time_step_str), "%u", time_step);
     if (snprintf_ret < 0 || snprintf_ret >= sizeof(time_step_str)) {
         orange_blob_free(&uci_modifications);
+        sha256_explicit_bzero(decoded_secret, decoded_len);
         free(decoded_secret);
-        pthread_mutex_unlock(&ctx->lock);
         ERROR("Failed to format time step!\n");
         return -1;
     }
@@ -105,34 +105,33 @@ access_ok:
     orange_blob_put_field(&uci_modifications, policy[1].value);
     orange_blob_close_table(&uci_modifications, section_table);
     orange_blob_close_table(&uci_modifications, config_table);
-    
+
     const int ret = orange_uci_modify_sections("orange",
         orange_blob_offset_to_field(&uci_modifications, config_table),
         true, true, session);
     orange_blob_free(&uci_modifications);
     if (ret > 0) {
+        sha256_explicit_bzero(decoded_secret, decoded_len);
         free(decoded_secret);
-        pthread_mutex_unlock(&ctx->lock);
         return -1;
         ERROR("No uci access to the 'orange' uci config! Can't set totp!\n");
     }
 
     if (ret < 0) {
+        sha256_explicit_bzero(decoded_secret, decoded_len);
         free(decoded_secret);
-        pthread_mutex_unlock(&ctx->lock);
         ERROR("Failed to modify uci config!\n");
         return -1;
     }
 
     if (orange_uci_commit("orange", true, session) != 0) {
+        sha256_explicit_bzero(decoded_secret, decoded_len);
         free(decoded_secret);
-        pthread_mutex_unlock(&ctx->lock);
         ERROR("Failed to commit uci config!\n");
         return -1;
     }
 
     pthread_mutex_lock(&user->lock);
-
     user->has_totp = true;
     user->totp_time_step = time_step;
     if (user->totp_secret != NULL) {
@@ -142,9 +141,7 @@ access_ok:
     }
     user->totp_secret = decoded_secret;
     user->totp_secret_len = decoded_len;
-
     pthread_mutex_unlock(&user->lock);
-    pthread_mutex_unlock(&ctx->lock);
 
     orange_blob_put_string(blob, "result");
     const orange_blob_offset_t res_table = orange_blob_open_table(blob);
@@ -154,8 +151,8 @@ access_ok:
 
     return 0;
 bad_access:
+    sha256_explicit_bzero(decoded_secret, decoded_len);
     free(decoded_secret);
-    pthread_mutex_unlock(&ctx->lock);
     orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_ACCESS_DENIED);
     return 1;
 }
@@ -184,8 +181,9 @@ static int r_orange_remove_totp(const struct orange_rpc_id * id, struct orange *
         orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_USER_NOT_FOUND);
         return 1;
     }
-
     struct orange_user * user = orange_hashmap_get_index_value(&ctx->users, user_idx, struct orange_user);
+    pthread_mutex_unlock(&ctx->lock);
+
     if (strcmp(user->username.ptr, session->user->username.ptr) == 0) {
         goto access_ok;
     }
@@ -198,11 +196,8 @@ static int r_orange_remove_totp(const struct orange_rpc_id * id, struct orange *
 access_ok:
     if (orange_blob_init(&uci_modifications, 0) != 0) {
         ERROR("Failed to initialize blob!\n");
-        pthread_mutex_unlock(&user->lock);
-        pthread_mutex_unlock(&ctx->lock);
         return -1;
     }
-
     {
         const orange_blob_offset_t config_table = orange_blob_open_table(&uci_modifications);
         orange_blob_put_field(&uci_modifications, policy[0].value);
@@ -216,15 +211,13 @@ access_ok:
             orange_blob_offset_to_field(&uci_modifications, config_table),
             true, true, session);
         if (ret > 0) {
-            ERROR("No uci access to the 'orange' uci config! Can't disable totp for user %s!\n", username);
             orange_blob_free(&uci_modifications);
-            pthread_mutex_unlock(&ctx->lock);
+            ERROR("No uci access to the 'orange' uci config! Can't disable totp for user %s!\n", username);
             return -1;
         }
 
         if (ret < 0) {
             orange_blob_free(&uci_modifications);
-            pthread_mutex_unlock(&ctx->lock);
             return -1;
         }
     }
@@ -241,29 +234,24 @@ access_ok:
         const int ret = orange_uci_delete_sections("orange",
             orange_blob_offset_to_field(&uci_modifications, config_table), session);
         if (ret > 0) {
-            ERROR("No uci access to the 'orange' uci config! Can't remove totp for user %s!\n", username);
             orange_blob_free(&uci_modifications);
-            pthread_mutex_unlock(&ctx->lock);
+            ERROR("No uci access to the 'orange' uci config! Can't remove totp for user %s!\n", username);
             return -1;
         }
 
         if (ret < 0) {
-            ERROR("Failed to modify uci config!\n");
             orange_blob_free(&uci_modifications);
-            pthread_mutex_unlock(&ctx->lock);
+            ERROR("Failed to modify uci config!\n");
             return -1;
         }
     }
-
     orange_blob_free(&uci_modifications);
-
     if (orange_uci_commit("orange", true, session) != 0) {
         ERROR("Failed to commit uci config!\n");
-        pthread_mutex_unlock(&user->lock);
-        pthread_mutex_unlock(&ctx->lock);
         return -1;
     }
 
+    pthread_mutex_lock(&user->lock);
     user->has_totp = false;
     user->totp_time_step = 0;
     if (user->totp_secret != NULL) {
@@ -272,9 +260,7 @@ access_ok:
         user->totp_secret = NULL;
     }
     user->totp_secret = 0;
-
     pthread_mutex_unlock(&user->lock);
-    pthread_mutex_unlock(&ctx->lock);
 
     const orange_blob_offset_t res_table = orange_blob_check_open_table(blob, "result", res_table, error);
     orange_blob_check_put_bool(blob, "success", true, error);
@@ -282,7 +268,6 @@ access_ok:
 
     return 0;
 bad_access:
-    pthread_mutex_unlock(&ctx->lock);
     orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_ACCESS_DENIED);
     return 1;
 error:
@@ -318,6 +303,7 @@ static int r_orange_generate_totp_secret(const struct orange_rpc_id * id, struct
 
     const orange_blob_offset_t res_table = orange_blob_check_open_table(blob, "result", res_table, error);
     orange_blob_check_put_string(blob, "secret", base32, error);
+    sha256_explicit_bzero(base32, base32_len);
     free(base32);
     orange_blob_close_table(blob, res_table);
 

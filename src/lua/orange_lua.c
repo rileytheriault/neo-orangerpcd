@@ -31,7 +31,7 @@
 #include <float.h>
 #include <sys/types.h>
 
-#include "utils/internal.h"
+#include "internal.h"
 #include "blobpack/orange_blob.h"
 
 static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * value) {

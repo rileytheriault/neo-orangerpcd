@@ -3,12 +3,10 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_blob_json_dec.h"
+#include "blobpack/orange_blob_json_dec.h"
 
 #include <errno.h>
 #include <stdlib.h>
-
-#include "utils/crypto/sha256.h"
 
 #include "config.h"
 
@@ -269,7 +267,6 @@ static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
     uint64_t ull = (uint64_t)(ch - 0x30);
 
     uint8_t c;
-
 #define PARSE_NUMERIC(x) \
     ch = *(++state->current); \
     if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUM) ull = (uint64_t)(ch - 0x30) + ull * 10; \
@@ -283,9 +280,11 @@ static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
     if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUM) {
         uint64_t n = (uint64_t)(ch - 0x30);
         ull = n + ull * 10;
-
         if (sign) {
             if (ull > (uint64_t)(INT64_MIN)) {
+                goto decode_real;
+            }
+            if (decoder_lut[(uint8_t)(*(++state->current))] & CHAR_TYPE_NUMERIC_OR_DECIMAL) {
                 goto decode_real;
             }
             goto int64;
@@ -296,18 +295,15 @@ static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
             if (sign) {
                 goto decode_real;
             }
-
             n = (uint64_t)(ch - 0x30);
             if (sign && ull >= (UINT64_MAX / 10) &&
                 (ull != (UINT64_MAX / 10) ||
                 n > ((UINT64_MAX % 10)))) {
                 goto decode_real;
             }
-
             if (decoder_lut[(uint8_t)(*(++state->current))] & CHAR_TYPE_NUMERIC_OR_DECIMAL) {
                 goto decode_real;
             }
-
             ull = n + ull * 10;
             return orange_blob_put_u64(state->blob, ull) == NULL;
         }
@@ -333,12 +329,10 @@ decode_real:
 
         return orange_blob_put_f64(state->blob, d) == NULL;
     }
-
     if (ull > INT32_MAX + sign) {
 int64:
         return orange_blob_put_i64(state->blob, (int64_t)(sign ? ~ull + 1 : ull)) == NULL;
     }
-
     const int32_t i = (int32_t)(sign ? ~ull + 1 : ull);
     return orange_blob_put_i32(state->blob, i) == NULL;
 }

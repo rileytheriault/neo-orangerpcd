@@ -28,7 +28,7 @@
 #include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
 #include "rpc/orange_session.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 static uc_parse_config_t uc_config = {
     .strict_declarations = false,

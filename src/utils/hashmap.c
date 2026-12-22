@@ -10,7 +10,7 @@
 #include <stdbool.h>
 
 #include "internal.h"
-#include "crypto/sha256.h"
+#include "../../include/crypto/sha256.h"
 
 uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
     if (ptr == NULL) {
@@ -136,11 +136,7 @@ static int _emplace_internal(struct orange_hashmap * self, const void * key, con
 }
 
 static int _do_rehash(struct orange_hashmap * self, const size_t new_capacity) {
-    if (self == NULL || self->controls == NULL || self->slots == NULL) {
-        return -1;
-    }
-
-    if (new_capacity == 0) {
+    if (self == NULL || self->controls == NULL || self->slots == NULL || new_capacity == 0) {
         return -1;
     }
 

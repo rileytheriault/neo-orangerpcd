@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 #include "lua/orange_lua.h"
-#include "utils/internal.h"
+#include "internal.h"
 #include "blobpack/orange_blob_json.h"
 
 static int l_json_parse(lua_State * L) {

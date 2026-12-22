@@ -4,13 +4,13 @@
 // Code based off the RFC 6238 specification
 //
 
-#include "totp.h"
+#include "crypto/totp.h"
 
 #include <time.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "hmac_sha1.h"
+#include "crypto/hmac_sha1.h"
 
 static const uint32_t digits_power[9] = {
     1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000

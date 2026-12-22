@@ -4,7 +4,7 @@
 // Code based off the RFC 1321 specification
 //
 
-#include "md5.h"
+#include "crypto/md5.h"
 
 #include <string.h>
 

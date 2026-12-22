@@ -11,7 +11,7 @@
 #include <net/ethernet.h>
 #include <netinet/ether.h>
 
-#include "utils/crypto/sha256.h"
+#include "../../include/crypto/sha256.h"
 #include "rpc/impl/orange_rpc_impl.h"
 
 pthread_mutex_t g_iwinfo_lock = PTHREAD_MUTEX_INITIALIZER;

@@ -26,9 +26,12 @@
 #ifndef ORANGERPCD_ORANGE_H
 #define ORANGERPCD_ORANGE_H
 
+#include <grp.h>
 #include <pthread.h>
 
 #include "orange_rpc_worker.h"
+#include "blobpack/orange_blob.h"
+#include "websocket/orange_server.h"
 
 #define ORANGE_SERVER_CHALLENGE_LENGTH 64
 
@@ -51,6 +54,7 @@ struct orange_authentication_state {
 
 struct orange {
 	struct orange_hashmap users;
+	struct orange_hashmap groups;
 	struct orange_hashmap sessions;
 
 	char * plugin_path;
@@ -79,8 +83,10 @@ void orange_delete(struct orange ** _self);
 
 int orange_init_rpc_worker(struct orange * self, orange_server_t websocker_server);
 
-int orange_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_blob * blob);
+struct orange_user * orange_get_user(struct orange * self, const char * username);
+struct orange_group * orange_get_group(struct orange * self, gid_t gid);
 
+int orange_challenge(struct orange * self, const char * username, uint64_t peer_id, struct orange_blob * blob);
 int orange_login(struct orange * self, const char * username, const char * client_response, const char * client_challenge,
 	const char * totp_response, uint64_t peer_id, struct orange_blob * response_buffer);
 int orange_logout(struct orange * self, const char * sid, struct orange_blob * blob);
@@ -88,6 +94,6 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * b
 int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args,
 	struct orange_jsonrpc_response * jsonrpc_response);
 
-int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * blob);
+int orange_list(struct orange * self, const char * sid, const char * filter, struct orange_blob * blob);
 
 #endif

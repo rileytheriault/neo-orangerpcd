@@ -7,7 +7,7 @@
 
 #include "ucode/orange_ucode.h"
 #include "ucode/orange_ucpolicy.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 static uc_value_t * u_session_access(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {
@@ -36,7 +36,7 @@ static uc_value_t * u_session_access(uc_vm_t * vm, const size_t nargs) {
     bool access = false;
     if (orange_session_access(session, scope, object, method, permissions, &access) != 0) {
         ERROR("Failed to check session access for acl '%s %s %s %s'!\n", scope, object, method, permissions);
-        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to get session!");
+        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to check session access for acl '%s %s %s %s'!", scope, object, method, permissions);
         return NULL;
     }
 

@@ -4,7 +4,7 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(VERSION "alpha-1.74")
+set(VERSION "alpha-1.75")
 
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)
@@ -29,6 +29,7 @@ endif()
 
 include_directories(
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
 if (BUILD_STATIC)
@@ -123,6 +124,7 @@ install(TARGETS orange DESTINATION lib)
 add_executable(orangerpcd src/main.c)
 
 target_compile_definitions(orangerpcd PRIVATE ORANGE_VERSION="${VERSION}")
+target_compile_definitions(orangerpcd PRIVATE ORANGE_SOCKET_PATH="/var/run/orangerpcd/orangerpcd.sock")
 
 if (NOT BUILD_STATIC)
     target_link_libraries(orangerpcd PRIVATE
@@ -176,3 +178,12 @@ if (WITH_IWINFO)
 endif()
 
 install(TARGETS orangerpcd DESTINATION bin)
+
+add_executable(orange-cli src/cli-main.c)
+target_compile_definitions(orange-cli PRIVATE ORANGE_VERSION="${VERSION}")
+target_compile_definitions(orange-cli PRIVATE ORANGE_SOCKET_PATH="/var/run/orangerpcd/orangerpcd.sock")
+target_link_libraries(orange-cli PRIVATE
+        orange
+)
+
+install(TARGETS orange-cli DESTINATION bin)

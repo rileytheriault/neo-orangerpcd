@@ -4,7 +4,7 @@
 // Code based off the RFC 6234 specification
 //
 
-#include "sha256.h"
+#include "crypto/sha256.h"
 
 #include <string.h>
 

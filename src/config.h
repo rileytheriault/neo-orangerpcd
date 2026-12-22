@@ -7,6 +7,12 @@
 #define ORANGERPCD_CONFIG_H
 
 /* ===================
+ * UCI
+ * =================== */
+#define ORANGE_CONFIG_NAME "orange"
+#define ORANGE_CONFIG_FILE_PATH "/etc/config/orange"
+
+/* ===================
  * Logging
  * =================== */
 #define ORANGE_LOGGING_ENABLED 1

@@ -27,105 +27,123 @@
 
 #include <glob.h>
 #include <math.h>
+// ReSharper disable once CppUnusedIncludeDirective
 #include <errno.h>
 #include <stdio.h>
 #include <pthread.h>
 #include <sys/stat.h>
 
 #include <uci.h>
+#include <bits/errno.h>
 
 #include "config.h"
 
 #include "json_rpc.h"
 #include "orange_user.h"
+#include "orange_group.h"
+#include "orange_rpc_worker.h"
 
 #include "utils/string.h"
 #include "utils/random.h"
-#include "utils/internal.h"
-#include "utils/crypto/md5.h"
-#include "utils/crypto/totp.h"
-#include "utils/crypto/crypto.h"
-#include "utils/crypto/hmac_sha256.h"
+#include "internal.h"
+#include "crypto/md5.h"
+#include "crypto/totp.h"
+#include "crypto/crypto.h"
+#include "crypto/hmac_sha256.h"
 
-#include "orange_rpc_worker.h"
-
-#define JUCI_ACL_DIR_PATH "/usr/lib/orange/acl/"
 #define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
 
-static int _orange_user_load_config(struct orange_user * self, const struct uci_section * section, const char * acl_directory) {
-	struct uci_element * element = NULL;
-
-	bool totp_enabled = false;
-	uint32_t totp_time_step = 0;
-	const char * totp_secret = NULL;
-
-	uci_foreach_element(&section->options, element) {
-		const struct uci_option * option = uci_to_option(element);
-
-		if (option->type == UCI_TYPE_LIST && strcmp(option->e.name, "acls") == 0) {
-			const struct uci_element * list_item = NULL;
-			uci_foreach_element(&option->v.list, list_item) {
-				INFO("Loading acl '%s' for user %s\n", list_item->name, self->username.ptr);
-				orange_user_add_acl(self, list_item->name, strlen(acl_directory) > 0 ? acl_directory : JUCI_ACL_DIR_PATH);
-			}
-		}
-
-		if (option->type == UCI_TYPE_STRING) {
-			if (strcmp(option->e.name, "totp_enabled") == 0 && strcmp(option->v.string, "1") == 0) {
-				totp_enabled = true;
-			} else if (strcmp(option->e.name, "totp_time_step") == 0) {
-				errno = 0;
-				const long int val = strtol(option->v.string, NULL, 10);
-
-				if (val == 0 || (errno == ERANGE)) {
-					ERROR("Failed to load TOTP time step for user %s from UCI config!\n", self->username.ptr);
-					return -1;
-				}
-
-				totp_time_step = val;
-			} else if (strcmp(option->e.name, "totp_secret") == 0) {
-				totp_secret = option->v.string;
-			}
-		}
-	}
-
-	if (totp_enabled) {
-		if (totp_secret == NULL) {
-			ERROR("TOTP secret missing from UCI config!\n");
-			return -1;
-		}
-		if (totp_time_step == 0) {
-			ERROR("TOTP time step missing from UCI config!\n");
-			return -1;
-		}
-		if (orange_user_add_totp(self, totp_secret, totp_time_step) != 0) {
-			return -1;
-		}
-	}
-
-	return 0;
-}
-
-static bool _cmp_string(const void * left, const void * right) {
-	const struct orange_string * left_str = (const struct orange_string *)(left);
-	const struct orange_string * right_str = (const struct orange_string *)(right);
-
-	return strcmp(left_str->ptr, right_str->ptr) == 0;
-}
-
-static uint64_t _hash_string(const void * key) {
-	const struct orange_string * key_str = (struct orange_string *)(key);
-	return noncryptographic_hash(key_str->ptr, key_str->len);
-}
-
-static int _orange_load_users(struct orange * self) {
-	if (self == NULL) {
-		ERROR("Param is null!\n");
+static int _orange_load_user(struct orange * self, const struct uci_section * section) {
+	const char * username = section->e.name;
+	struct orange_string username_string = { 0 };
+	if (orange_string_init(&username_string, username) != 0) {
+		ERROR("Failed to initialize username string!\n");
 		return -1;
 	}
 
-	static const char * config_name = "orange";
-	static const char * config_path = "/etc/config/orange";
+	size_t user_idx = 0;
+	if (orange_hashmap_emplace(&self->users, &username_string, NULL, &user_idx) != 0) {
+		ERROR("Failed to add user to map!\n");
+		goto fail_username;
+	}
+	struct orange_user * user = orange_hashmap_get_index_value(&self->users, user_idx, struct orange_user);
+	const int init_ret = orange_user_init(user, &username_string);
+	if (init_ret == ENOENT) {
+		ERROR("Failed to load non-existant user '%s' from UCI config!\n", username);
+		goto fail_user_map;
+	}
+	if (init_ret != 0) {
+		ERROR("Failed to create new orange_user for account %s\n", username);
+		goto fail_user_map;
+	}
+
+	if (orange_user_load_config(user, section, self->acl_path) != 0) {
+		ERROR("Failed to load config for user: %s!\n", username);
+		goto fail_user;
+	}
+
+	if (user->allow_login) {
+		size_t lockout_idx = 0;
+		if (orange_hashmap_emplace(&self->authentication_state.lockouts, &username_string, NULL, &lockout_idx) != 0) {
+			ERROR("Failed to add lockout to hashmap!\n");
+			goto fail_user;
+		}
+		struct orange_lockout * lockout = orange_hashmap_get_index_value(&self->authentication_state.lockouts, lockout_idx, struct orange_lockout);
+		lockout->failed_attempts = 0;
+		lockout->lockout_count = 0;
+		lockout->lockout_until = 0;
+	}
+
+	INFO("Loaded user %s from UCI config.\n", username);
+	return 0;
+fail_user:
+	orange_user_free(user);
+	orange_hashmap_remove_index(&self->users, user_idx);
+	return -1;
+fail_user_map:
+	orange_hashmap_remove_index(&self->users, user_idx);
+fail_username:
+	free(username_string.ptr);
+	return -1;
+}
+
+static int _orange_load_group(struct orange * self, const struct uci_section * section) {
+	const char * name = section->e.name;
+	struct orange_group_id group_id = { 0 };
+	const int ret = orange_group_name_to_gid(name, &group_id.gid);
+	if (ret == ENOENT) {
+		ERROR("Group '%s' loaded from UCI config does not exist!\n", name);
+		return -1;
+	}
+	if (ret != 0) {
+		ERROR("Failed to get group ID for group '%s'!\n", name);
+		return -1;
+	}
+
+	size_t group_idx = 0;
+	if (orange_hashmap_emplace(&self->groups, &group_id, NULL, &group_idx) != 0) {
+		ERROR("Failed to add group to map!\n");
+		return -1;
+	}
+
+	struct orange_group * group = orange_hashmap_get_index_value(&self->groups, group_idx, struct orange_group);
+	if (orange_group_init(group, group_id.gid, name) != 0) {
+		orange_hashmap_remove_index(&self->groups, group_idx);
+		return -1;
+	}
+
+	if (orange_group_load_config(group, section, self->acl_path) != 0) {
+		orange_hashmap_remove_index(&self->groups, group_idx);
+		return -1;
+	}
+
+	INFO("Loaded group %s from UCI config.\n", name);
+	return 0;
+}
+
+static int _orange_load_config(struct orange * self) {
+	static const char * config_name = ORANGE_CONFIG_NAME;
+	static const char * config_path = ORANGE_CONFIG_FILE_PATH;
 	struct uci_package * package = NULL;
 
 	struct stat st = { 0 };
@@ -147,72 +165,36 @@ static int _orange_load_users(struct orange * self) {
 	}
 
 	if (uci_load(context, ptr.package, &package) != UCI_OK || package == NULL) {
-		ERROR("Could not find config file /etc/config/%s. Not loading any users!\n", config_name);
-		goto fail_uci;
+		ERROR("Could not find config file %s!\n", config_path);
+		goto fail;
 	}
 
-	INFO("Loading users from config /etc/config/%s\n", config_name);
+	INFO("Loading config from: %s\n", config_path);
 
 	struct uci_element * section_element;
-	struct orange_string username_string;
+
 	size_t lockout_idx;
 	size_t user_idx;
 	struct orange_user * user;
 	uci_foreach_element(&package->sections, section_element) {
 		const struct uci_section * section = uci_to_section(section_element);
-		if (strcmp(section->type, "login") != 0) {
-			continue;
+		if (strcmp(section->type, "user") == 0) {
+			if (_orange_load_user(self, section) != 0) {
+				goto fail;
+			}
+		} else if (strcmp(section->type, "group") == 0) {
+			if (_orange_load_group(self, section) != 0) {
+				goto fail;
+			}
+		} else {
+			ERROR("Unknown section type '%s'!\n", section->type);
+			goto fail;
 		}
-
-		const char * username = section->e.name;
-		if (orange_string_init(&username_string, username) != 0) {
-			ERROR("Failed to initialize username string!\n");
-			goto fail_uci;
-		}
-
-		lockout_idx = 0;
-		if (orange_hashmap_emplace(&self->authentication_state.lockouts, &username_string, NULL, &lockout_idx) != 0) {
-			ERROR("Failed to add lockout to hashmap!\n");
-			goto fail_username;
-		}
-		struct orange_lockout * lockout = orange_hashmap_get_index_value(&self->authentication_state.lockouts, lockout_idx, struct orange_lockout);
-		lockout->failed_attempts = 0;
-		lockout->lockout_count = 0;
-		lockout->lockout_until = 0;
-
-		user_idx = 0;
-		if (orange_hashmap_emplace(&self->users, &username_string, NULL, &user_idx) != 0) {
-			ERROR("Failed to add user to map!\n");
-			goto fail_lockouts;
-		}
-		user = orange_hashmap_get_index_value(&self->users, user_idx, struct orange_user);
-		if (orange_user_init(user, &username_string) != 0) {
-			ERROR("Failed to create new orange_user for account %s\n", username);
-			goto fail_user_map;
-		}
-
-		if (_orange_user_load_config(user, section, self->acl_path) != 0) {
-			ERROR("Failed to load config for user: %s!\n", username);
-			goto fail_user;
-		}
-
-		INFO("Loaded user %s from UCI config.\n", username);
 	}
 
 	uci_free_context(context);
 	return 0;
-fail_user:
-	orange_user_free(user);
-	orange_hashmap_remove_index(&self->users, user_idx);
-	orange_hashmap_remove_index(&self->authentication_state.lockouts, lockout_idx);
-	goto fail_uci;
-fail_user_map:
-	orange_hashmap_remove_index(&self->users, user_idx);
-fail_lockouts:
-	orange_hashmap_remove_index(&self->authentication_state.lockouts, lockout_idx);
-fail_username:
-	free(username_string.ptr);
-fail_uci:
+fail:
 	uci_free_context(context);
 	return -1;
 }
@@ -220,13 +202,9 @@ fail_uci:
 static void _prune_sessions(struct orange * self) {
 	orange_hashmap_for_each_not_empty(&self->sessions) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
-
 		if (orange_session_expired(session)) {
-			pthread_mutex_lock(&session->user->active_session_lock);
-			struct orange_user * user = session->user;
 			orange_session_free(session);
 			orange_hashmap_remove_index(&self->sessions, i);
-			pthread_mutex_unlock(&user->active_session_lock);
 		}
 	}
 }
@@ -728,12 +706,34 @@ static int _fake_try_auth(const struct orange * self, const uint8_t * username_d
 	return 0;
 }
 
-static bool _orange_cmp_challenge_id(const void * left, const void * right) {
+static bool _cmp_string(const void * left, const void * right) {
+	const struct orange_string * left_str = (const struct orange_string *)(left);
+	const struct orange_string * right_str = (const struct orange_string *)(right);
+
+	return strcmp(left_str->ptr, right_str->ptr) == 0;
+}
+
+static uint64_t _hash_string(const void * key) {
+	const struct orange_string * key_str = (struct orange_string *)(key);
+	return noncryptographic_hash(key_str->ptr, key_str->len);
+}
+
+static bool _cmp_challenge_id(const void * left, const void * right) {
 	return (*(uint64_t *)(left)) == (*(uint64_t *)(right));
 }
 
-static uint64_t _orange_hash_challenge_id(const void * ptr) {
+static uint64_t _hash_challenge_id(const void * ptr) {
 	return noncryptographic_hash(ptr, sizeof(uint64_t));
+}
+
+static bool _cmp_group_id(const void * left, const void * right) {
+	const struct orange_group_id * left_gid = (const struct orange_group_id *)(left);
+	const struct orange_group_id * right_gid = (const struct orange_group_id *)(right);
+	return left_gid->gid == right_gid->gid;
+}
+
+static uint64_t _hash_group_id(const void * ptr) {
+	return noncryptographic_hash(&((struct orange_group_id *)(ptr))->gid, sizeof(gid_t));
 }
 
 struct orange * orange_new(const struct orange_rpc_config * config) {
@@ -766,9 +766,14 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 		goto fail_acl_path;
 	}
 
+	if (orange_hashmap_init(&self->groups, sizeof(struct orange_group_id), sizeof(struct orange_group), _cmp_group_id, _hash_group_id) != 0) {
+		ERROR("Failed to create new group map!\n");
+		goto fail_users_map;
+	}
+
 	if (orange_hashmap_init(&self->sessions, sizeof(struct orange_string), sizeof(struct orange_session), _cmp_string, _hash_string) != 0) {
 		ERROR("Failed to create new session map!\n");
-		goto fail_users_map;
+		goto fail_group_map;
 	}
 
 	if (generate_random_bytes(self->authentication_state.server_seed, sizeof(self->authentication_state.server_seed)) != 0) {
@@ -777,7 +782,7 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 	}
 
 	if (orange_hashmap_init(&self->authentication_state.challenges, sizeof(uint64_t),
-		sizeof(struct orange_challenge), _orange_cmp_challenge_id, _orange_hash_challenge_id) != 0) {
+		sizeof(struct orange_challenge), _cmp_challenge_id, _hash_challenge_id) != 0) {
 		ERROR("Failed to create new hashmap for login challenges!\n");
 		goto fail_session_map;
 	}
@@ -790,21 +795,20 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 
 	INFO("Loading users...\n");
 
-	if (_orange_load_users(self) != 0) {
+	if (_orange_load_config(self) != 0) {
 		ERROR("Failed to load users!\n");
-		goto fail_lockout_map;
+		orange_delete(&self);
+		return NULL;
 	}
-
-	self->rpc_worker = NULL;
 
 	return self;
 
-fail_lockout_map:
-	orange_hashmap_free(&self->authentication_state.lockouts);
 fail_challenge_map:
 	orange_hashmap_free(&self->authentication_state.challenges);
 fail_session_map:
 	orange_hashmap_free(&self->sessions);
+fail_group_map:
+	orange_hashmap_free(&self->groups);
 fail_users_map:
 	orange_hashmap_free(&self->users);
 fail_acl_path:
@@ -822,7 +826,7 @@ int orange_init_rpc_worker(struct orange * self, const orange_server_t websocker
 		return -1;
 	}
 
-	INFO("Initialized rpc task worker threads\n");
+	INFO("Initialized rpc task workers\n");
 
 	return 0;
 }
@@ -832,30 +836,34 @@ void orange_delete(struct orange ** _self) {
 
 	pthread_mutex_lock(&self->lock);
 
-	INFO("Cleaning up %zu active sessions...\n", self->sessions.size);
+	DEBUG("Cleaning up %zu active sessions...\n", self->sessions.size);
 	orange_hashmap_for_each_not_empty(&self->sessions) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
-		struct orange_user * user = session->user;
-		pthread_mutex_lock(&user->active_session_lock);
 		orange_session_free(session);
-		pthread_mutex_unlock(&user->active_session_lock);
 	}
 	orange_hashmap_free(&self->sessions);
 
-	INFO("Cleaning up %zu users...\n", self->users.size);
+	DEBUG("Cleaning up %zu users...\n", self->users.size);
 	orange_hashmap_for_each_not_empty(&self->users) {
 		struct orange_user * user = orange_hashmap_get_index_value(&self->users, i, struct orange_user);
 		orange_user_free(user);
 	}
-
 	orange_hashmap_free(&self->users);
-	INFO("Cleaning up rpc call workers..\n");
+
+	DEBUG("Cleaning up %zu groups...\n", self->groups.size);
+	orange_hashmap_for_each_not_empty(&self->groups) {
+		struct orange_group * group = orange_hashmap_get_index_value(&self->groups, i, struct orange_group);
+		orange_group_free(group);
+	}
+	orange_hashmap_free(&self->groups);
+
+	DEBUG("Cleaning up rpc call workers..\n");
 	orange_rpc_worker_delete(&self->rpc_worker);
 
-	INFO("Cleaning up %zu pending challenges...\n", self->authentication_state.challenges.size);
+	DEBUG("Cleaning up %zu pending challenges...\n", self->authentication_state.challenges.size);
 	orange_hashmap_free(&self->authentication_state.challenges);
 
-	INFO("Cleaning up lockouts for %zu users...\n", self->authentication_state.lockouts.size);
+	DEBUG("Cleaning up lockouts for %zu users...\n", self->authentication_state.lockouts.size);
 	orange_hashmap_free(&self->authentication_state.lockouts);
 
 	free(self->plugin_path);
@@ -867,8 +875,32 @@ void orange_delete(struct orange ** _self) {
 	pthread_mutex_destroy(&self->lock);
 	free(self);
 	_self = NULL;
+}
 
-	INFO("Successfully cleaned up orangerpcd state.\n");
+struct orange_user * orange_get_user(struct orange * self, const char * username) {
+	const struct orange_string username_string = { .ptr = (char *)(username), .len = strlen(username) };
+	pthread_mutex_lock(&self->lock);
+	size_t user_idx = 0;
+	if (orange_hashmap_find(&self->users, &username_string, &user_idx) != 0) {
+		pthread_mutex_unlock(&self->lock);
+		return NULL;
+	}
+	struct orange_user * user = orange_hashmap_get_index_value(&self->users, user_idx, struct orange_user);
+	pthread_mutex_unlock(&self->lock);
+	return user;
+}
+
+struct orange_group * orange_get_group(struct orange * self, const gid_t gid) {
+	const struct orange_group_id id = { .gid = gid };
+	pthread_mutex_lock(&self->lock);
+	size_t group_idx = 0;
+	if (orange_hashmap_find(&self->groups, &id, &group_idx) != 0) {
+		pthread_mutex_unlock(&self->lock);
+		return NULL;
+	}
+	struct orange_group * group = orange_hashmap_get_index_value(&self->groups, group_idx, struct orange_group);
+	pthread_mutex_unlock(&self->lock);
+	return group;
 }
 
 int orange_challenge(struct orange * self, const char * username, const uint64_t peer_id, struct orange_blob * blob) {
@@ -888,8 +920,11 @@ int orange_challenge(struct orange * self, const char * username, const uint64_t
 
 	const struct orange_string username_string = { .ptr = (char *)(username), .len = username_len };
 
+	size_t lockout_idx = 0;
+	const bool login_allowed = orange_hashmap_find(&self->authentication_state.lockouts, &username_string, &lockout_idx) == 0;
+
 	size_t user_idx = 0;
-	if (orange_hashmap_find(&self->users, &username_string, &user_idx) != 0) {
+	if (orange_hashmap_find(&self->users, &username_string, &user_idx) != 0 || !login_allowed) {
 		const char * hash_type_str;
 		size_t salt_len;
 		switch (digest[0] % 3) {
@@ -1101,7 +1136,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		}
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
 
-		if (orange_session_init(user, ORANGE_SESSION_DEFAULT_TIMEOUT, session, &sid) != 0) {
+		if (orange_session_init(session, user, NULL, self, ORANGE_SESSION_DEFAULT_TIMEOUT, &sid) != 0) {
 			ERROR("Failed to create new session for user %s\n", username);
 			sha256_explicit_bzero(server_response, sizeof(server_response));
 			pthread_mutex_unlock(&self->lock);
@@ -1183,7 +1218,7 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * b
 }
 
 int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args, struct orange_jsonrpc_response * jsonrpc_response) {
-	struct orange_blob * blob = &jsonrpc_response->message->buf;
+	struct orange_blob * blob = &jsonrpc_response->message.buf;
 
 	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
 
@@ -1207,10 +1242,13 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 			orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
 			return -1;
 		}
-		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_SESSION_EXPIRED);
 		pthread_mutex_unlock(&self->lock);
+		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_SESSION_EXPIRED);
 		return 0;
 	}
+
+	pthread_mutex_lock(&session->user->active_session_lock);
+	pthread_mutex_unlock(&self->lock);
 
 	bool session_has_rpc_execute = false;
 	if (orange_session_access(session, "rpc", object, method, "x", &session_has_rpc_execute) != 0) {
@@ -1227,11 +1265,8 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 		return 0;
 	}
 
-	pthread_mutex_lock(&session->user->active_session_lock);
-	pthread_mutex_unlock(&self->lock);
-
 	struct orange_blob args_blob = { 0 };
-	if (orange_blob_init(&args_blob, 0) != 0) {
+	if (orange_blob_init(&args_blob, orange_blob_field_padded_length(args)) != 0) {
 		ERROR("Failed to initialize new blob for call arguments!\n");
 		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
 		return -1;
@@ -1248,35 +1283,9 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	return 1;
 }
 
-static bool _match_pattern(const char * str, const char * pat) {
-	const char * s = str;
-	const char * p = pat;
-	const char * star_s = NULL;
-	const char * star_p = NULL;
-	while (*s != '\0') {
-		if (*p == *s) {
-			s++;
-			p++;
-		} else if (*p == '*') {
-			star_p = p++;
-			star_s = s;
-		} else if (star_p != NULL) {
-			p = star_p + 1;
-			s = ++star_s;
-		} else {
-			return false;
-		}
-	}
-	for (; *p == '*'; ++p) {
-
-	}
-	return *p == '\0';
-}
-
-int orange_list(struct orange * self, const char * sid, const char * path, struct orange_blob * blob) {
-	pthread_mutex_lock(&self->lock);
-
+int orange_list(struct orange * self, const char * sid, const char * filter, struct orange_blob * blob) {
 	const struct orange_string sid_str = { .ptr = (char *)(sid), .len = strlen(sid) };
+	pthread_mutex_lock(&self->lock);
 
 	size_t session_idx = 0;
 	if (orange_hashmap_find(&self->sessions, &sid_str, &session_idx) != 0) {
@@ -1285,52 +1294,12 @@ int orange_list(struct orange * self, const char * sid, const char * path, struc
 	}
 
 	struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
-
-	const bool filter = path != NULL && strcmp(path, "*") != 0;
+	pthread_mutex_unlock(&self->lock);
 
 	orange_blob_put_string(blob, "result");
 	const orange_blob_offset_t res_table = orange_blob_open_table(blob);
-
-	const struct orange_blob_field * signatures = orange_blob_field_first_child(orange_blob_head(&self->rpc_worker->plugin_signatures));
-
-	const struct orange_blob_field * object_name = NULL;
-	const struct orange_blob_field * object = NULL;
-	orange_blob_field_for_each_kv(signatures, object_name, object) {
-		const char * object_name_str = orange_blob_field_get_string(object_name);
-
-		bool access = false;
-		if (orange_session_access(session, "rpc", object_name_str,
-			"*", "x", &access) != 0 || !access) {
-			continue;
-		}
-
-		if (filter && !_match_pattern(object_name_str, path)) {
-			continue;
-		}
-
-		orange_blob_put_field(blob, object_name);
-		const orange_blob_offset_t obj_table = orange_blob_open_table(blob);
-
-		if (orange_blob_field_type(object) == ORANGE_BLOB_FIELD_TABLE) {
-			const struct orange_blob_field * method_name = NULL;
-			const struct orange_blob_field * method_signature = NULL;
-			orange_blob_field_for_each_kv(object, method_name, method_signature) {
-				const char * method_name_str = orange_blob_field_get_string(method_name);
-				if (orange_session_access(session, "rpc", object_name_str, method_name_str, "x", &access) != 0 || !access) {
-					continue;
-				}
-
-				orange_blob_put_field(blob, method_name);
-				orange_blob_put_field(blob, method_signature);
-			}
-		}
-
-		orange_blob_close_table(blob, obj_table);
-	}
-
+	orange_rpc_methods_to_blob(self->rpc_worker, session, filter, blob);
 	orange_blob_close_table(blob, res_table);
-
-	pthread_mutex_unlock(&self->lock);
 
 	return 0;
 }

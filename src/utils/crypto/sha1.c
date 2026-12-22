@@ -4,7 +4,7 @@
 // Code based off the RFC 3174 and RFC 6234 specifications
 //
 
-#include "sha1.h"
+#include "crypto/sha1.h"
 
 #include <string.h>
 

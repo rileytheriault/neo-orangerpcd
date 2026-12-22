@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <sys/wait.h>
 
-#include "utils/internal.h"
+#include "internal.h"
 
 int orange_exec(const char * path, char * const argv[], char * const envp[],
                 char * stdout_buf, const size_t stdout_buf_size, char * stderr_buf, const size_t stderr_buf_size) {

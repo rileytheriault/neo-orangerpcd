@@ -33,9 +33,10 @@
 #include <sys/stat.h>
 #include <arpa/inet.h>
 
+#include "internal/orange_usock_server.h"
 #include "rpc/orange.h"
 #include "rpc/orange_rpc.h"
-#include "utils/internal.h"
+#include "internal.h"
 #include "websocket/orange_ws_server.h"
 
 #ifdef ORANGE_BUILD_STATIC
@@ -50,6 +51,8 @@ static const unsigned int default_listen_port = 80;
 
 static const char default_acl_dir[] = "/usr/share/orange/acl.d/";
 static const char default_plugin_dir[] = "/usr/share/orange/api/";
+
+static const char default_socket_path[] = ORANGE_SOCKET_PATH;
 
 static pthread_mutex_t runlock;
 static pthread_cond_t runcond;
@@ -76,6 +79,8 @@ static void print_usage(const char * executable_name) {
 		"         Accepted formats:\n"
 		"             - [proto://]ip[:port]\n"
 		"             - [proto://]:port\n"
+		"  -s, --socket-path <path>\n"
+		"         Path to server UNIX socket to listen on. Default: %s\n"
 		"  -V, --version\n"
 		"         Get build version.\n"
 		"  -v, --verbose\n"
@@ -97,6 +102,7 @@ static void print_usage(const char * executable_name) {
 		default_acl_dir,
 		default_plugin_dir,
 		default_listen_proto, default_listen_ip, default_listen_port,
+		default_socket_path,
 		orange_debug_level);
 }
 
@@ -173,6 +179,7 @@ int main(const int argc, char ** argv) {
 		{ .name = "acl-dir", .has_arg = required_argument, .flag = NULL, .val = 'a' },
 		{ .name = "plugin-dir", .has_arg = required_argument, .flag = NULL, .val = 'p' },
 		{ .name = "listen-url", .has_arg = required_argument, .flag = NULL, .val = 'l' },
+		{ .name = "socket-path", .has_arg = required_argument, .flag = NULL, .val = 's' },
 		{ .name = "version", .has_arg = no_argument, .flag = NULL, .val = 'V' },
 		{ .name = "verbose", .has_arg = no_argument, .flag = NULL, .val = 'v' },
 		{ .name = "quiet", .has_arg = no_argument, .flag = NULL, .val = 'q' },
@@ -180,7 +187,6 @@ int main(const int argc, char ** argv) {
 		{ 0 }
 	};
 
-	const char * listen_url = NULL;
 	struct orange_server_config lws_config = { 0 };
 	memcpy(lws_config.proto, default_listen_proto, sizeof(default_listen_proto));
 	memcpy(lws_config.ip, default_listen_ip, sizeof(default_listen_ip));
@@ -190,11 +196,17 @@ int main(const int argc, char ** argv) {
 	rpc_config.acl_path = default_acl_dir;
 	rpc_config.plugin_path = default_plugin_dir;
 
+	const char * socket_path = default_socket_path;
+
 	int c = 0;
-	while ((c = getopt_long(argc, argv, "a:p:l:Vvqh", options, NULL)) != -1) {
+	while ((c = getopt_long(argc, argv, "a:p:l:s:Vvqh", options, NULL)) != -1) {
 		switch(c) {
 			case 'a': {
 				rpc_config.acl_path = optarg;
+				break;
+			}
+			case 'p': {
+				rpc_config.plugin_path = optarg;
 				break;
 			}
 			case 'l': {
@@ -204,8 +216,8 @@ int main(const int argc, char ** argv) {
 				}
 				break;
 			}
-			case 'p': {
-				rpc_config.plugin_path = optarg;
+			case 's': {
+				socket_path = optarg;
 				break;
 			}
 			case 'V': {
@@ -272,18 +284,24 @@ int main(const int argc, char ** argv) {
 	signal(SIGINT, handle_sigint); 
 	signal(SIGUSR1, handle_sigint); 
 
-	struct orange * app = orange_new(&rpc_config);
-	if (app == NULL) {
+	struct orange * ctx = orange_new(&rpc_config);
+	if (ctx == NULL) {
 		orange_server_delete(server);
 		return 1;
 	}
 
 	struct orange_rpc * rpc = NULL;
 
-	if (orange_rpc_new(&rpc, server, app) != 0) {
-		orange_delete(&app);
+	if (orange_rpc_new(&rpc, server, ctx) != 0) {
+		orange_delete(&ctx);
 		orange_server_delete(server);
 		return 1;
+	}
+
+	if (orange_usock_server_start(ctx, socket_path) != 0) {
+		orange_rpc_delete(&rpc);
+		orange_delete(&ctx);
+
 	}
 
 	LOG("neo-orangerpcd JSON-RPC over websocket server started (%d)\n", getpid());
@@ -292,8 +310,9 @@ int main(const int argc, char ** argv) {
 	pthread_cond_wait(&runcond, &runlock);
 	pthread_mutex_unlock(&runlock);
 
+	orange_usock_server_stop();
 	orange_rpc_delete(&rpc);
-	orange_delete(&app);
+	orange_delete(&ctx);
 	orange_server_delete(server);
 
 	LOG("neo-orangerpcd JSON-RPC over websocket server exiting (%d)\n", getpid());

@@ -8,7 +8,7 @@
 
 #include "utils/string.h"
 #include "utils/hashmap.h"
-#include "utils/internal.h"
+#include "internal.h"
 
 #include "rpc/orange.h"
 #include "rpc/orange_session.h"

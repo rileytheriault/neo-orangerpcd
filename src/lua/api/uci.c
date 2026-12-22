@@ -10,7 +10,7 @@
 #include <lauxlib.h>
 
 #include "lua/orange_lua.h"
-#include "utils/internal.h"
+#include "internal.h"
 #include "blobpack/orange_blob.h"
 
 static int _orange_uci_get_modified_config(lua_State * L, struct orange_blob * modified_config_blob) {

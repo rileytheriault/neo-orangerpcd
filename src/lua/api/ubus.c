@@ -17,7 +17,7 @@
 #include "blobpack/orange_blob.h"
 #include "blobpack/orange_blob_json.h"
 
-#include "utils/internal.h"
+#include "internal.h"
 #include "lua/orange_lua.h"
 
 struct ubus_result_data {

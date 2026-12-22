@@ -8,7 +8,7 @@
 #include <uci.h>
 #include <stdlib.h>
 
-#include "utils/internal.h"
+#include "internal.h"
 #include "rpc/orange_session.h"
 #include "blobpack/orange_blob.h"
 #include "rpc/impl/orange_rpc_impl.h"

@@ -191,4 +191,6 @@
 
 73. Improved base32 functionality for TOTP authentication. (commit 08914b0)
 
-74. Small bug fixes.
+74. Small bug fixes. (commit 6d2de5d)
+
+75. Added UNIX socket support and added support for UNIX groups. Also fixed bug in JSON integer decoder.
