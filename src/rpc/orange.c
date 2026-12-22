@@ -44,7 +44,7 @@
 #include "orange_rpc_worker.h"
 
 #include "utils/string.h"
-#include "utils/random.h"
+#include "../../include/utils/random.h"
 #include "internal.h"
 #include "crypto/md5.h"
 #include "crypto/totp.h"

@@ -3,14 +3,14 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "hashmap.h"
+#include "utils/hashmap.h"
 
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
 
 #include "internal.h"
-#include "../../include/crypto/sha256.h"
+#include "crypto/sha256.h"
 
 uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
     if (ptr == NULL) {

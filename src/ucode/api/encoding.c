@@ -4,9 +4,9 @@
 //
 
 #include "encoding.h"
-#include "utils/base64.h"
+#include "utils/encoding/base64.h"
 #include "ucode/orange_ucpolicy.h"
-#include "utils/base32.h"
+#include "utils/encoding/base32.h"
 #include "internal.h"
 
 static uc_value_t * u_base32_encode(uc_vm_t * vm, const size_t nargs) {

@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "random.h"
+#include "../../include/utils/random.h"
 
 #include <stdlib.h>
 

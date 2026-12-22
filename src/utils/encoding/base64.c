@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "base64.h"
+#include "utils/encoding/base64.h"
 
 #include <stdlib.h>
 #include <string.h>

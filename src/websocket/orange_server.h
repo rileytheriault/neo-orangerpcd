@@ -22,11 +22,10 @@
 * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
-#pragma once
+#ifndef ORANGERPCD_ORANGE_SERVER_H
+#define ORANGERPCD_ORANGE_SERVER_H
 
-#include <linux/limits.h>
-
-#include "../rpc/json_rpc.h"
+#include "rpc/json_rpc.h"
 
 struct orange_server_api; 
 typedef const struct orange_server_api ** orange_server_t;
@@ -54,3 +53,5 @@ struct orange_server_api {
 #define orange_server_send_to(server, msg, client) (*server)->send_to(server, msg, client)
 #define orange_server_recv(server, rpc, rpc_callback) (*server)->recv(server, rpc, rpc_callback)
 #define orange_server_signal(server) (*server)->signal(server)
+
+#endif //ORANGERPCD_ORANGE_SERVER_H

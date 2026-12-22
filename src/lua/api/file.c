@@ -14,7 +14,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "utils/base64.h"
+#include "../../../include/utils/encoding/base64.h"
 #include "internal.h"
 #include "../../../include/crypto/sha256.h"
 

@@ -7,7 +7,7 @@
 
 #include "ucode/orange_ucpolicy.h"
 #include "internal.h"
-#include "../../../include/crypto/sha256.h"
+#include "crypto/sha256.h"
 
 #define REPEAT_16(x) { x(0) x(1) x(2) x(3) x(4) x(5) x(6) x(7) x(8) x(9) x(10) x(11) x(12) x(13) x(14) x(15) }
 
@@ -52,6 +52,8 @@ static uc_value_t * u_crng_alphanum(uc_vm_t * vm, const size_t nargs) {
     while (n + sizeof(buf) < length) {
         if (fread(buf, 1, sizeof(buf), urandom) != sizeof(buf)) {
             fclose(urandom);
+            sha256_explicit_bzero(out_buf, length);
+            free(out_buf);
             ERROR("Failed to read from /dev/urandom!\n");
             uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to read from /dev/urandom!");
             return NULL;
@@ -67,6 +69,8 @@ static uc_value_t * u_crng_alphanum(uc_vm_t * vm, const size_t nargs) {
         uint8_t byte;
         if (fread(&byte, 1, 1, urandom) != 1) {
             fclose(urandom);
+            sha256_explicit_bzero(out_buf, length);
+            free(out_buf);
             ERROR("Failed to read from /dev/urandom!\n");
             uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to read from /dev/urandom!");
             return NULL;
@@ -159,6 +163,8 @@ static uc_value_t * u_crng_hex(uc_vm_t * vm, const size_t nargs) {
     while (n + sizeof(buf) < length) {
         if (fread(buf, 1, sizeof(buf), urandom) != sizeof(buf)) {
             fclose(urandom);
+            sha256_explicit_bzero(out_buf, length);
+            free(out_buf);
             ERROR("Failed to read from /dev/urandom!\n");
             uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to read from /dev/urandom!");
             return NULL;
@@ -173,6 +179,8 @@ static uc_value_t * u_crng_hex(uc_vm_t * vm, const size_t nargs) {
         uint8_t byte;
         if (fread(&byte, 1, 1, urandom) != 1) {
             fclose(urandom);
+            sha256_explicit_bzero(out_buf, length);
+            free(out_buf);
             ERROR("Failed to read from /dev/urandom!\n");
             uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to read from /dev/urandom!");
             return NULL;

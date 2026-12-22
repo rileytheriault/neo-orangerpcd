@@ -193,4 +193,6 @@
 
 74. Small bug fixes. (commit 6d2de5d)
 
-75. Added UNIX socket support and added support for UNIX groups. Also fixed bug in JSON integer decoder.
+75. Added UNIX socket support and added support for UNIX groups. Also fixed bug in JSON integer decoder. (commit 60c0db2)
+
+76. Organized project and fixed a couple small bugs.

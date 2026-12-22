@@ -7,7 +7,7 @@
 #define ORANGERPCD_ORANGE_ACL_H
 
 #include "blobpack/orange_blob.h"
-#include "utils/utype/avl.h"
+#include "../../include/utils/utype/avl.h"
 
 struct orange_acl {
     struct avl_tree acl_scopes;

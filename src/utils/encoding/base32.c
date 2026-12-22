@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "base32.h"
+#include "../../../include/utils/encoding/base32.h"
 
 #include <stdlib.h>
 #include <string.h>
