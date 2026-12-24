@@ -32,7 +32,7 @@
 #include "orange_acl.h"
 #include "utils/string.h"
 #include "utils/hashmap.h"
-#include "../../include/utils/utype/avl.h"
+#include "utils/utype/avl.h"
 
 struct orange_user {
 	struct orange_string username;

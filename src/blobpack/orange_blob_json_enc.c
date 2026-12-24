@@ -10,11 +10,20 @@
 #include <string.h>
 
 #include "internal.h"
+#include "crypto/sha256.h"
 
 struct json_buffer {
     char * buffer;
     char * offset;
     size_t size;
+    ssize_t indent;
+    size_t indent_chars;
+};
+
+enum formatting_level {
+    FORMATTING_NONE = -2,
+    FORMATTING_SPACE = -1,
+    FORMATTING_INDENT = 0
 };
 
 static const char hex_characters[] = "0123456789abcdef";
@@ -237,6 +246,25 @@ static void _buffer_append_int(struct json_buffer * buffer, const int64_t s) {
     }
 }
 
+static int _buffer_add_indent(struct json_buffer * buffer) {
+    if (buffer->indent < FORMATTING_INDENT) {
+        return 0;
+    }
+    if (_buffer_check_resize(buffer, buffer->indent + 1) != 0) {
+        return -1;
+    }
+    *(buffer->offset++) = '\n';
+    const uint64_t spaces = 0x2020202020202020; // '        '
+    size_t rem = buffer->indent;
+    for (; rem >= sizeof(spaces); rem -= sizeof(spaces)) {
+        memcpy(buffer->offset, &spaces, sizeof(spaces));
+        buffer->offset += sizeof(spaces);
+    }
+    memcpy(buffer->offset, &spaces, rem);
+    buffer->offset += rem;
+    return 0;
+}
+
 static int _buffer_add_element(struct json_buffer * buffer, const struct orange_blob_field * element) {
     switch (orange_blob_field_type(element)) {
         case ORANGE_BLOB_FIELD_STRING: {
@@ -266,25 +294,47 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             }
 
             *(buffer->offset++) = '[';
-
-            bool comma = false;
-
-            const struct orange_blob_field * item = NULL;
-
-            orange_blob_field_for_each_child(element, item) {
-                if (comma) {
-                    if (_buffer_check_resize(buffer, 1) != 0) {
-                        return -1;
-                    }
-
-                    *(buffer->offset++) = ',';
-                }
-
-                if (_buffer_add_element(buffer, item) != 0) {
+            if (orange_blob_field_data_length(element) > 0) {
+                buffer->indent += buffer->indent_chars;
+                if (_buffer_add_indent(buffer) != 0) {
                     return -1;
                 }
 
-                comma = true;
+                bool comma = false;
+                const struct orange_blob_field * item = NULL;
+                orange_blob_field_for_each_child(element, item) {
+                    if (buffer->indent >= FORMATTING_SPACE) {
+                        if (comma) {
+                            if (_buffer_check_resize(buffer, 2) != 0) {
+                                return -1;
+                            }
+                            const char str[] = ", ";
+                            memcpy(buffer->offset, str, sizeof(str) - 1);
+                            buffer->offset += sizeof(str) - 1;
+                            if (_buffer_add_indent(buffer) != 0) {
+                                return -1;
+                            }
+                        }
+                        if (_buffer_add_element(buffer, item) != 0) {
+                            return -1;
+                        }
+                    } else {
+                        if (comma) {
+                            if (_buffer_check_resize(buffer, 1) != 0) {
+                                return -1;
+                            }
+                            *(buffer->offset++) = ',';
+                        }
+                        if (_buffer_add_element(buffer, item) != 0) {
+                            return -1;
+                        }
+                    }
+                    comma = true;
+                }
+                buffer->indent -= buffer->indent_chars;
+                if (_buffer_add_indent(buffer) != 0) {
+                    return -1;
+                }
             }
 
             if (_buffer_check_resize(buffer, 1) != 0) {
@@ -305,41 +355,74 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
             }
 
             *(buffer->offset++) = '{';
-
-            bool comma = false;
-
-            const struct orange_blob_field * key = NULL;
-            const struct orange_blob_field * value = NULL;
-
-            orange_blob_field_for_each_kv(element, key, value) {
-                if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
+            if (orange_blob_field_data_length(element) > 0) {
+                buffer->indent += buffer->indent_chars;
+                if (_buffer_add_indent(buffer) != 0) {
                     return -1;
                 }
 
-                const size_t key_len = orange_blob_field_data_length(key);
-                if (_buffer_check_resize(buffer, key_len * 6 + 4) != 0) {
+                bool comma = false;
+                const struct orange_blob_field * key = NULL;
+                const struct orange_blob_field * value = NULL;
+                orange_blob_field_for_each_kv(element, key, value) {
+                    if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
+                        return -1;
+                    }
+
+                    const size_t key_len = orange_blob_field_data_length(key);
+                    if (_buffer_check_resize(buffer, key_len * 6 + 6) != 0) {
+                        return -1;
+                    }
+
+                    const char * string = orange_blob_field_get_string(key);
+
+                    if (buffer->indent >= FORMATTING_SPACE) {
+                        if (comma) {
+                            const char str[] = ", ";
+                            memcpy(buffer->offset, str, sizeof(str) - 1);
+                            buffer->offset += sizeof(str) - 1;
+                            if (_buffer_add_indent(buffer) != 0) {
+                                return -1;
+                            }
+                            *(buffer->offset++) = '"';
+                        } else {
+                            *(buffer->offset++) = '"';
+                        }
+                        if (_buffer_escape_string(buffer, string, string + key_len) != 0) {
+                            return -1;
+                        }
+                        const char str[] = "\": ";
+                        memcpy(buffer->offset, str, sizeof(str) - 1);
+                        buffer->offset += sizeof(str) - 1;
+                        if (_buffer_add_element(buffer, value) != 0) {
+                            return -1;
+                        }
+                    } else {
+                        if (comma) {
+                            const char str[] = ",\"";
+                            memcpy(buffer->offset, str, sizeof(str) - 1);
+                            buffer->offset += sizeof(str) - 1;
+                        } else {
+                            *(buffer->offset++) = '"';
+                        }
+                        if (_buffer_escape_string(buffer, string, string + key_len) != 0) {
+                            return -1;
+                        }
+                        const char str[] = "\":";
+                        memcpy(buffer->offset, str, sizeof(str) - 1);
+                        buffer->offset += sizeof(str) - 1;
+                        if (_buffer_add_element(buffer, value) != 0) {
+                            return -1;
+                        }
+                    }
+
+                    comma = true;
+                }
+
+                buffer->indent -= buffer->indent_chars;
+                if (_buffer_add_indent(buffer) != 0) {
                     return -1;
                 }
-
-                if (comma) {
-                    *(buffer->offset++) = ',';
-                }
-
-                *(buffer->offset++) = '"';
-
-                const char * string = orange_blob_field_get_string(key);
-                if (_buffer_escape_string(buffer, string, string + key_len) != 0) {
-                    return -1;
-                }
-
-                *(buffer->offset++) = '"';
-                *(buffer->offset++) = ':';
-
-                if (_buffer_add_element(buffer, value) != 0) {
-                    return -1;
-                }
-
-                comma = true;
             }
 
             if (_buffer_check_resize(buffer, 1) != 0) {
@@ -481,13 +564,17 @@ int orange_blob_field_to_json(const struct orange_blob_field * field, char ** ou
         return -1;
     }
     buffer.offset = buffer.buffer;
+    buffer.indent = -2;
+    buffer.indent_chars = 0;
 
     if (_buffer_add_element(&buffer, field) != 0) {
+        sha256_explicit_bzero(buffer.buffer, buffer.size);
         free(buffer.buffer);
         return -1;
     }
 
     if (_buffer_check_resize(&buffer, 1) != 0) {
+        sha256_explicit_bzero(buffer.buffer, buffer.size);
         free(buffer.buffer);
         return -1;
     }
@@ -499,3 +586,38 @@ int orange_blob_field_to_json(const struct orange_blob_field * field, char ** ou
 
     return 0;
 }
+
+int orange_blob_field_to_formatted_json(const struct orange_blob_field * field, const size_t indent,
+                                        char ** out_json, size_t * out_length) {
+    struct json_buffer buffer = { 0 };
+
+    const size_t blob_size = orange_blob_field_data_length(field);
+    buffer.size = blob_size > 256 ? blob_size : 256;
+    buffer.buffer = malloc(buffer.size);
+    if (buffer.buffer == NULL) {
+        return -1;
+    }
+    buffer.offset = buffer.buffer;
+    buffer.indent = indent == 0 ? FORMATTING_SPACE : FORMATTING_INDENT;
+    buffer.indent_chars = indent;
+
+    if (_buffer_add_element(&buffer, field) != 0) {
+        sha256_explicit_bzero(buffer.buffer, buffer.size);
+        free(buffer.buffer);
+        return -1;
+    }
+
+    if (_buffer_check_resize(&buffer, 1) != 0) {
+        sha256_explicit_bzero(buffer.buffer, buffer.size);
+        free(buffer.buffer);
+        return -1;
+    }
+
+    *out_length = (size_t)(buffer.offset - buffer.buffer);
+
+    *(buffer.offset) = '\0';
+    *out_json = buffer.buffer;
+
+    return 0;
+}
+

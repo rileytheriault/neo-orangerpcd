@@ -23,7 +23,6 @@ int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out) {
 
     self->response_table = 0;
     self->status = JSONRPC_RESPONSE_STATUS_UNINITIALIZED;
-    self->flags = JSONRPC_RESPONSE_FLAGS_NONE;
 
     *out = self;
 
@@ -116,7 +115,7 @@ int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self) {
     return 0;
 }
 
-int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const int16_t code, const char * format_str, ...) {
+int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const int32_t code, const char * format_str, ...) {
     if (response_buffer == NULL || format_str == NULL) {
         ERROR("Param is null!\n");
         return -1;
@@ -156,7 +155,7 @@ int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const in
     orange_blob_put_string(response_buffer, "error");
     const orange_blob_offset_t table = orange_blob_open_table(response_buffer);
 
-    orange_blob_put_string(response_buffer, "str");
+    orange_blob_put_string(response_buffer, "message");
     if (orange_blob_put_string(response_buffer, buf) == NULL) {
         goto error;
     }

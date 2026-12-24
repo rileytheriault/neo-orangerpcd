@@ -27,7 +27,7 @@ struct orange_blob_field {
     uint8_t data[];
 };
 
-enum {
+enum orange_blob_field_type_e {
     ORANGE_BLOB_FIELD_INVALID = 0x00,
     ORANGE_BLOB_FIELD_HEAD = 0x01,
     ORANGE_BLOB_FIELD_STRING = 0x02,
@@ -58,8 +58,8 @@ static uint8_t orange_blob_field_flag(const struct orange_blob_field * field) {
     return (uint8_t)((field->meta & ORANGE_BLOB_FIELD_FLAG_MASK) >> ORANGE_BLOB_FIELD_FLAG_SHIFT);
 }
 
-static uint8_t orange_blob_field_type(const struct orange_blob_field * field) {
-    return (uint8_t)((field->meta & ORANGE_BLOB_FIELD_TYPE_MASK) >> ORANGE_BLOB_FIELD_TYPE_SHIFT);
+static enum orange_blob_field_type_e orange_blob_field_type(const struct orange_blob_field * field) {
+    return (enum orange_blob_field_type_e)((uint8_t)((field->meta & ORANGE_BLOB_FIELD_TYPE_MASK) >> ORANGE_BLOB_FIELD_TYPE_SHIFT));
 }
 
 static uint32_t orange_blob_field_data_length(const struct orange_blob_field * field) {

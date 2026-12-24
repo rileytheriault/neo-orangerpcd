@@ -26,7 +26,7 @@ struct orange_hashmap {
 };
 
 #define ORANGE_HASHMAP_RESIZE_FACTOR 2
-#define ORANGE_HASHMAP_STARTING_SIZE 32
+#define ORANGE_HASHMAP_STARTING_SIZE 16
 
 #define ORANGE_HASHMAP_EMPTY 0x80
 #define ORANGE_HASHMAP_DELETED 0xff
@@ -48,8 +48,8 @@ int orange_hashmap_remove_index(struct orange_hashmap * hashmap, size_t idx);
 #define orange_hashmap_get_index_key(hashmap, index, key_type) (key_type *)((uint8_t *)((hashmap)->slots) + ((index) * ((hashmap)->key_size + (hashmap)->value_size)))
 #define orange_hashmap_get_index_value(hashmap, index, value_type) (value_type *)((uint8_t *)((hashmap)->slots) + ((index) * ((hashmap)->key_size + (hashmap)->value_size)) + (hashmap)->key_size)
 
-#define orange_hashmap_for_each_not_empty(hashmap) \
-    for (size_t i = 0; i < (hashmap)->capacity; ++i) \
-        if ((hashmap)->controls[i] < ORANGE_HASHMAP_EMPTY)
+#define orange_hashmap_for_each_not_empty(hashmap, it) \
+    for (size_t it = 0; it < (hashmap)->capacity; ++it) \
+        if ((hashmap)->controls[it] < ORANGE_HASHMAP_EMPTY)
 
 #endif //ORANGERPCD_HASHMAP_H

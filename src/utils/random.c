@@ -3,11 +3,11 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "../../include/utils/random.h"
+#include "utils/random.h"
 
 #include <stdlib.h>
 
-#include "../../include/crypto/sha256.h"
+#include "crypto/sha256.h"
 #include "internal.h"
 
 int generate_random_hex(char * buffer, const size_t bytes, const size_t buffer_size) {

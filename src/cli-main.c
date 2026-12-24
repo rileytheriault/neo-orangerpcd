@@ -5,9 +5,10 @@
 
 #include <getopt.h>
 
-#include "internal.h"
 #include "orange_usock_client.h"
+#include "orange_usock_client_logging.h"
 #include "blobpack/orange_blob.h"
+#include "blobpack/orange_blob_policy.h"
 #include "blobpack/orange_blob_json_dec.h"
 #include "blobpack/orange_blob_json_enc.h"
 
@@ -51,13 +52,46 @@ struct orange_cli_method {
     int (*callback)(struct orange_usock_client * client, const char * executable_name, int argc, char ** argv);
 };
 
+static int print_error(const struct orange_blob_field * error) {
+    struct orange_blob_policy policy[] = {
+        { .name = "message", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+        { .name = "code", .type = ORANGE_BLOB_FIELD_INT32, .flags = ORANGE_BLOB_POLICY_REQUIRED }
+    };
+    if (orange_blob_field_parse_table_values(error, policy, 2, NULL) != 0) {
+        ERROR("Failed to parse error response!\n\n");
+        return 1;
+    }
+    fprintf(stdout,
+        "Server returned an error!\n"
+        "Code: %i\n"
+        "Message: %s\n\n",
+        orange_blob_field_get_i32(policy[1].value),
+        orange_blob_field_get_string(policy[0].value));
+    return 0;
+}
+
 static int print_response_json(const struct orange_usock_response * res) {
     if (res == NULL) {
         return 1;
     }
+    struct orange_blob_policy policy[] = {
+        { .name = "result", .type = ORANGE_BLOB_FIELD_TABLE, .flags = ORANGE_BLOB_POLICY_OPTIONAL },
+        { .name = "error", .type = ORANGE_BLOB_FIELD_TABLE, .flags = ORANGE_BLOB_POLICY_OPTIONAL }
+    };
+    if (orange_blob_field_parse_table_values(res->message, policy, 2, NULL) != 0) {
+        ERROR("Failed to parse response!\n\n");
+        return 1;
+    }
+    if (policy[1].value != NULL) {
+        return print_error(policy[1].value);
+    }
+    if (policy[0].value == NULL) {
+        ERROR("No result found in response message!\n\n");
+        return 1;
+    }
     char * json = NULL;
     size_t json_len = 0;
-    if (orange_blob_field_to_json(res->message, &json, &json_len) != 0) {
+    if (orange_blob_field_to_formatted_json(policy[0].value, 2, &json, &json_len) != 0) {
         ERROR("Failed to convert response to JSON!\n\n");
         return 1;
     }

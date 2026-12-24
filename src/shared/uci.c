@@ -195,14 +195,12 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
 
     const struct orange_blob_field * modified_option_key = NULL;
     const struct orange_blob_field * modified_option_value = NULL;
-
     orange_blob_field_for_each_kv(modified_section, modified_option_key, modified_option_value) {
         if (orange_blob_field_type(modified_option_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
-
         const char * modified_option_name = orange_blob_field_get_string(modified_option_key);
-        if (modified_option_name == NULL || strlen(modified_option_name) == 0 || modified_option_name[0] == '.') {
+        if (strlen(modified_option_name) == 0 || modified_option_name[0] == '.') {
             continue;
         }
 
@@ -211,7 +209,6 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
         ptr.s = section;
 
         struct uci_element * option_element = NULL;
-
         uci_foreach_element(&section->options, option_element) {
             struct uci_option * option = uci_to_option(option_element);
 
@@ -242,12 +239,10 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
         switch (orange_blob_field_type(modified_option_value)) {
             case ORANGE_BLOB_FIELD_STRING: {
                 ptr.value = orange_blob_field_get_string(modified_option_value);
-
                 if (uci_set(context, &ptr) != UCI_OK) {
                     ERROR("Failed to modify option: %s.%s.%s!\n", package->e.name, section->e.name, modified_option_name);
                     ret |= -1;
                 }
-
                 break;
             }
             case ORANGE_BLOB_FIELD_ARRAY: {
@@ -256,10 +251,8 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
                 }
 
                 const struct orange_blob_field * item = NULL;
-
                 orange_blob_field_for_each_child(modified_option_value, item) {
                     ptr.value = orange_blob_field_get_string(item);
-
                     if (uci_add_list(context, &ptr) != UCI_OK) {
                         ERROR("Failed to add item to option list: %s.%s.%s!\n", package->e.name, section->e.name, modified_option_name);
                         ret |= -1;
@@ -277,11 +270,13 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
     return ret;
 }
 
-int orange_uci_modify_sections(const char * config_name, const struct orange_blob_field * modified_config, const bool exist_ok, const bool create_if_not_exist, struct orange_session * session) {
+int orange_uci_modify_sections(const char * config_name, const struct orange_blob_field * modified_config, const bool exist_ok,
+    const bool create_if_not_exist, struct orange_session * session) {
     pthread_mutex_lock(&g_uci_lock);
 
     bool access = false;
-    if (orange_session_access(session, "uci", config_name, "*", "w", &access) != 0 || !access) {
+    if (orange_session_access(session, "uci", config_name,
+        "*", "w", &access) != 0 || !access) {
         pthread_mutex_unlock(&g_uci_lock);
         return 1;
     }
@@ -295,7 +290,6 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
 
     struct uci_package * package = NULL;
     const struct uci_ptr package_ptr = { .package = config_name };
-
     if (uci_load(context, package_ptr.package, &package) != 0) {
         ERROR("Failed to load config for package %s!\n", config_name);
         uci_free_context(context);
@@ -307,30 +301,26 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
 
     const struct orange_blob_field * modified_section_key = NULL;
     const struct orange_blob_field * modified_section_value = NULL;
-
     orange_blob_field_for_each_kv(modified_config, modified_section_key, modified_section_value) {
         if (orange_blob_field_type(modified_section_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
-
         if (orange_blob_field_type(modified_section_value) != ORANGE_BLOB_FIELD_TABLE) {
             continue;
         }
-
         const char * modified_section_name = orange_blob_field_get_string(modified_section_key);
-        if (modified_section_name == NULL || strlen(modified_section_name) == 0 || modified_section_name[0] == '.') {
+        if (strlen(modified_section_name) == 0 || modified_section_name[0] == '.') {
             continue;
         }
 
         access = false;
-        if (orange_session_access(session, "uci", config_name, modified_section_name, "w", &access) != 0 || !access) {
+        if (orange_session_access(session, "uci", config_name,
+            modified_section_name, "w", &access) != 0 || !access) {
             continue;
         }
 
         struct uci_section * section = NULL;
-
         struct uci_element * section_element = NULL;
-
         uci_foreach_element(&package->sections, section_element) {
             struct uci_section * config_section = uci_to_section(section_element);
 
@@ -347,10 +337,28 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
                 continue;
             }
 
+            const struct orange_blob_field * modified_option_key = NULL;
+            const struct orange_blob_field * modified_option_value = NULL;
+            const char * type = NULL;
+            orange_blob_field_for_each_kv(modified_section_value, modified_option_key, modified_option_value) {
+                if (orange_blob_field_type(modified_option_key) != ORANGE_BLOB_FIELD_STRING) {
+                    continue;
+                }
+                if (orange_blob_field_type(modified_option_value) != ORANGE_BLOB_FIELD_STRING) {
+                    continue;
+                }
+                const char * modified_option_name = orange_blob_field_get_string(modified_option_key);
+                if (strcmp(modified_option_name, ".type") != 0) {
+                    continue;
+                }
+                type = orange_blob_field_get_string(modified_option_value);
+                break;
+            }
+
             struct uci_ptr ptr = { 0 };
             ptr.p = package;
             ptr.section = modified_section_name;
-            ptr.value = modified_section_name;
+            ptr.value = type == NULL ? modified_section_name : type;;
 
             if (uci_set(context, &ptr) != UCI_OK) {
                 ERROR("Failed to create new section!\n");
@@ -383,14 +391,12 @@ static int _orange_uci_delete_options(struct uci_package * package, struct uci_s
     int ret = 0;
 
     const struct orange_blob_field * deleted_option = NULL;
-
     orange_blob_field_for_each_child(deleted_options, deleted_option) {
         if (orange_blob_field_type(deleted_option) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
-
         const char * deleted_option_name = orange_blob_field_get_string(deleted_option);
-        if (deleted_option_name == NULL || strlen(deleted_option_name) == 0 || deleted_option_name[0] == '.') {
+        if (strlen(deleted_option_name) == 0 || deleted_option_name[0] == '.') {
             continue;
         }
 
@@ -399,11 +405,8 @@ static int _orange_uci_delete_options(struct uci_package * package, struct uci_s
         ptr.s = section;
 
         struct uci_element * option_element = NULL;
-        struct uci_element * temp_option_element = NULL;
-
-        uci_foreach_element_safe(&section->options, temp_option_element, option_element) {
+        uci_foreach_element(&section->options, option_element) {
             struct uci_option * option = uci_to_option(option_element);
-
             if (option->e.name != NULL && strcmp(option->e.name, deleted_option_name) == 0) {
                 ptr.o = option;
                 break;
@@ -430,7 +433,8 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
     pthread_mutex_lock(&g_uci_lock);
 
     bool access = false;
-    if (orange_session_access(session, "uci", config_name, "*", "w", &access) != 0 || !access) {
+    if (orange_session_access(session, "uci", config_name,
+        "*", "w", &access) != 0 || !access) {
         pthread_mutex_unlock(&g_uci_lock);
         return 1;
     }
@@ -444,9 +448,8 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
 
     struct uci_package * package = NULL;
     const struct uci_ptr package_ptr = { .package = config_name };
-
     if (uci_load(context, package_ptr.package, &package) != 0) {
-        ERROR("Failed to load config for package %s!\n", config_name);
+        ERROR("Failed to load UCI config for package %s!\n", config_name);
         uci_free_context(context);
         pthread_mutex_unlock(&g_uci_lock);
         return -1;
@@ -456,23 +459,25 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
 
     const struct orange_blob_field * section_key = NULL;
     const struct orange_blob_field * section_value = NULL;
-
     orange_blob_field_for_each_kv(deleted_config, section_key, section_value) {
         if (orange_blob_field_type(section_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
         }
-
         const char * section_name = orange_blob_field_get_string(section_key);
-        if (section_name == NULL || strlen(section_name) == 0 || section_name[0] == '.') {
+        if (strlen(section_name) == 0 || section_name[0] == '.') {
+            continue;
+        }
+
+        access = false;
+        if (orange_session_access(session, "uci", config_name,
+            section_name, "w", &access) || !access) {
             continue;
         }
 
         struct uci_section * section = NULL;
 
         struct uci_element * section_element = NULL;
-        struct uci_element * temp_section_element = NULL;
-
-        uci_foreach_element_safe(&package->sections, temp_section_element, section_element) {
+        uci_foreach_element(&package->sections, section_element) {
             struct uci_section * config_section = uci_to_section(section_element);
 
             if (config_section->e.name != NULL && strcmp(config_section->e.name, section_name) == 0) {
@@ -535,7 +540,8 @@ int orange_uci_commit(const char * config_name, const bool overwrite, struct ora
     pthread_mutex_lock(&g_uci_lock);
 
     bool access = false;
-    if (orange_session_access(session, "uci", config_name, "*", "w", &access) != 0 || !access) {
+    if (orange_session_access(session, "uci", config_name,
+        "*", "w", &access) != 0 || !access) {
         pthread_mutex_unlock(&g_uci_lock);
         return 1;
     }
@@ -547,22 +553,16 @@ int orange_uci_commit(const char * config_name, const bool overwrite, struct ora
         return -1;
     }
 
-    char * config_name_copy = strdup(config_name);
-    if (config_name_copy == NULL) {
-        ERROR("Failed to strdup config name!\n");
-        goto error;
+    struct uci_package * package = NULL;
+    const struct uci_ptr package_ptr = { .package = config_name };
+    if (uci_load(context, package_ptr.package, &package) != 0) {
+        ERROR("Failed to load UCI config for package %s!\n", config_name);
+        uci_free_context(context);
+        pthread_mutex_unlock(&g_uci_lock);
+        return -1;
     }
 
-    struct uci_ptr ptr = { 0 };
-    if (uci_lookup_ptr(context, &ptr, config_name_copy, true) != UCI_OK) {
-        ERROR("Failed to lookup config: %s!\n", config_name);
-        free(config_name_copy);
-        goto error;
-    }
-
-    free(config_name_copy);
-
-    if (uci_commit(context, &ptr.p, overwrite) != UCI_OK) {
+    if (uci_commit(context, &package, overwrite) != UCI_OK) {
         ERROR("Failed to commit uci config changes for config: %s!\n", config_name);
         goto error;
     }

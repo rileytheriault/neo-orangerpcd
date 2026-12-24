@@ -91,8 +91,9 @@ int orange_login(struct orange * self, const char * username, const char * clien
 	const char * totp_response, uint64_t peer_id, struct orange_blob * response_buffer);
 int orange_logout(struct orange * self, const char * sid, struct orange_blob * blob);
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args,
-	struct orange_jsonrpc_response * jsonrpc_response);
+int orange_call(struct orange * self, struct orange_blob * args_blob, const char * sid,
+				const struct orange_blob_field * object, const struct orange_blob_field * method,
+			    const struct orange_blob_field * args, struct orange_jsonrpc_response * response);
 
 int orange_list(struct orange * self, const char * sid, const char * filter, struct orange_blob * blob);
 

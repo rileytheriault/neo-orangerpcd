@@ -545,7 +545,7 @@ Request arguments format:
 ```json
 {
   "config": <string>,
-  "exist_ok": <boolean>
+  "exist_ok": <boolean, default: false>
   "values": {
     "<section name>": {
       "<option name>": <string> | <array of strings>,

@@ -15,7 +15,7 @@
  */
 #include <string.h>
 #include <inttypes.h>
-#include "../../../include/utils/utype/avl-cmp.h"
+#include "utils/utype/avl-cmp.h"
 
 int
 avl_strcmp(const void *k1, const void *k2, void *ptr)

@@ -21,6 +21,11 @@ struct orange_blob {
 typedef uint32_t orange_blob_offset_t;
 #define ORANGE_BLOB_INVALID_OFFSET 0xffffffff
 
+struct orange_blob_position {
+    struct orange_blob * blob;
+    orange_blob_offset_t offset;
+};
+
 int orange_blob_init(struct orange_blob * blob, size_t size);
 void orange_blob_free(struct orange_blob * blob);
 
@@ -45,6 +50,10 @@ static orange_blob_offset_t orange_blob_field_to_offset(const struct orange_blob
 
 static struct orange_blob_field * orange_blob_offset_to_field(const struct orange_blob * blob, const orange_blob_offset_t offset) {
     return (struct orange_blob_field *)((const uint8_t *)(blob->buffer) + offset);
+}
+
+static struct orange_blob_field * orange_blob_position_to_field(const struct orange_blob_position * pos) {
+    return orange_blob_offset_to_field(pos->blob, pos->offset);
 }
 
 struct orange_blob_field * orange_blob_put(struct orange_blob * blob, const void * data, uint8_t type, uint32_t length, uint8_t flag);

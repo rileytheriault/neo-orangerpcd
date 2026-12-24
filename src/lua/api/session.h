@@ -8,7 +8,7 @@
 
 #include <lua.h>
 
-#include "../../rpc/orange_session.h"
+#include "rpc/orange_session.h"
 
 void orange_lua_publish_session_api(lua_State *L);
 void orange_lua_set_session(lua_State *L, struct orange_session * self);

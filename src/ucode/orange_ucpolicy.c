@@ -123,6 +123,9 @@ static int _get_signature(struct orange_ucexception * exception, const struct or
             *(exception->offset++) = ' ';
             memcpy(exception->offset, policy[i].name, name_len);
             exception->offset += name_len;
+            if (policy[i].flags & ORANGE_UCPOLICY_OPTIONAL) {
+                *(exception->offset++) = '?';
+            }
             *(exception->offset++) = ')';
         } else {
             if (orange_ucexception_check(exception, 0x80) != 0) {
@@ -179,7 +182,7 @@ static int _get_given_args(struct orange_ucexception * exception, const struct o
 static int _ucode_api_error(const char * fname, uc_vm_t * vm, const size_t nargs, const struct orange_ucpolicy * policy,
                             const size_t policy_size, const uc_exception_type_t type, const char * error, ...) {
     struct orange_ucexception exception = { 0 };
-    if (orange_ucexception_init(&exception, 2048) != 0) {
+    if (orange_ucexception_init(&exception, 0x200) != 0) {
         return -1;
     }
     {
@@ -370,7 +373,7 @@ static int _ucode_blob_add_invalid_args_error(const char * fname, uc_value_t * a
     struct orange_ucexception exception = { 0 };
     bool debug_access = false;
     if (orange_session_access(session, "orange", "debug", "*", "r", &debug_access) == 0 && debug_access) {
-        if (orange_ucexception_init(&exception, 1024) != 0) {
+        if (orange_ucexception_init(&exception, 0x200) != 0) {
             orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INVALID_PARAMS);
             return 0;
         }
@@ -489,13 +492,16 @@ int orange_ucpolicy_check(const char * fname, const char * object, uc_value_t * 
         return -1;
     }
 
-    size_t policy_matches = 0;
     ucv_object_foreach(args, k, v) {
-        bool found = false;
-
         for (size_t policy_idx = 0; policy_idx < policy_size; ++policy_idx) {
             if (strcmp(k, policy[policy_idx].name) != 0) {
                 continue;
+            }
+
+            if (policy[policy_idx].flags & ORANGE_UCPOLICY_FOUND) {
+                _ucode_blob_add_invalid_args_error(fname, args, policy, policy_size, blob, session,
+                    "Duplicate parameter key '%s'.", k);
+                return -1;
             }
 
             if (ucv_type(v) != policy[policy_idx].type) {
@@ -505,18 +511,9 @@ int orange_ucpolicy_check(const char * fname, const char * object, uc_value_t * 
                 return -1;
             }
 
-            found = true;
             policy[policy_idx].value = v;
             policy[policy_idx].flags |= ORANGE_UCPOLICY_FOUND;
-            policy_matches++;
             break;
-        }
-
-        if (!found) {
-            _ucode_blob_add_invalid_args_error(fname, args, policy, policy_size, blob, session,
-                "Argument '%s' not found in policy for method %s from object %s.",
-                k, fname, object);
-            return -1;
         }
     }
 
@@ -527,7 +524,7 @@ int orange_ucpolicy_check(const char * fname, const char * object, uc_value_t * 
 
         if (policy[policy_idx].flags & ORANGE_UCPOLICY_REQUIRED) {
             _ucode_blob_add_invalid_args_error(fname, args, policy, policy_size, blob, session,
-                "Required policy argument '%s' not found in request arguments for method %s from object %s.",
+                "Required argument '%s' not found in request arguments for method %s from object %s.",
                 policy[policy_idx].name, fname, object);
             return -1;
         }

@@ -195,4 +195,6 @@
 
 75. Added UNIX socket support and added support for UNIX groups. Also fixed bug in JSON integer decoder. (commit 60c0db2)
 
-76. Organized project and fixed a couple small bugs.
+76. Organized project and fixed a couple small bugs. (commit e545255)
+
+77. Improved blob policies and JSON encoding. Significantly reduced memory usage.

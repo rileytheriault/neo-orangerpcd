@@ -114,14 +114,13 @@ error:
 static int _parse_request(const struct orange_blob * req_blob, const char ** rpc_method,
                           const struct orange_blob_field ** params, struct orange_blob * res_blob) {
     struct orange_blob_policy policy[] = {
-        { .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // method
-        { .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL, .required = true } // params
+        { .name = "method", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+        { .name = "params", .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED } // params
     };
 
     const struct orange_blob_field * field = orange_blob_field_first_child(orange_blob_head(req_blob));
 
-    if (orange_blob_field_parse_array_values(field, policy, 2) != 0) {
-        orange_blob_add_jsonrpc_error(res_blob, JSONRPC_ERROR_INVALID_REQUEST);
+    if (orange_blob_field_parse_array_values(field, policy, 2, res_blob) != 0) {
         return -1;
     }
 
@@ -131,34 +130,13 @@ static int _parse_request(const struct orange_blob * req_blob, const char ** rpc
     return 0;
 }
 
-static int _parse_call(const struct orange_blob_field * params, const char ** object,
-                       const char ** method, const struct orange_blob_field ** args,
-                       struct orange_blob * res_blob) {
-    struct orange_blob_policy policy[] = {
-        { .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // object
-        { .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }, // method
-        { .type = ORANGE_BLOB_FIELD_TABLE, .value = NULL, .required = true } // args
-    };
-
-    if (orange_blob_field_parse_array_values(params, policy, 3) != 0) {
-        orange_blob_add_jsonrpc_error(res_blob, JSONRPC_ERROR_INVALID_REQUEST);
-        return -1;
-    }
-
-    *object = orange_blob_field_get_string(policy[0].value);
-    *method = orange_blob_field_get_string(policy[1].value);
-    *args = policy[2].value;
-
-    return 0;
-}
-
 static int _parse_list(const struct orange_blob_field * params, const char ** filter,
                        struct orange_blob * res_blob) {
     struct orange_blob_policy policy[] = {
-        { .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = false }, // filter
+        { .name = "filter", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .flags = ORANGE_BLOB_POLICY_OPTIONAL },
     };
 
-    if (orange_blob_field_parse_array_values(params, policy, 1) != 0) {
+    if (orange_blob_field_parse_array_values(params, policy, 1, res_blob) != 0) {
         orange_blob_add_jsonrpc_error(res_blob, JSONRPC_ERROR_INVALID_REQUEST);
         return -1;
     }
@@ -186,24 +164,28 @@ static int _orange_usock_server_process_request(struct orange_blob * req_blob, s
     }
 
     if (strcmp(rpc_method, "call") == 0) {
-        const char * object = NULL;
-        const char * method = NULL;
-        const struct orange_blob_field * args = NULL;
-        if (_parse_call(rpc_params, &object, &method, &args, res_blob) != 0) {
+        struct orange_blob_policy policy[] = {
+            { .name = "object", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+            { .name = "method", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+            { .name = "args", .type = ORANGE_BLOB_FIELD_TABLE, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED }
+        };
+        if (orange_blob_field_parse_array_values(rpc_params, policy, 3, res_blob) != 0) {
+            orange_blob_add_jsonrpc_error(res_blob, JSONRPC_ERROR_INVALID_REQUEST);
             goto finish;
         }
         bool access = false;
-        if (orange_session_access(session, "rpc", object, method, "x", &access) != 0 || !access) {
+        if (orange_session_access(session, "rpc", orange_blob_field_get_string(policy[0].value),
+            orange_blob_field_get_string(policy[1].value), "x", &access) != 0 || !access) {
             orange_blob_add_jsonrpc_error(res_blob, JSONRPC_ERROR_ACCESS_DENIED);
             goto finish;
         }
         struct orange_rpc_task task = {
-            .jsonrpc_response = &response,
+            .response = &response,
             .session = session,
-            .object_name = (char *)(object),
-            .method_name = (char *)(method),
             .args_blob = req_blob,
-            .args = args,
+            .object = policy[0].value,
+            .method = policy[1].value,
+            .args = policy[2].value,
             .internal = true
         };
         if (orange_rpc_worker_process_task(g_ctx->rpc_worker, &task) == NULL) {

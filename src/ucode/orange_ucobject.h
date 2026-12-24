@@ -23,16 +23,25 @@ struct orange_ucobject {
     pthread_mutex_t lock;
 };
 
+struct orange_ucfunction_policy {
+    orange_blob_offset_t name_offset;
+    uc_type_t type;
+    uint8_t flags;
+};
+
 struct orange_ucfunction {
-    char * name;
+    const char * name;
     uc_value_t * function;
-    struct orange_ucpolicy * policy;
+    union {
+        struct orange_ucfunction_policy * func_policy;
+        struct orange_ucpolicy * policy;
+    };
     size_t policy_size;
 };
 
 int orange_ucobject_init(struct orange_ucobject * self, char * name);
 int orange_ucobject_load(struct orange_ucobject * self, const char * file, struct orange_blob * signatures);
-int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * session, const char * method,
+int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * session, const struct orange_blob_position * method,
                          const struct orange_blob_field * args, struct orange_blob * blob);
 void orange_ucobject_free(struct orange_ucobject * self);
 

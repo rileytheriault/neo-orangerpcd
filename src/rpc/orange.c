@@ -26,7 +26,6 @@
 #include "orange.h"
 
 #include <glob.h>
-#include <math.h>
 // ReSharper disable once CppUnusedIncludeDirective
 #include <errno.h>
 #include <stdio.h>
@@ -44,7 +43,7 @@
 #include "orange_rpc_worker.h"
 
 #include "utils/string.h"
-#include "../../include/utils/random.h"
+#include "utils/random.h"
 #include "internal.h"
 #include "crypto/md5.h"
 #include "crypto/totp.h"
@@ -200,7 +199,7 @@ fail:
 }
 
 static void _prune_sessions(struct orange * self) {
-	orange_hashmap_for_each_not_empty(&self->sessions) {
+	orange_hashmap_for_each_not_empty(&self->sessions, i) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
 		if (orange_session_expired(session)) {
 			orange_session_free(session);
@@ -837,21 +836,21 @@ void orange_delete(struct orange ** _self) {
 	pthread_mutex_lock(&self->lock);
 
 	DEBUG("Cleaning up %zu active sessions...\n", self->sessions.size);
-	orange_hashmap_for_each_not_empty(&self->sessions) {
+	orange_hashmap_for_each_not_empty(&self->sessions, i) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
 		orange_session_free(session);
 	}
 	orange_hashmap_free(&self->sessions);
 
 	DEBUG("Cleaning up %zu users...\n", self->users.size);
-	orange_hashmap_for_each_not_empty(&self->users) {
+	orange_hashmap_for_each_not_empty(&self->users, i) {
 		struct orange_user * user = orange_hashmap_get_index_value(&self->users, i, struct orange_user);
 		orange_user_free(user);
 	}
 	orange_hashmap_free(&self->users);
 
 	DEBUG("Cleaning up %zu groups...\n", self->groups.size);
-	orange_hashmap_for_each_not_empty(&self->groups) {
+	orange_hashmap_for_each_not_empty(&self->groups, i) {
 		struct orange_group * group = orange_hashmap_get_index_value(&self->groups, i, struct orange_group);
 		orange_group_free(group);
 	}
@@ -1116,8 +1115,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		lockout->lockout_count = 0;
 
 		_prune_sessions(self);
-		const struct orange_string sid = { .ptr = calloc(1, 65), .len = 64 };
-		if (sid.ptr == NULL || generate_random_hex(sid.ptr, 32, 65) != 0) {
+		const struct orange_string sid = { .ptr = calloc(1, ORANGE_SESSION_ID_LENGTH + 1), .len = ORANGE_SESSION_ID_LENGTH };
+		if (sid.ptr == NULL || generate_random_hex(sid.ptr, ORANGE_SESSION_ID_LENGTH / 2, ORANGE_SESSION_ID_LENGTH + 1) != 0) {
 			ERROR("Failed to create new session ID for user %s\n", username);
 			free(sid.ptr);
 			sha256_explicit_bzero(server_response, sizeof(server_response));
@@ -1171,7 +1170,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		lockout->failed_attempts = 0;
 		lockout->lockout_count += 1;
 		if (lockout->lockout_count < 100) {
-			const uint64_t lockout_time = ORANGE_LOCKOUT_BASE_TIME * pow(lockout->lockout_count, 2);
+			const uint64_t lockout_time = ORANGE_LOCKOUT_BASE_TIME * lockout->lockout_count * lockout->lockout_count;
 			lockout->lockout_until = current_timestamp + lockout_time;
 			LOG("User %s locked out for %llu seconds due to repeated failed login attempts.\n", username, lockout_time);
 		} else {
@@ -1188,7 +1187,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 }
 
 int orange_logout(struct orange * self, const char * sid, struct orange_blob * blob) {
-	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
+	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = ORANGE_SESSION_ID_LENGTH };
 
 	pthread_mutex_lock(&self->lock);
 
@@ -1217,10 +1216,12 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * b
 	return 0; 
 }
 
-int orange_call(struct orange * self, const char * sid, const char * object, const char * method, const struct orange_blob_field * args, struct orange_jsonrpc_response * jsonrpc_response) {
-	struct orange_blob * blob = &jsonrpc_response->message.buf;
+int orange_call(struct orange * self, struct orange_blob * args_blob, const char * sid,
+				const struct orange_blob_field * object, const struct orange_blob_field * method,
+				const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
+	struct orange_blob * blob = &response->message.buf;
 
-	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = strlen(sid) };
+	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = ORANGE_SESSION_ID_LENGTH };
 
 	pthread_mutex_lock(&self->lock);
 
@@ -1251,30 +1252,22 @@ int orange_call(struct orange * self, const char * sid, const char * object, con
 	pthread_mutex_unlock(&self->lock);
 
 	bool session_has_rpc_execute = false;
-	if (orange_session_access(session, "rpc", object, method, "x", &session_has_rpc_execute) != 0) {
+	if (orange_session_access(session, "rpc", orange_blob_field_get_string(object),
+		orange_blob_field_get_string(method), "x", &session_has_rpc_execute) != 0) {
 		ERROR("Failed to check if session has RPC execute permissions for method %s in object %s!\n", method, object);
 		pthread_mutex_unlock(&self->lock);
-		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
+		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_PERMISSION_DENIED);
 		return -1;
 	}
 
 	if (!session_has_rpc_execute) {
 		pthread_mutex_unlock(&self->lock);
 		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_PERMISSION_DENIED);
-		ERROR("User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username.ptr, method, object);
+		DEBUG("User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username.ptr, method, object);
 		return 0;
 	}
 
-	struct orange_blob args_blob = { 0 };
-	if (orange_blob_init(&args_blob, orange_blob_field_padded_length(args)) != 0) {
-		ERROR("Failed to initialize new blob for call arguments!\n");
-		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
-		return -1;
-	}
-
-	const struct orange_blob_field * lua_args = orange_blob_put_field(&args_blob, args);
-
-	if (orange_rpc_worker_create_task(self->rpc_worker, session, object, method, &args_blob, lua_args, jsonrpc_response) != 0) {
+	if (orange_rpc_worker_create_task(self->rpc_worker, session, args_blob, object, method, args, response) != 0) {
 		ERROR("Failed to create new rpc task!\n");
 		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
 		return -1;

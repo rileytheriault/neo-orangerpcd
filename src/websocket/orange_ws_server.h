@@ -58,14 +58,6 @@ struct __attribute__((aligned(8))) orange_srv_ws_client_ptr {
     struct orange_srv_ws_client * client;
 };
 
-struct orange_srv_ws_frame {
-    struct list_head list;
-    uint8_t * buffer;
-    size_t length;
-    size_t sent_bytes;
-    uint8_t jsonrpc_flags;
-};
-
 orange_server_t orange_ws_server_new();
 
 #endif

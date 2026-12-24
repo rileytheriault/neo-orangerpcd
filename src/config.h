@@ -68,6 +68,10 @@
 #define ORANGE_LOCKOUT_BASE_TIME 90
 #define ORANGE_LOCKOUT_MAX_ATTEMPTS 5
 
+#define ORANGE_MAX_LIST_FILTER_LENGTH 128
+
+#define ORANGE_SESSION_ID_LENGTH 64
+
 /* ===================
  * RPC C Impl
  * =================== */

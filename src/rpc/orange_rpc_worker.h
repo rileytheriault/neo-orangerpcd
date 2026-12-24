@@ -12,15 +12,16 @@
 #include "utils/utype/list.h"
 #include "rpc/orange_session.h"
 #include "websocket/orange_server.h"
+#include "blobpack/orange_blob_policy.h"
 
 struct orange_rpc_task {
     struct list_head list;
     struct orange_session * session;
-    char * object_name;
-    char * method_name;
     struct orange_blob args_blob;
+    const struct orange_blob_field * object;
+    const struct orange_blob_field * method;
     const struct orange_blob_field * args;
-    struct orange_jsonrpc_response * jsonrpc_response;
+    struct orange_jsonrpc_response * response;
     bool internal;
 };
 
@@ -28,6 +29,7 @@ struct orange;
 struct orange_rpc_worker {
     struct orange * ctx;
 
+    uint8_t * policies;
     struct orange_hashmap c_impl_map;
 #ifdef ORANGE_WITH_LUA
     struct orange_hashmap lua_plugins;
@@ -35,7 +37,7 @@ struct orange_rpc_worker {
 #ifdef ORANGE_WITH_UCODE
     struct orange_hashmap ucode_plugins;
 #endif
-    struct orange_blob plugin_signatures;
+    struct orange_blob signatures;
 
     pthread_mutex_t lock;
     pthread_cond_t task_ready;
@@ -71,8 +73,9 @@ void orange_rpc_worker_delete(struct orange_rpc_worker ** self);
 
 struct orange_jsonrpc_response * orange_rpc_worker_process_task(const struct orange_rpc_worker * self, struct orange_rpc_task * task);
 
-int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct orange_session * session, const char * object_name, const char * method_name,
-    struct orange_blob * args_blob, const struct orange_blob_field * args, struct orange_jsonrpc_response * response);
+int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct orange_session * session, struct orange_blob * args_blob,
+                                  const struct orange_blob_field * object, const struct orange_blob_field * method,
+                                  const struct orange_blob_field * args, struct orange_jsonrpc_response * response);
 
 void orange_rpc_methods_to_blob(const struct orange_rpc_worker * self, struct orange_session * session, const char * filter, struct orange_blob * blob);
 

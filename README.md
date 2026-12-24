@@ -19,10 +19,9 @@ Core RPC API
 OrangeRPCD implements JSON RPC protocol as it is commonly defined. The protocol
 thus supports four types of messages: 
 
-	CALL:   {"jsonrpc":"2.0","id":1,"method":"...","params":[...]}
-	RESULT: {"jsonrpc":"2.0","id":1,"result":{...}}
-	ERROR:  {"jsonrpc":"2.0","id":1,"error":"..."}
-	EVENT:  {"jsonrpc":"2.0","method":"...","params":[...]}
+	CALL:   {"jsonrpc":"2.0", "id":1, "method": "...", "params": [...]}
+	RESULT: {"jsonrpc":"2.0", "id":1, "result": {...}}
+	ERROR:  {"jsonrpc":"2.0", "id":1, "error": {"code": ..., "message": "..."}}
 
 Core RPC Methods
 ----------------

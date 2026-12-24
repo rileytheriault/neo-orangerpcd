@@ -64,20 +64,21 @@ static void _set_session_ptr(uc_vm_t * vm, struct orange_session * session) {
     ucv_object_add(scope, "__orangerpcd_session_ptr", ucv_int64_new((int64_t)(uintptr_t)(session)));
 }
 
-static bool _cmp_method_name(const void * left, const void * right) {
-    const struct orange_string * left_str = (const struct orange_string *)(left);
-    const struct orange_string * right_str = (const struct orange_string *)(right);
-
-    if (left_str->len != right_str->len) {
+static bool _cmp_method_name(const void * _left, const void * _right) {
+    const struct orange_blob_position * left_pos = (const struct orange_blob_position *)(_left);
+    const struct orange_blob_position * right_pos = (const struct orange_blob_position *)(_right);
+    const struct orange_blob_field * left = orange_blob_position_to_field(left_pos);
+    const struct orange_blob_field * right = orange_blob_position_to_field(right_pos);
+    if (left->meta != right->meta) {
         return false;
     }
-
-    return strcmp(left_str->ptr, right_str->ptr) == 0;
+    return strcmp(orange_blob_field_get_string(left), orange_blob_field_get_string(right)) == 0;
 }
 
 static uint64_t _hash_method_name(const void * key) {
-    const struct orange_string * key_str = (const struct orange_string *)(key);
-    return noncryptographic_hash(key_str->ptr, key_str->len);
+    const struct orange_blob_position * pos = (const struct orange_blob_position *)(key);
+    const struct orange_blob_field * name = orange_blob_position_to_field(pos);
+    return noncryptographic_hash(orange_blob_field_get_string(name),orange_blob_field_data_length(name) - 1);
 }
 
 int orange_ucobject_init(struct orange_ucobject * self, char * name) {
@@ -90,7 +91,7 @@ int orange_ucobject_init(struct orange_ucobject * self, char * name) {
         return -1;
     }
 
-    if (orange_hashmap_init(&self->functions, sizeof(struct orange_string), sizeof(struct orange_ucfunction),
+    if (orange_hashmap_init(&self->functions, sizeof(struct orange_blob_position), sizeof(struct orange_ucfunction),
         _cmp_method_name, _hash_method_name) != 0) {
         return -1;
     }
@@ -149,21 +150,21 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             goto error;
         }
 
-        const struct orange_string method_name = { .ptr = strdup(k), .len = strlen(k) };
-        if (method_name.ptr == NULL) {
-            ERROR("Failed to strdup method name!\n");
-            goto error;
-        }
+        const struct orange_blob_field * method_name_field = orange_blob_put_string(signatures, k);
+        const struct orange_blob_position name_pos = {
+            .blob = signatures, .offset = orange_blob_field_to_offset(signatures, method_name_field)
+        };
 
         size_t method_idx = 0;
-        if (orange_hashmap_emplace(&self->functions, &method_name, NULL, &method_idx) != 0) {
+        if (orange_hashmap_emplace(&self->functions, &name_pos, NULL, &method_idx) != 0) {
             ERROR("Failed to add method %s to map!\n", k);
             goto error;
         }
 
+        const orange_blob_offset_t sig_table = orange_blob_open_table(signatures);
+
         struct orange_ucfunction * function = orange_hashmap_get_index_value(&self->functions, method_idx, struct orange_ucfunction);
 
-        function->name = method_name.ptr;
         function->function = ucv_object_get(v, "call", NULL);
         if (function->function == NULL || !ucv_is_callable(function->function)) {
             ERROR("Method %s loaded from plugin %s does not have an object with a callable 'call' member.\n", k, file);
@@ -181,14 +182,11 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
             function->policy_size++;
         }
 
-        function->policy = calloc(function->policy_size, sizeof(struct orange_ucpolicy));
-        if (function->policy == NULL) {
+        function->func_policy = calloc(function->policy_size, sizeof(struct orange_ucfunction_policy));
+        if (function->func_policy == NULL) {
             ERROR("Failed to allocate policy for method %s loaded from plugin %s!\n", k, file);
             goto error;
         }
-
-        orange_blob_put_string(signatures, k);
-        const orange_blob_offset_t sig_table = orange_blob_open_table(signatures);
 
         size_t i = 0;
         ucv_object_foreach(policy_object, arg_name, arg_type) {
@@ -197,13 +195,7 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
                 goto error;
             }
 
-            struct orange_ucpolicy * policy = &function->policy[i];
-
-            policy->name = strdup(arg_name);
-            if (policy->name == NULL) {
-                ERROR("Failed to strdup method name for argument %s for method %s loaded from plugin %s!\n", arg_name, k, file);
-                goto error;
-            }
+            struct orange_ucfunction_policy * policy = &function->func_policy[i];
 
             const char * type_str = ucv_string_get(arg_type);
             if (type_str == NULL) {
@@ -253,7 +245,8 @@ int orange_ucobject_load(struct orange_ucobject * self, const char * file, struc
                 }
             }
 
-            orange_blob_put_string(signatures, arg_name);
+            const struct orange_blob_field * name_field = orange_blob_put_string(signatures, arg_name);
+            policy->name_offset = orange_blob_field_to_offset(signatures, name_field);
             orange_blob_put_string(signatures, orange_uctype_to_str(policy->type));
 
             if (type_str_len == 1) {
@@ -284,8 +277,7 @@ error:
     pthread_mutex_unlock(&self->lock);
     return -1;
 }
-
-int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * session, const char * method,
+int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * session, const struct orange_blob_position * method,
                          const struct orange_blob_field * arg_table, struct orange_blob * blob) {
     pthread_mutex_lock(&self->lock);
 
@@ -293,12 +285,13 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
 
     _set_session_ptr(vm, session);
 
-    const struct orange_string method_str = { .ptr = (char *)(method), .len = strlen(method) };
+    const char * method_name = orange_blob_field_get_string(orange_blob_position_to_field(method));
 
     size_t function_idx = 0;
-    if (orange_hashmap_find(&self->functions, &method_str, &function_idx) != 0) {
-        ERROR("Cannot call %s on %s: method not found!!\n", method, self->name);
-        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_METHOD_NOT_FOUND, "Cannot call %s on %s: method not found!", method, self->name);
+    if (orange_hashmap_find(&self->functions, method, &function_idx) != 0) {
+        ERROR("Cannot call %s on %s: method not found!\n", method_name, self->name);
+        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_METHOD_NOT_FOUND,
+            "Cannot call %s on %s: method not found!", method_name, self->name);
         goto fail;
     }
 
@@ -311,9 +304,11 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
         goto fail;
     }
 
-    if (orange_ucpolicy_check(method, self->name, args, blob, session, function->policy, function->policy_size) != 0) {
+    if (orange_ucpolicy_check(function->name, self->name,
+        args, blob, session, function->policy, function->policy_size) != 0) {
         goto fail;
     }
+    orange_ucpolicy_reset(function->policy, function->policy_size);
 
     uc_vm_stack_push(vm, ucv_get(function->function));
     uc_vm_stack_push(vm, args);
@@ -377,31 +372,31 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
             break;
         }
         case EXCEPTION_SYNTAX: {
-            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Syntax", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Syntax", function->name) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_RUNTIME: {
-            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Runtime", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Runtime", function->name) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_TYPE: {
-            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Type", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Type", function->name) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_REFERENCE: {
-            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Reference", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Reference", function->name) != 0) {
                 goto fail;
             }
             break;
         }
         case EXCEPTION_USER: {
-            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Implementation", method) != 0) {
+            if (orange_ucexception_get_stacktrace(vm, session, blob, self, "Implementation", function->name) != 0) {
                 goto fail;
             }
             break;
@@ -435,19 +430,6 @@ void orange_ucobject_free(struct orange_ucobject * self) {
         self->exports = NULL;
     }
 
-    orange_hashmap_for_each_not_empty(&self->functions) {
-        struct orange_ucfunction * function = orange_hashmap_get_index_value(&self->functions, i, struct orange_ucfunction);
-        free(function->name);
-        function->name = NULL;
-        if (function->policy != NULL) {
-            for (size_t p = 0; p < function->policy_size; ++p) {
-                free((char *)(function->policy[p].name));
-                function->policy[p].name = NULL;
-            }
-        }
-        free(function->policy);
-        function->policy = NULL;
-    }
     orange_hashmap_free(&self->functions);
 
     uc_vm_free(&self->vm);

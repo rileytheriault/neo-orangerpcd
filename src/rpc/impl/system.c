@@ -10,8 +10,8 @@
 
 #include "orange_rpc_impl.h"
 
-static int r_system_reboot(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-                           const struct orange_blob_field * args, struct orange_blob * blob) {
+static int r_system_reboot(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+                           const struct orange_blob_policy * policy, struct orange_blob * blob) {
     const pid_t pid = fork();
     if (pid < 0) {
         ERROR("Fork failed!\n");
@@ -32,8 +32,11 @@ static int r_system_reboot(const struct orange_rpc_id * id, struct orange * ctx,
     return 0;
 }
 
-int orange_rpc_impl_publish_system_api(struct orange_hashmap * method_map) {
+int orange_rpc_impl_publish_system_api(struct orange_hashmap * method_map, struct orange_blob * signatures) {
+    struct orange_rpc_object object;
+    orange_rpc_impl_start_object(&object, "/system", signatures);
     int ret = 0;
-    ret |= orange_rpc_impl_publish_method(method_map, "/system", "reboot", r_system_reboot);
+    ret |= orange_rpc_impl_publish_method(method_map, &object, "reboot", r_system_reboot, NULL);
+    orange_rpc_impl_end_object(&object);
     return ret;
 }

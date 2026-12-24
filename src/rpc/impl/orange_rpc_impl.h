@@ -6,9 +6,8 @@
 #ifndef ORANGERPCD_ORANGE_RPC_IMPL_H
 #define ORANGERPCD_ORANGE_RPC_IMPL_H
 
-#include "utils/string.h"
-#include "utils/hashmap.h"
 #include "internal.h"
+#include "utils/hashmap.h"
 
 #include "rpc/orange.h"
 #include "rpc/orange_session.h"
@@ -91,39 +90,52 @@
         goto errlabel; \
     }
 
-struct orange_rpc_id {
-    struct orange_string object_name;
-    struct orange_string method_name;
+struct orange_rpc_object {
+    const char * name;
+    struct orange_blob * signatures;
+    orange_blob_offset_t name_offset;
+    orange_blob_offset_t table;
+};
+
+struct orange_rpc_method {
+    struct orange_blob * blob;
+    orange_blob_offset_t object_name;
+    orange_blob_offset_t method_name;
+};
+
+struct orange_rpc_impl_policy {
+    orange_blob_offset_t name_offset;
+    uint8_t type;
+    uint16_t flags;
 };
 
 struct orange_rpc_impl {
-    int (*call)(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-        const struct orange_blob_field * args, struct orange_blob * blob);
+    int (*call)(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+        const struct orange_blob_policy /* nullable */ * policy, struct orange_blob * blob);
+    union {
+        struct orange_blob_policy /* nullable */ * policy;
+        struct orange_rpc_impl_policy /* nullable */ * impl_policy;
+    };
+    const uint32_t policy_size;
 };
 
-static int orange_rpc_impl_publish_method(struct orange_hashmap * method_map, const char * object_name, const char * method_name,
-    int (*call)(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-        const struct orange_blob_field * args, struct orange_blob * blob)) {
+int orange_rpc_impl_publish_apis(struct orange_hashmap * method_map, struct orange_blob * signatures);
 
-    struct orange_rpc_id id = { 0 };
-    if (orange_string_init(&id.object_name, object_name) != 0) {
-        return -1;
-    }
-    if (orange_string_init(&id.method_name, method_name) != 0) {
-        return -1;
-    }
-
-    const struct orange_rpc_impl impl = { .call = call };
-
-    size_t idx;
-    if (orange_hashmap_emplace(method_map, &id, &impl, &idx) != 0) {
-        ERROR("Failed to add %s %s to C implementation hashmap!\n", object_name, method_name);
-        return -1;
-    }
-
-    return 0;
+static void orange_rpc_impl_start_object(struct orange_rpc_object * object, const char * object_name, struct orange_blob * signatures) {
+    const struct orange_blob_field * field = orange_blob_put_string(signatures, object_name);
+    object->name = object_name;
+    object->name_offset= orange_blob_field_to_offset(signatures, field);
+    object->table = orange_blob_open_table(signatures);
+    object->signatures = signatures;
 }
 
-int orange_rpc_impl_publish_apis(struct orange_hashmap * method_map);
+static void orange_rpc_impl_end_object(const struct orange_rpc_object * object) {
+    orange_blob_close_table(object->signatures, object->table);
+}
+
+int orange_rpc_impl_publish_method(struct orange_hashmap * method_map, const struct orange_rpc_object * object, const char * method_name,
+                                   int (*call)(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+                                               const struct orange_blob_policy /* nullable */ * policy, struct orange_blob * blob),
+                                   const struct orange_blob_policy /* nullable */ * policy);
 
 #endif //ORANGERPCD_ORANGE_RPC_IMPL_H

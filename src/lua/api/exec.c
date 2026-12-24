@@ -15,7 +15,7 @@
 #include "blobpack/orange_blob.h"
 #include "lua/orange_lua.h"
 #include "internal.h"
-#include "../../../include/crypto/sha256.h"
+#include "crypto/sha256.h"
 
 static int l_exec(lua_State * L) {
     const char * path = luaL_checkstring(L, 1);

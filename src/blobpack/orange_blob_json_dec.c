@@ -9,6 +9,7 @@
 #include <stdlib.h>
 
 #include "config.h"
+#include "crypto/sha256.h"
 
 struct decode_state {
     const char * current;
@@ -399,8 +400,7 @@ static int _decode(struct decode_state * state) {
             }
 
             while (true) {
-                state->depth++;
-                if (state->depth >= ORANGE_JSON_DECODE_DEPTH_LIMIT) {
+                if (++state->depth >= ORANGE_JSON_DECODE_DEPTH_LIMIT) {
                     state->error = DEPTH_LIMIT_EXCEEDED;
                     return -1;
                 }
@@ -650,12 +650,14 @@ int orange_blob_put_json(struct orange_blob * blob, const char * json, const siz
     state.error = HEAP_ALLOC_FAIL;
 
     if (_decode(&state) != 0) {
+        sha256_explicit_bzero(state.buffer, json_len);
         free(state.buffer);
         orange_blob_reset(blob);
         orange_blob_put_string(blob, _error_to_string(state.error));
         return 1;
     }
 
+    sha256_explicit_bzero(state.buffer, json_len);
     free(state.buffer);
 
     for (uint8_t c = decoder_lut[(uint8_t)(*state.current)]; c == CHAR_TYPE_WHITESPACE;) {

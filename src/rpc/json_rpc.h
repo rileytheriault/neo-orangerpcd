@@ -61,9 +61,6 @@
 #define JSONRPC_RESPONSE_STATUS_DELETED (uint8_t)(-1)
 #define JSONRPC_RESPONSE_STATUS_ERROR (uint8_t)(-2)
 
-#define JSONRPC_RESPONSE_FLAGS_NONE 0x00
-#define JSONRPC_RESPONSE_FLAGS_SENSITIVE 0x80
-
 #include "orange_message.h"
 #include "blobpack/orange_blob.h"
 
@@ -72,7 +69,6 @@ struct orange_jsonrpc_response {
     orange_blob_offset_t response_table;
     uint32_t id;
     uint8_t status;
-    uint8_t flags;
 };
 
 int orange_jsonrpc_response_new(struct orange_jsonrpc_response ** out);
@@ -82,6 +78,6 @@ int orange_jsonrpc_response_initialize(struct orange_jsonrpc_response * self, ui
 int orange_jsonrpc_response_enumerate(struct orange_jsonrpc_response * self, uint32_t request_id);
 int orange_jsonrpc_response_complete(struct orange_jsonrpc_response * self);
 
-int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, int16_t code, const char * format_str, ...);
+int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, int32_t code, const char * format_str, ...);
 
 #endif //ORANGERPCD_JSON_RPC_H

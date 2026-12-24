@@ -7,26 +7,26 @@
 
 #include "orange_rpc_impl.h"
 #include "shared/uci.h"
-#include "ucode/orange_ucexception.h"
-#include "../../../include/utils/encoding/base32.h"
+#include "utils/encoding/base32.h"
 #include "utils/build.h"
 #include "crypto/sha256.h"
 #include "crypto/totp.h"
 
-static int r_orange_add_totp(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-                             const struct orange_blob_field * args, struct orange_blob * blob) {
-    struct orange_blob_policy policy[] = {
-        { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
-        { .name = "secret", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true },
-        { .name = "time_step", .type = ORANGE_BLOB_FIELD_INT32, .value = NULL, .required = false },
-        { .name = "current_totp", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
-    };
+static const struct orange_blob_policy r_orange_add_totp_policy[] = {
+    { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+    { .name = "secret", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+    { .name = "time_step", .type = ORANGE_BLOB_FIELD_INT32, .flags = ORANGE_BLOB_POLICY_OPTIONAL },
+    { .name = "current_totp", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+    __ORANGE_BLOB_POLICY_END__
+};
 
-    if (orange_blob_field_parse_table_values(args, policy, 4) != 0) {
-        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INVALID_PARAMS);
-        return 1;
-    }
+static const struct orange_blob_policy r_orange_remove_totp_policy[] = {
+    { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
+    __ORANGE_BLOB_POLICY_END__
+};
 
+static int r_orange_add_totp(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+                             const struct orange_blob_policy * policy, struct orange_blob * blob) {
     const char * username = orange_blob_field_get_string(policy[0].value);
     const char * secret = orange_blob_field_get_string(policy[1].value);
     const int32_t time_step = policy[2].value != NULL ? (int32_t)(orange_blob_field_get_int(policy[2].value)) : 30;
@@ -157,17 +157,8 @@ bad_access:
     return 1;
 }
 
-static int r_orange_remove_totp(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-                                const struct orange_blob_field * args, struct orange_blob * blob) {
-    struct orange_blob_policy policy[] = {
-        { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .required = true }
-    };
-
-    if (orange_blob_field_parse_table_values(args, policy, 1) != 0) {
-        orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INVALID_PARAMS);
-        return 1;
-    }
-
+static int r_orange_remove_totp(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+                                const struct orange_blob_policy * policy, struct orange_blob * blob) {
     const char * username = orange_blob_field_get_string(policy[0].value);
 
     const struct orange_string username_str = { .ptr = (char *)(username), .len = orange_blob_field_data_length(policy[0].value) - 1 };
@@ -274,8 +265,8 @@ error:
     return -1;
 }
 
-static int r_orange_generate_totp_secret(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-                                         const struct orange_blob_field * args, struct orange_blob * blob) {
+static int r_orange_generate_totp_secret(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+                                         const struct orange_blob_policy * policy, struct orange_blob * blob) {
     FILE * urandom = fopen("/dev/urandom", "rb");
     if (urandom == NULL) {
         ERROR("Failed to open /dev/urandom!");
@@ -313,9 +304,8 @@ error:
     return -1;
 }
 
-static int r_orange_build_info(const struct orange_rpc_id * id, struct orange * ctx, struct orange_session * session,
-                               const struct orange_blob_field * args, struct orange_blob * blob) {
-
+static int r_orange_build_info(const struct orange_rpc_method * id, struct orange * ctx, struct orange_session * session,
+                               const struct orange_blob_policy * policy, struct orange_blob * blob) {
     const orange_blob_offset_t res_table = orange_blob_check_open_table(blob, "result", res_table, error);
     const orange_blob_offset_t package_table = orange_blob_check_open_table(blob, "package", package_table, error);
     orange_blob_check_put_string(blob, "name", g_orange_package_name, error);
@@ -376,11 +366,14 @@ error:
     return -1;
 }
 
-int orange_rpc_impl_publish_orange_api(struct orange_hashmap * method_map) {
+int orange_rpc_impl_publish_orange_api(struct orange_hashmap * method_map, struct orange_blob * signatures) {
+    struct orange_rpc_object object;
+    orange_rpc_impl_start_object(&object, "/orange", signatures);
     int ret = 0;
-    ret |= orange_rpc_impl_publish_method(method_map, "/orange", "add_totp", r_orange_add_totp);
-    ret |= orange_rpc_impl_publish_method(method_map, "/orange", "remove_totp", r_orange_remove_totp);
-    ret |= orange_rpc_impl_publish_method(method_map, "/orange", "generate_totp_secret", r_orange_generate_totp_secret);
-    ret |= orange_rpc_impl_publish_method(method_map, "/orange", "build_info", r_orange_build_info);
+    ret |= orange_rpc_impl_publish_method(method_map, &object, "add_totp", r_orange_add_totp, r_orange_add_totp_policy);
+    ret |= orange_rpc_impl_publish_method(method_map, &object, "remove_totp", r_orange_remove_totp, r_orange_remove_totp_policy);
+    ret |= orange_rpc_impl_publish_method(method_map, &object, "generate_totp_secret", r_orange_generate_totp_secret, NULL);
+    ret |= orange_rpc_impl_publish_method(method_map, &object, "build_info", r_orange_build_info, NULL);
+    orange_rpc_impl_end_object(&object);
     return ret;
 }

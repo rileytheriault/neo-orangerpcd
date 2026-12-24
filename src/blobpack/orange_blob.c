@@ -14,13 +14,13 @@ int orange_blob_init(struct orange_blob * blob, const size_t size) {
     if (blob->buffer == NULL) {
         return -1;
     }
-
     orange_blob_field_init(orange_blob_head(blob), ORANGE_BLOB_FIELD_HEAD, 0, 0);
-
     return 0;
 }
 
 void orange_blob_free(struct orange_blob * blob) {
+    memset(blob->buffer, 0x00, blob->buf_size);
+    __asm__ __volatile__ ("" : : "r"(blob->buffer) : "memory");
     free(blob->buffer);
     blob->buffer = NULL;
     blob->buf_size = 0;
