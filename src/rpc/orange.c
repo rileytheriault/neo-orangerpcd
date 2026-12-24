@@ -202,6 +202,7 @@ static void _prune_sessions(struct orange * self) {
 	orange_hashmap_for_each_not_empty(&self->sessions, i) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
 		if (orange_session_expired(session)) {
+			orange_session_dec_refs(session);
 			orange_session_free(session);
 			orange_hashmap_remove_index(&self->sessions, i);
 		}
@@ -838,6 +839,7 @@ void orange_delete(struct orange ** _self) {
 	DEBUG("Cleaning up %zu active sessions...\n", self->sessions.size);
 	orange_hashmap_for_each_not_empty(&self->sessions, i) {
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, i, struct orange_session);
+		orange_session_dec_refs(session);
 		orange_session_free(session);
 	}
 	orange_hashmap_free(&self->sessions);
@@ -1143,6 +1145,8 @@ int orange_login(struct orange * self, const char * username, const char * clien
 			return -1;
 		}
 
+		orange_session_inc_refs(session);
+
 		orange_blob_put_string(response_buffer, "result");
 		const orange_blob_offset_t result_table = orange_blob_open_table(response_buffer);
 
@@ -1200,11 +1204,9 @@ int orange_logout(struct orange * self, const char * sid, struct orange_blob * b
 	}
 
 	struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
-	pthread_mutex_lock(&session->user->active_session_lock);
-	struct orange_user * user = session->user;
+	orange_session_dec_refs(session);
 	orange_session_free(session);
 	orange_hashmap_remove_index(&self->sessions, session_idx);
-	pthread_mutex_unlock(&user->active_session_lock);
 
 	pthread_mutex_unlock(&self->lock);
 
@@ -1221,6 +1223,9 @@ int orange_call(struct orange * self, struct orange_blob * args_blob, const char
 				const struct orange_blob_field * args, struct orange_jsonrpc_response * response) {
 	struct orange_blob * blob = &response->message.buf;
 
+	const char * object_name = orange_blob_field_get_string(object);
+	const char * method_name = orange_blob_field_get_string(method);
+
 	const struct orange_string sid_string = { .ptr = (char *)(sid), .len = ORANGE_SESSION_ID_LENGTH };
 
 	pthread_mutex_lock(&self->lock);
@@ -1236,6 +1241,7 @@ int orange_call(struct orange * self, struct orange_blob * args_blob, const char
 
 	if (orange_session_expired(session)) {
 		DEBUG("Session expired!\n");
+		orange_session_dec_refs(session);
 		orange_session_free(session);
 		if (orange_hashmap_remove_index(&self->sessions, session_idx) != 0) {
 			ERROR("Failed to remove expired session from map!\n");
@@ -1248,28 +1254,31 @@ int orange_call(struct orange * self, struct orange_blob * args_blob, const char
 		return 0;
 	}
 
-	pthread_mutex_lock(&session->user->active_session_lock);
+	struct orange_rpc_worker * rpc_worker = self->rpc_worker;
+
+	orange_session_inc_refs(session);
 	pthread_mutex_unlock(&self->lock);
 
 	bool session_has_rpc_execute = false;
-	if (orange_session_access(session, "rpc", orange_blob_field_get_string(object),
-		orange_blob_field_get_string(method), "x", &session_has_rpc_execute) != 0) {
-		ERROR("Failed to check if session has RPC execute permissions for method %s in object %s!\n", method, object);
-		pthread_mutex_unlock(&self->lock);
+	if (orange_session_access(session, "rpc", object_name,
+		method_name, "x", &session_has_rpc_execute) != 0) {
+		orange_session_dec_refs(session);
 		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_PERMISSION_DENIED);
+		ERROR("Failed to check if session has RPC execute permissions for method %s in object %s!\n", method_name, object_name);
 		return -1;
 	}
 
 	if (!session_has_rpc_execute) {
-		pthread_mutex_unlock(&self->lock);
+		orange_session_dec_refs(session);
 		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_PERMISSION_DENIED);
-		DEBUG("User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username.ptr, method, object);
+		DEBUG("User %s does not have permission to execute rpc call to method %s from object %s!\n", session->user->username.ptr, method_name, object_name);
 		return 0;
 	}
 
-	if (orange_rpc_worker_create_task(self->rpc_worker, session, args_blob, object, method, args, response) != 0) {
-		ERROR("Failed to create new rpc task!\n");
+	if (orange_rpc_worker_create_task(rpc_worker, session, args_blob, object, method, args, response) != 0) {
+		orange_session_dec_refs(session);
 		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
+		ERROR("Failed to create new rpc task!\n");
 		return -1;
 	}
 

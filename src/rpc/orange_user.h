@@ -48,7 +48,6 @@ struct orange_user {
 	size_t totp_secret_len;
 
 	pthread_mutex_t lock;
-	pthread_mutex_t active_session_lock;
 };
 
 int orange_user_init(struct orange_user * self, const struct orange_string * username);

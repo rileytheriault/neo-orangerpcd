@@ -60,14 +60,29 @@ void orange_session_free(struct orange_session * self) {
 	}
 
 	pthread_mutex_lock(&self->lock);
-	pthread_mutex_lock(&self->user->active_session_lock);
+
+	while (self->refs > 0) {
+		pthread_cond_wait(&self->deref_signal, &self->lock);
+	}
 
 	free(self->sid.ptr);
 	self->sid.ptr = NULL;
 
 	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);
-	pthread_mutex_unlock(&self->user->active_session_lock);
+}
+
+void orange_session_inc_refs(struct orange_session * self) {
+	pthread_mutex_lock(&self->lock);
+	self->refs++;
+	pthread_mutex_unlock(&self->lock);
+}
+
+void orange_session_dec_refs(struct orange_session * self) {
+	pthread_mutex_lock(&self->lock);
+	self->refs--;
+	pthread_cond_signal(&self->deref_signal);
+	pthread_mutex_unlock(&self->lock);
 }
 
 static int _check_group_access(struct orange_group * group, const char * scope, const char * object,

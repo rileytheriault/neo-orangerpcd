@@ -42,6 +42,9 @@ struct orange_session {
 	uint64_t timeout;
 
 	pthread_mutex_t lock;
+	pthread_cond_t deref_signal;
+	size_t refs;
+
 	struct orange * ctx;
 	struct orange_user /* nullable */ * user;
 	struct orange_group /* nullable */ * group;
@@ -51,6 +54,9 @@ int orange_session_init(struct orange_session * self, struct orange_user /* null
 						struct orange_group * /* nullable */ group, struct orange * ctx,
 						uint64_t timeout_s, const struct orange_string /* nullable */ * sid);
 void orange_session_free(struct orange_session * self);
+
+void orange_session_inc_refs(struct orange_session * self);
+void orange_session_dec_refs(struct orange_session * self);
 
 int orange_session_access(struct orange_session * self, const char * scope, const char * object,
 						  const char * method, const char * permissions, bool * result);

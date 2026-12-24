@@ -901,7 +901,6 @@ static int _websocket_send(const orange_server_t server, const struct orange_jso
 		size_t client_idx = 0;
 		if (orange_hashmap_find(&self->clients, &message->peer, &client_idx) != 0) {
 			pthread_mutex_unlock(&self->qlock);
-
 			return -1;
 		}
 

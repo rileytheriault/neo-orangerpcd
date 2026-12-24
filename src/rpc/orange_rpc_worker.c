@@ -34,7 +34,7 @@ static int _orange_rpc_worker_delete_task(struct orange_rpc_task ** self) {
     struct orange_rpc_task * task = *self;
 
     if (!task->internal) {
-        pthread_mutex_unlock(&task->session->user->active_session_lock);
+        orange_session_dec_refs(task->session);
         orange_jsonrpc_response_delete(&task->response);
         orange_blob_free(&task->args_blob);
         free(task);
@@ -191,8 +191,8 @@ static void * _orange_rpc_thread(void * _thread) {
             struct orange_rpc_task * task = list_first_entry(&self->task_queue, struct orange_rpc_task, list);
             list_del_init(&task->list);
             self->pending_tasks--;
-
             pthread_mutex_unlock(&self->lock);
+
             const struct orange_jsonrpc_response * response = orange_rpc_worker_process_task(self, task);
             if (response != NULL) {
                 if (orange_jsonrpc_response_complete(task->response) != 0) {
@@ -206,9 +206,9 @@ static void * _orange_rpc_thread(void * _thread) {
                 if (orange_debug_level >= ORANGE_DBG_TRACE) {
                     char * json = NULL;
                     size_t json_length = 0;
-                    if (orange_blob_field_to_json(orange_blob_field_first_child(
+                    if (orange_blob_field_to_formatted_json(orange_blob_field_first_child(
                         orange_blob_head(&task->response->message.buf)),
-                        &json, &json_length) == 0) {
+                        0, &json, &json_length) == 0) {
                         TRACE("Sending back: %s\n", json);
                         free(json);
                     }

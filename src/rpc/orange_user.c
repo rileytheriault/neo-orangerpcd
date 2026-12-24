@@ -112,7 +112,6 @@ int orange_user_init(struct orange_user * self, const struct orange_string * use
 
 void orange_user_free(struct orange_user * self) {
 	pthread_mutex_lock(&self->lock);
-	pthread_mutex_lock(&self->active_session_lock);
 
 	orange_acl_free(&self->permissions);
 
@@ -128,8 +127,6 @@ void orange_user_free(struct orange_user * self) {
 
 	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);
-	pthread_mutex_unlock(&self->active_session_lock);
-	pthread_mutex_destroy(&self->active_session_lock);
 }
 
 static int _uci_option_to_bool(const struct uci_option * option, const char * section_name) {

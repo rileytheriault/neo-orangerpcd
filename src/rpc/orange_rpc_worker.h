@@ -64,7 +64,7 @@ struct orange_rpc_thread {
 };
 
 #define TASK_LIST_CAPACITY 256
-#define NUM_ORANGE_RPC_WORKER_THREADS 10
+#define NUM_ORANGE_RPC_WORKER_THREADS 1
 
 #define ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND 0
 

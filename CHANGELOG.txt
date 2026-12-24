@@ -197,4 +197,6 @@
 
 76. Organized project and fixed a couple small bugs. (commit e545255)
 
-77. Improved blob policies and JSON encoding. Significantly reduced memory usage.
+77. Improved blob policies and JSON encoding. Significantly reduced memory usage. (commit 710d080)
+
+78. Added proper ref tracking for sessions.

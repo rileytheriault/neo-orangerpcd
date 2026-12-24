@@ -215,7 +215,8 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 	if (orange_debug_level >= ORANGE_DBG_TRACE) {
 		char * json = NULL;
 		size_t json_length = 0;
-		if (orange_blob_field_to_json(orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), &json, &json_length) == 0) {
+		if (orange_blob_field_to_formatted_json(
+			orange_blob_field_first_child(orange_blob_head(&incoming_message->buf)), 0, &json, &json_length) == 0) {
 			TRACE("Got message from %llu: %s\n", incoming_message->peer, json);
 			free(json);
 		}
@@ -444,6 +445,8 @@ void orange_rpc_delete(struct orange_rpc ** _self) {
 	}
 
 	pthread_mutex_destroy(&self->lock);
+
+	DEBUG("Joined RPC thread.\n");
 
 	free(self);
 	*_self = NULL;
