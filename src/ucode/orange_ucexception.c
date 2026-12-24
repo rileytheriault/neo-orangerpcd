@@ -109,7 +109,7 @@ static uint64_t base_10_lut[] = {
     100000000000000000ull, 1000000000000000000ull, 10000000000000000000ull
 };
 
-static size_t _base_10_ascii_digits(uint64_t n) {
+static size_t _base_10_ascii_digits(const uint64_t n) {
     size_t i = 0;
     for (; i < ARRAY_SIZE(base_10_lut); ++i) {
         if (n < base_10_lut[i]) {
@@ -184,7 +184,6 @@ static int _format_stacktrace(const uc_exception_t * e, const char * type, const
         uc_value_t * function_val = ucv_object_get(frame, "function", NULL);
         uc_value_t * filename_val = ucv_object_get(frame, "filename", NULL);
         uc_value_t * line_val = ucv_object_get(frame, "line", NULL);
-        const uc_value_t * ctx_val = ucv_object_get(frame, "context", NULL);
 
         const char * function = function_val != NULL ? ucv_string_get(function_val) : "<anonymous>";
         const char * filename = filename_val != NULL ? ucv_string_get(filename_val) : "<unknown>";

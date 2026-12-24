@@ -33,7 +33,7 @@ static int l_iwinfo_devices(lua_State * L) {
 
     lua_Integer index = 1;
 
-    const struct dirent * ent = NULL;
+    const struct dirent * ent;
     while ((ent = readdir(dir)) != NULL) {
         if (ent->d_type != DT_LNK) {
             continue;

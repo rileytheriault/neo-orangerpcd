@@ -174,8 +174,8 @@ static void _orange_srv_ws_client_delete(struct orange_srv_ws_client ** _self) {
 
 	pthread_mutex_lock(&client->lock);
 
-	struct orange_srv_ws_frame * outgoing_frame = NULL;
-	struct orange_srv_ws_frame * tmp_frame = NULL;
+	struct orange_srv_ws_frame * outgoing_frame;
+	struct orange_srv_ws_frame * tmp_frame;
 
 	list_for_each_entry_safe(outgoing_frame, tmp_frame, &client->tx_queue, list) {
 		_orange_srv_ws_frame_delete(&outgoing_frame);
@@ -318,10 +318,8 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 
 			struct orange_srv_ws_client * client = *user;
 
-			const uint64_t peer_id = (*user)->peer_id;
-			DEBUG("Client disconnected %p %p %llu\n", _user, client, peer_id);
-
-			size_t client_idx = 0;
+			const uint64_t peer_id = client->peer_id;
+			DEBUG("Client disconnected %s %llu\n", client->ip_address, peer_id);
 
 			_orange_srv_ws_client_delete(&client);
 
@@ -834,7 +832,6 @@ static void * _websocket_server_thread(void * _self) {
 
 	TRACE("Websocket server thread exiting...\n");
 	pthread_exit(NULL);
-	return NULL;
 }
 
 static int _websocket_send(const orange_server_t server, const struct orange_jsonrpc_response * response) {

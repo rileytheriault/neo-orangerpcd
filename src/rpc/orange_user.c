@@ -51,7 +51,7 @@ static int _get_groups(struct orange_user * self) {
 
 	struct passwd pwd = { 0 };
 	struct passwd * result = NULL;
-	int ret = 0;
+	int ret;
 	while ((ret = getpwnam_r(self->username.ptr, &pwd, buf, bufsize, &result)) == ERANGE) {
 		bufsize *= 2;
 		char * resized = realloc(buf, bufsize);
@@ -161,7 +161,7 @@ static int _load_totp_option(struct orange_user * self, const struct uci_option 
 	}
 	if (strcmp(name_pos, "time_step") == 0) {
 		errno = 0;
-		const long int val = strtol(option->v.string, NULL, 10);
+		const long val = strtol(option->v.string, NULL, 10);
 		if (val <= 0 || errno == ERANGE) {
 			ERROR("Failed to load TOTP time step for user %s from UCI config!\n", self->username.ptr);
 			return -1;
@@ -185,7 +185,7 @@ int orange_user_load_config(struct orange_user * self, const struct uci_section 
 	pthread_mutex_lock(&self->lock);
 	const size_t acl_directory_len = strlen(acl_directory);
 	uint8_t totp_options = 0;
-	struct uci_element * element = NULL;
+	struct uci_element * element;
 	uci_foreach_element(&section->options, element) {
 		const struct uci_option * option = uci_to_option(element);
 		switch (option->type) {
@@ -212,7 +212,7 @@ int orange_user_load_config(struct orange_user * self, const struct uci_section 
 			}
 			case UCI_TYPE_LIST: {
 				if (strcmp(option->e.name, "acls") == 0) {
-					const struct uci_element * list_item = NULL;
+					const struct uci_element * list_item;
 					uci_foreach_element(&option->v.list, list_item) {
 						INFO("Loading acl '%s' for user %s\n", list_item->name, self->username.ptr);
 						if (orange_acl_load(&self->permissions, acl_directory, acl_directory_len, list_item->name) != 0) {

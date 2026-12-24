@@ -15,7 +15,7 @@
 
 pthread_mutex_t g_uci_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static int _orange_uci_section_to_blob(const struct uci_section * section, const char * name, const size_t index, struct orange_blob * blob) {
+static int _orange_uci_section_to_blob(const struct uci_section * section, const size_t index, struct orange_blob * blob) {
     const orange_blob_offset_t section_table = orange_blob_check_open_table(blob, section->e.name, section_table, error);
 
     orange_blob_check_put_bool(blob, ".anonymous", section->anonymous, error);
@@ -23,7 +23,7 @@ static int _orange_uci_section_to_blob(const struct uci_section * section, const
     orange_blob_check_put_string(blob, ".name", section->e.name, error);
     orange_blob_check_put_uint(blob, ".index", index, error);
 
-    struct uci_element * option_element = NULL;
+    struct uci_element * option_element;
     uci_foreach_element(&section->options, option_element){
         const struct uci_option * option = uci_to_option(option_element);
 
@@ -35,7 +35,7 @@ static int _orange_uci_section_to_blob(const struct uci_section * section, const
             case UCI_TYPE_LIST: {
                 const orange_blob_offset_t array = orange_blob_check_open_array(blob, option->e.name, array, error);
 
-                const struct uci_element * element = NULL;
+                const struct uci_element * element;
                 uci_foreach_element(&option->v.list, element) {
                     if (orange_blob_put_string(blob, element->name) == NULL) {
                         goto error;
@@ -67,14 +67,14 @@ static int _orange_uci_config_to_blob(const struct uci_package * package, const 
     const orange_blob_offset_t section_table = orange_blob_check_open_table(blob, "values", section_table, error);
 
     size_t index = 0;
-    struct uci_element * element = NULL;
+    struct uci_element * element;
     uci_foreach_element(&package->sections, element) {
         bool access = false;
         if (orange_session_access(session, "uci", config, element->name, "r", &access) != 0 || !access) {
             continue;
         }
 
-        if (_orange_uci_section_to_blob(uci_to_section(element), element->name, index, blob) != 0) {
+        if (_orange_uci_section_to_blob(uci_to_section(element), index, blob) != 0) {
             goto error;
         }
 
@@ -193,8 +193,8 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
 
     int ret = 0;
 
-    const struct orange_blob_field * modified_option_key = NULL;
-    const struct orange_blob_field * modified_option_value = NULL;
+    const struct orange_blob_field * modified_option_key;
+    const struct orange_blob_field * modified_option_value;
     orange_blob_field_for_each_kv(modified_section, modified_option_key, modified_option_value) {
         if (orange_blob_field_type(modified_option_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
@@ -208,7 +208,7 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
         ptr.p = package;
         ptr.s = section;
 
-        struct uci_element * option_element = NULL;
+        struct uci_element * option_element;
         uci_foreach_element(&section->options, option_element) {
             struct uci_option * option = uci_to_option(option_element);
 
@@ -250,7 +250,7 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
                     uci_delete(context, &ptr);
                 }
 
-                const struct orange_blob_field * item = NULL;
+                const struct orange_blob_field * item;
                 orange_blob_field_for_each_child(modified_option_value, item) {
                     ptr.value = orange_blob_field_get_string(item);
                     if (uci_add_list(context, &ptr) != UCI_OK) {
@@ -299,8 +299,8 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
 
     int ret = 0;
 
-    const struct orange_blob_field * modified_section_key = NULL;
-    const struct orange_blob_field * modified_section_value = NULL;
+    const struct orange_blob_field * modified_section_key;
+    const struct orange_blob_field * modified_section_value;
     orange_blob_field_for_each_kv(modified_config, modified_section_key, modified_section_value) {
         if (orange_blob_field_type(modified_section_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
@@ -319,8 +319,9 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
             continue;
         }
 
+        // ReSharper disable once CppInitializedValueIsAlwaysRewritten
         struct uci_section * section = NULL;
-        struct uci_element * section_element = NULL;
+        struct uci_element * section_element;
         uci_foreach_element(&package->sections, section_element) {
             struct uci_section * config_section = uci_to_section(section_element);
 
@@ -337,8 +338,8 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
                 continue;
             }
 
-            const struct orange_blob_field * modified_option_key = NULL;
-            const struct orange_blob_field * modified_option_value = NULL;
+            const struct orange_blob_field * modified_option_key;
+            const struct orange_blob_field * modified_option_value;
             const char * type = NULL;
             orange_blob_field_for_each_kv(modified_section_value, modified_option_key, modified_option_value) {
                 if (orange_blob_field_type(modified_option_key) != ORANGE_BLOB_FIELD_STRING) {
@@ -358,7 +359,7 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
             struct uci_ptr ptr = { 0 };
             ptr.p = package;
             ptr.section = modified_section_name;
-            ptr.value = type == NULL ? modified_section_name : type;;
+            ptr.value = type == NULL ? modified_section_name : type;
 
             if (uci_set(context, &ptr) != UCI_OK) {
                 ERROR("Failed to create new section!\n");
@@ -390,7 +391,7 @@ static int _orange_uci_delete_options(struct uci_package * package, struct uci_s
 
     int ret = 0;
 
-    const struct orange_blob_field * deleted_option = NULL;
+    const struct orange_blob_field * deleted_option;
     orange_blob_field_for_each_child(deleted_options, deleted_option) {
         if (orange_blob_field_type(deleted_option) != ORANGE_BLOB_FIELD_STRING) {
             continue;
@@ -404,7 +405,7 @@ static int _orange_uci_delete_options(struct uci_package * package, struct uci_s
         ptr.p = package;
         ptr.s = section;
 
-        struct uci_element * option_element = NULL;
+        struct uci_element * option_element;
         uci_foreach_element(&section->options, option_element) {
             struct uci_option * option = uci_to_option(option_element);
             if (option->e.name != NULL && strcmp(option->e.name, deleted_option_name) == 0) {
@@ -457,8 +458,8 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
 
     int ret = 0;
 
-    const struct orange_blob_field * section_key = NULL;
-    const struct orange_blob_field * section_value = NULL;
+    const struct orange_blob_field * section_key;
+    const struct orange_blob_field * section_value;
     orange_blob_field_for_each_kv(deleted_config, section_key, section_value) {
         if (orange_blob_field_type(section_key) != ORANGE_BLOB_FIELD_STRING) {
             continue;
@@ -474,9 +475,9 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
             continue;
         }
 
+        // ReSharper disable once CppInitializedValueIsAlwaysRewritten
         struct uci_section * section = NULL;
-
-        struct uci_element * section_element = NULL;
+        struct uci_element * section_element;
         uci_foreach_element(&package->sections, section_element) {
             struct uci_section * config_section = uci_to_section(section_element);
 

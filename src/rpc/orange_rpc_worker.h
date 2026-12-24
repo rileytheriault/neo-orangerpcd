@@ -67,7 +67,8 @@ struct orange_rpc_thread {
 
 #define ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND 0
 
-int orange_rpc_worker_new(struct orange_rpc_worker ** out, orange_server_t websocket_server, struct orange * ctx, const char * plugin_path);
+int orange_rpc_worker_new(struct orange_rpc_worker ** out, orange_server_t websocket_server,
+                          struct orange * ctx, const char * plugin_path, size_t num_threads);
 void orange_rpc_worker_delete(struct orange_rpc_worker ** self);
 
 struct orange_jsonrpc_response * orange_rpc_worker_process_task(const struct orange_rpc_worker * self, struct orange_rpc_task * task);

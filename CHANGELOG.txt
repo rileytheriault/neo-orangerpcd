@@ -201,4 +201,6 @@
 
 78. Added proper ref tracking for sessions. (commit c95f6a3)
 
-79. Improved CLI. Fixed bugs in blob policy code.
+79. Improved CLI. Fixed bugs in blob policy code. (commit db0c3d3)
+
+80. Code quality improvements and bug fixes.

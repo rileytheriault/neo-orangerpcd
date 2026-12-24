@@ -27,7 +27,7 @@ static uc_value_t * u_iwinfo_devices(uc_vm_t * vm, const size_t nargs) {
     pthread_mutex_lock(&g_iwinfo_lock);
 
     DIR * dir = opendir("/sys/class/net");
-    const char * error = NULL;
+    const char * error;
     if (dir == NULL) {
         error = "Failed to open directory /sys/class/net!";
         goto error;
@@ -40,7 +40,7 @@ static uc_value_t * u_iwinfo_devices(uc_vm_t * vm, const size_t nargs) {
         goto error;
     }
 
-    const struct dirent * ent = NULL;
+    const struct dirent * ent;
     while ((ent = readdir(dir)) != NULL) {
         if (ent->d_type != DT_LNK) {
             continue;
@@ -491,6 +491,7 @@ void orange_ucode_publish_iwinfo_api(uc_vm_t * vm) {
 
     ucv_object_add(iwinfo_object, "devices", ucv_cfunction_new("devices", u_iwinfo_devices));
     ucv_object_add(iwinfo_object, "info", ucv_cfunction_new("info", u_iwinfo_info));
+    ucv_object_add(iwinfo_object, "scan", ucv_cfunction_new("scan", u_iwinfo_scan));
     ucv_object_add(iwinfo_object, "assoclist", ucv_cfunction_new("assoclist", u_iwinfo_assoclist));
     ucv_object_add(iwinfo_object, "freqlist", ucv_cfunction_new("freqlist", u_iwinfo_freqlist));
     ucv_object_add(iwinfo_object, "txpowerlist", ucv_cfunction_new("txpowerlist", u_iwinfo_txpowerlist));

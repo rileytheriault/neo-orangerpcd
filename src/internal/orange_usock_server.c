@@ -76,7 +76,7 @@ static int _get_username(const uid_t uid, char ** out) {
 
     struct passwd pwd = { 0 };
     struct passwd * result = NULL;
-    int ret = 0;
+    int ret;
     while ((ret = getpwuid_r(uid, &pwd, buf, bufsize, &result)) == ERANGE) {
         bufsize *= 2;
         char * resized = realloc(buf, bufsize);
@@ -248,7 +248,7 @@ static void * _orange_usock_client_worker_thread(void * _fd) {
         goto free_username;
     }
 
-    TRACE("Socket client connected: (username: %s) (uid: %i) (gid: %i) (pid: %i)\n",
+    DEBUG("Socket client connected: (username: %s) (uid: %i) (gid: %i) (pid: %i)\n",
         username, cred.uid, cred.gid, cred.pid);
 
     while (g_ctx != NULL) {

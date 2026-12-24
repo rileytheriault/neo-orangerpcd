@@ -43,8 +43,7 @@ static uc_value_t * u_exec_run(uc_vm_t * vm, const size_t nargs) {
     const struct orange_blob_field * argv_array = orange_blob_field_first_child(orange_blob_head(&argv_blob));
 
     int argc = 0;
-    const struct orange_blob_field * arg = NULL;
-
+    const struct orange_blob_field * arg;
     orange_blob_field_for_each_child(argv_array, arg) {
         if (orange_blob_field_type(arg) != ORANGE_BLOB_FIELD_STRING) {
             ERROR("Arguments must be strings!\n");

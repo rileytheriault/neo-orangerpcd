@@ -104,7 +104,6 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
     }
 
     struct blob_buf b = { 0 };
-    struct blob_attr * msg_data = NULL;
 
     if (blob_buf_init(&b, 0) != 0) {
         ubus_free(context);
@@ -128,7 +127,7 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
     }
     orange_blob_free(&blob);
 
-    msg_data = b.head;
+    struct blob_attr * msg_data = b.head;
 
     struct ubus_result_data result = { 0 };
     if (orange_blob_init(&result.blob, 0) != 0) {

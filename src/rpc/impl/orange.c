@@ -113,8 +113,8 @@ access_ok:
     if (ret > 0) {
         sha256_explicit_bzero(decoded_secret, decoded_len);
         free(decoded_secret);
-        return -1;
         ERROR("No uci access to the 'orange' uci config! Can't set totp!\n");
+        return -1;
     }
 
     if (ret < 0) {

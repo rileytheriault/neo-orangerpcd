@@ -9,6 +9,7 @@
 #include <time.h>
 #include <stdarg.h>
 #include <sys/time.h>
+#include <inttypes.h>
 
 #include <pthread.h>
 
@@ -36,7 +37,7 @@ void orange_log(FILE * stream, const char * function, const char * level, const 
                 ms = 0;
             }
 
-            fprintf(stream, "[%s.%03lli] [%s] %s: ", time_buf, ms, level, function);
+            fprintf(stream, "[%s.%03" PRId64 "] [%s] %s: ", time_buf, ms, level, function);
             goto end;
         }
     }
@@ -75,7 +76,7 @@ void orange_log_verbose(FILE * stream, const char * file, const char * function,
                 ms = 0;
             }
 
-            fprintf(stream, "[%s.%03lli] [%s:%i] [%s] %s: ", time_buf, ms, file, line, level, function);
+            fprintf(stream, "[%s.%03" PRId64 "] [%s:%i] [%s] %s: ", time_buf, ms, file, line, level, function);
             goto end;
         }
     }

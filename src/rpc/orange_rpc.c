@@ -279,8 +279,6 @@ static int _orange_rpc_process_request(const struct orange_rpc * self, struct or
 		const char * username = NULL;
 
 		if (_rpcmsg_parse_challenge(params, &username, &res->buf) == 0) {
-			char * ip_address = NULL;
-
 			pthread_mutex_lock(&client->lock);
 			LOG("Received login challenge & salt request from ip: %s\n", client->ip_address);
 			pthread_mutex_unlock(&client->lock);
@@ -387,7 +385,6 @@ static void * _orange_rpc_thread(void * _self) {
 
 	TRACE("Main RPC thread exiting...\n");
 	pthread_exit(NULL);
-	return NULL;
 }
 
 int orange_rpc_new(struct orange_rpc ** out, const orange_server_t server, struct orange * ctx) {

@@ -29,7 +29,6 @@
 
 #include <math.h>
 #include <float.h>
-#include <sys/types.h>
 
 #include "internal.h"
 #include "blobpack/orange_blob.h"
@@ -38,12 +37,6 @@ static int _lua_put_blob_item(lua_State * L, const struct orange_blob_field * va
 	switch (orange_blob_field_type(value)) {
 		case ORANGE_BLOB_FIELD_STRING: {
 			const char * string = orange_blob_field_get_string(value);
-			if (string == NULL) {
-				ERROR("Null string!\n");
-				lua_pushnil(L);
-				return -1;
-			}
-
 			lua_pushstring(L, string);
 			break;
 		}
@@ -227,8 +220,8 @@ int orange_lua_blob_table_to_table(lua_State * L, const struct orange_blob_field
 
 	lua_newtable(L);
 
-	const struct orange_blob_field * key = NULL;
-	const struct orange_blob_field * value = NULL;
+	const struct orange_blob_field * key;
+	const struct orange_blob_field * value;
 
 	orange_blob_field_for_each_kv(table, key, value) {
 		if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
@@ -269,7 +262,7 @@ int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field
 
 	lua_newtable(L);
 
-	const struct orange_blob_field * item = NULL;
+	const struct orange_blob_field * item;
 
 	lua_Integer index = 1;
 
@@ -292,7 +285,6 @@ int orange_lua_blob_array_to_table(lua_State * L, const struct orange_blob_field
 
 bool orange_lua_format_blob_is_array(lua_State * L) {
 	lua_Integer prv = 0;
-	lua_Integer cur = 0;
 
 	lua_pushnil(L); 
 	while (lua_next(L, -2)) {
@@ -301,7 +293,7 @@ bool orange_lua_format_blob_is_array(lua_State * L) {
 			return false;
 		}
 
-		cur = lua_tointeger(L, -2);
+		const lua_Integer cur = lua_tointeger(L, -2);
 
 		if ((cur - 1) != prv) {
 			lua_pop(L, 2);

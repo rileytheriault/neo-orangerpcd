@@ -51,11 +51,11 @@ void orange_acl_init(struct orange_acl * self) {
 }
 
 void orange_acl_free(struct orange_acl * self) {
-	struct orange_acl_scope * acl_scope = NULL;
-	struct orange_acl_scope * temp_acl_scope = NULL;
+	struct orange_acl_scope * acl_scope;
+	struct orange_acl_scope * temp_acl_scope;
 	avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, temp_acl_scope) {
-		struct orange_acl_item * acl = NULL;
-		struct orange_acl_item * temp_acl = NULL;
+		struct orange_acl_item * acl;
+		struct orange_acl_item * temp_acl;
 		avl_remove_all_elements(&acl_scope->acls, acl, avl, temp_acl) {
 			free(acl);
 		}
@@ -132,7 +132,7 @@ int orange_acl_revoke(const struct orange_acl * self, const char * scope, const 
 		return 0;
 	}
 
-	struct orange_acl_item * acl = NULL;
+	struct orange_acl_item * acl;
 	uh_foreach_matching_acl(acl, &acl_scope->acls, object, method) {
 		const size_t acl_permissions_length = strlen(acl->perms);
 
@@ -167,7 +167,7 @@ int orange_acl_access(const struct orange_acl * self, const char * scope, const 
 		}
 	}
 
-	struct orange_acl_item * acl = NULL;
+	struct orange_acl_item * acl;
 	uh_foreach_matching_acl(acl, &acl_scope->acls, object, method) {
 		const size_t acl_permissions_length = strlen(acl->perms);
 
@@ -361,7 +361,7 @@ int orange_acl_load_file(struct orange_acl * self, const char * acl_path) {
 				goto parse_error;
 			}
 			*c = '\0';
-		} else if (*c != '\0' && !valid) {
+		} else if (*c != '\0') {
 			if (valid) {
 				ERROR("Trailing garbage on line %zu of acl file %s! Comment it out with '//' and it will be ignored.\n", line_number, acl_path);
 				goto parse_error;
@@ -443,14 +443,13 @@ int orange_acl_load(struct orange_acl * self, const char * directory,
 }
 
 void orange_acl_to_blob(const struct orange_acl * self, struct orange_blob * blob) {
-	struct orange_acl_scope * acl_scope = NULL;
-	struct orange_acl_scope * temp_acl_scope = NULL;
+	struct orange_acl_scope * acl_scope;
+	struct orange_acl_scope * temp_acl_scope;
 	avl_for_each_element_safe(&self->acl_scopes, acl_scope, avl, temp_acl_scope) {
 		orange_blob_put_string(blob, acl_scope->avl.key);
 		const orange_blob_offset_t scope_table = orange_blob_open_table(blob);
 
-		struct orange_acl_item * acl = NULL;
-		struct orange_acl_item * temp_acl = NULL;
+		struct orange_acl_item * acl;
 		avl_for_each_element(&acl_scope->acls, acl, avl){
 			orange_blob_put_string(blob, acl->avl.key);
 			const orange_blob_offset_t acl_table = orange_blob_open_table(blob);

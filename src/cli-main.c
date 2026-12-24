@@ -194,7 +194,7 @@ int main(int argc, char ** argv) {
 
     const char * socket_path = default_socket_path;
 
-    int c = 0;
+    int c;
     while ((c = getopt_long(argc, argv, "s:i:rVvqh", options, NULL)) != -1) {
         switch(c) {
             case 's': {
@@ -204,7 +204,7 @@ int main(int argc, char ** argv) {
             case 'i': {
                 errno = 0;
                 char * end;
-                const long int l = strtol(optarg, &end, 10);
+                const long l = strtol(optarg, &end, 10);
                 if (l < 0 || optarg == end || errno == ERANGE) {
                     ERROR("Failed to parse indent level!\n");
                     return 1;

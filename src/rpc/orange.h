@@ -53,23 +53,23 @@ struct orange_authentication_state {
 };
 
 struct orange {
+	pthread_mutex_t lock;
 	struct orange_hashmap users;
 	struct orange_hashmap groups;
 	struct orange_hashmap sessions;
-
-	char * plugin_path;
-	char * acl_path;
-
-	pthread_mutex_t lock;
-
 	struct orange_authentication_state authentication_state;
 
 	struct orange_rpc_worker * rpc_worker;
+
+	char * plugin_path;
+	char * acl_path;
+	size_t num_threads;
 };
 
 struct orange_rpc_config {
 	const char * plugin_path;
 	const char * acl_path;
+	size_t num_threads;
 };
 
 enum orange_shadow_hash_type {

@@ -20,7 +20,7 @@ struct orange_blob_policy_error {
 };
 
 static int _init_error_buffer(struct orange_blob_policy_error * err, const size_t buffer_size) {
-	err->buffer_size = buffer_size > 512 ? buffer_size : 512;
+	err->buffer_size = buffer_size;
 	err->buffer = malloc(err->buffer_size);
 	if (err->buffer == NULL) {
 		ERROR("Failed to allocate buffer for err!\n");
@@ -32,9 +32,6 @@ static int _init_error_buffer(struct orange_blob_policy_error * err, const size_
 }
 
 static void _free_error_buffer(struct orange_blob_policy_error * err) {
-    if (err == NULL) {
-        return;
-    }
     free(err->buffer);
     err->buffer = NULL;
     err->buffer_size = 0;
@@ -53,36 +50,6 @@ static int _check_buffer(struct orange_blob_policy_error * err, const size_t n) 
         err->buffer_size = new_size;
         err->offset = err->buffer + offset_idx;
     }
-    return 0;
-}
-
-static int _put_buffer(struct orange_blob_policy_error * err, const char * fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    size_t remaining = (size_t)(err->buffer + err->buffer_size - err->offset);
-    int snprintf_ret = vsnprintf(err->offset, remaining, fmt, args);
-    va_end(args);
-
-    if (snprintf_ret < 0) {
-        return -1;
-    }
-
-    if (snprintf_ret >= err->buffer_size) {
-        if (_check_buffer(err, snprintf_ret) != 0) {
-            return -1;
-        }
-        remaining = (size_t)(err->buffer + err->buffer_size - err->offset);
-
-        va_start(args, fmt);
-        snprintf_ret = vsnprintf(err->offset, remaining, fmt, args);
-        va_end(args);
-
-        if (snprintf_ret < 0 || snprintf_ret >= err->buffer_size) {
-            return -1;
-        }
-    }
-
-    err->offset += snprintf_ret;
     return 0;
 }
 

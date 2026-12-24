@@ -23,7 +23,7 @@ int orange_group_name_to_gid(const char * group_name, gid_t * out) {
     struct group grp = { 0 };
     struct group * result = NULL;
 
-    int ret = 0;
+    int ret;
     while ((ret = getgrnam_r(group_name, &grp, buf, bufsize, &result)) == ERANGE) {
         bufsize *= 2;
         char * resized = realloc(buf, bufsize);
@@ -79,7 +79,7 @@ void orange_group_free(struct orange_group * self) {
 int orange_group_load_config(struct orange_group * self, const struct uci_section * section, const char * acl_directory) {
     pthread_mutex_lock(&self->lock);
     const size_t acl_directory_len = strlen(acl_directory);
-    struct uci_element * element = NULL;
+    struct uci_element * element;
     uci_foreach_element(&section->options, element) {
         const struct uci_option * option = uci_to_option(element);
         switch (option->type) {
@@ -90,7 +90,7 @@ int orange_group_load_config(struct orange_group * self, const struct uci_sectio
             }
             case UCI_TYPE_LIST: {
                 if (strcmp(option->e.name, "acls") == 0) {
-                    const struct uci_element * list_item = NULL;
+                    const struct uci_element * list_item;
                     uci_foreach_element(&option->v.list, list_item) {
                         INFO("Loading acl '%s' for group %s\n", list_item->name, self->group_name);
                         if (orange_acl_load(&self->permissions, acl_directory, acl_directory_len, list_item->name) != 0) {

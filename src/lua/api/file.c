@@ -96,13 +96,9 @@ static int l_file_read(lua_State * L) {
         return 1;
     }
 
-    int snprintf_ret = -1;
-
-    if (directory[dir_size - 1] == '/') {
-        snprintf_ret = snprintf(path, path_size, "%s%s", directory, filename);
-    } else {
-        snprintf_ret = snprintf(path, path_size, "%s/%s", directory, filename);
-    }
+    const int snprintf_ret = directory[dir_size - 1] == '/' ?
+        snprintf(path, path_size, "%s%s", directory, filename) :
+        snprintf(path, path_size, "%s/%s", directory, filename);
 
     if (snprintf_ret < 0 || snprintf_ret > path_size) {
         ERROR("Failed to format path!\n");

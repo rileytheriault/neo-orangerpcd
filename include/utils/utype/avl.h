@@ -212,7 +212,6 @@ static inline size_t avl_size(struct avl_tree *tree){
  * @param key pointer to key
  * @param offset offset of node inside the embedded struct
  * @param mode mode of lookup operation (less equal, equal or greater equal)
- * @param pointer to elemen, NULL if no fitting one was found
  */
 static inline void *
 __avl_find_element(const struct avl_tree *tree, const void *key, size_t offset, enum avl_find_mode mode) {

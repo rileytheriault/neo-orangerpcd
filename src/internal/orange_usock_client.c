@@ -48,8 +48,8 @@ int orange_usock_client_connect(struct orange_usock_client * self, const char * 
 void orange_usock_client_disconnect(struct orange_usock_client * self) {
     close(self->fd);
     self->fd = -1;
-    struct orange_usock_response * response = NULL;
-    struct orange_usock_response * temp_response = NULL;
+    struct orange_usock_response * response;
+    struct orange_usock_response * temp_response;
     list_for_each_entry_safe(response, temp_response, &self->responses, _list) {
         free(response);
     }

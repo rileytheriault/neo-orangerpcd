@@ -133,8 +133,7 @@ int orange_blob_add_jsonrpc_error(struct orange_blob * response_buffer, const in
         return -1;
     }
 
-    char * buf = NULL;
-
+    char * buf;
     if (snprintf_ret1 >= sizeof(error_msg_buf)) {
         buf = malloc(snprintf_ret1);
         if (buf == NULL) {

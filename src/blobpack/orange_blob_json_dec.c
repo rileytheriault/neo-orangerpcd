@@ -293,11 +293,8 @@ static int _decode_numeric(struct decode_state * state, const uint64_t sign) {
 
         ch = *(++state->current);
         if ((c = decoder_lut[(uint8_t)(ch)]) == CHAR_TYPE_NUM) {
-            if (sign) {
-                goto decode_real;
-            }
             n = (uint64_t)(ch - 0x30);
-            if (sign && ull >= (UINT64_MAX / 10) &&
+            if (ull >= (UINT64_MAX / 10) &&
                 (ull != (UINT64_MAX / 10) ||
                 n > ((UINT64_MAX % 10)))) {
                 goto decode_real;
@@ -634,7 +631,7 @@ static const char * _error_to_string(const enum decode_error error) {
 }
 
 int orange_blob_put_json(struct orange_blob * blob, const char * json, const size_t json_len) {
-    struct decode_state state = { 0 };
+    struct decode_state state;
 
     state.buffer = malloc(json_len);
     if (state.buffer == NULL) {

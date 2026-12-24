@@ -172,9 +172,6 @@ static int _orange_load_config(struct orange * self) {
 
 	struct uci_element * section_element;
 
-	size_t lockout_idx;
-	size_t user_idx;
-	struct orange_user * user;
 	uci_foreach_element(&package->sections, section_element) {
 		const struct uci_section * section = uci_to_section(section_element);
 		if (strcmp(section->type, "user") == 0) {
@@ -210,11 +207,6 @@ static void _prune_sessions(struct orange * self) {
 }
 
 static int _get_password_hash(const char * username, const char * shadow_file_path, char ** out_hash, enum orange_shadow_hash_type /* nullable */ * out_type) {
-	if (username == NULL || shadow_file_path == NULL || out_hash == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
 	struct stat st = { 0 };
 	if (stat(shadow_file_path, &st) != 0) {
 		ERROR("Failed to get permissions for shadow file: %s!\n", shadow_file_path);
@@ -604,24 +596,20 @@ static int _try_auth_totp(const struct orange_user * user, const char * totp_res
 	return 0;
 }
 
-static int _fake_try_auth(const struct orange * self, const uint8_t * username_digest, const char * client_response,
-	const char * client_challenge, const char * totp_response) {
+static int _fake_try_auth(const uint8_t * username_digest, const char * client_response,
+                          const char * client_challenge, const char * totp_response) {
 
 	char garbage[128];
 	memset(garbage, (int)('A'), sizeof(garbage));
 	garbage[127] = '\0';
 
-	size_t hash_length = 0;
+	size_t hash_length;
 	switch (username_digest[0] % 3) {
 		case 0: {
 			hash_length = 3 + 8 + 1 + 22;
 			break;
 		}
 		case 1: {
-			hash_length = 3 + 8 + 1 + 43;
-			break;
-		}
-		case 2: {
 			hash_length = 3 + 8 + 1 + 86;
 			break;
 		}
@@ -761,6 +749,8 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 		goto fail_plugin_path;
 	}
 
+	self->num_threads = config->num_threads;
+
 	if (orange_hashmap_init(&self->users, sizeof(struct orange_string), sizeof(struct orange_user), _cmp_string, _hash_string) != 0) {
 		ERROR("Failed to create new user map!\n");
 		goto fail_acl_path;
@@ -821,7 +811,7 @@ fail_self:
 }
 
 int orange_init_rpc_worker(struct orange * self, const orange_server_t websocker_server) {
-	if (orange_rpc_worker_new(&self->rpc_worker, websocker_server, self, self->plugin_path) != 0) {
+	if (orange_rpc_worker_new(&self->rpc_worker, websocker_server, self, self->plugin_path, self->num_threads) != 0) {
 		ERROR("Failed to initialize rpc workers!\n");
 		return -1;
 	}
@@ -875,7 +865,7 @@ void orange_delete(struct orange ** _self) {
 	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);
 	free(self);
-	_self = NULL;
+	*_self = NULL;
 }
 
 struct orange_user * orange_get_user(struct orange * self, const char * username) {
@@ -1029,7 +1019,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	size_t user_idx = 0;
 	if (orange_hashmap_find(&self->users, &username_string, &user_idx) != 0) {
-		_fake_try_auth(self, username_digest, client_response, client_challenge, totp_response);
+		_fake_try_auth(username_digest, client_response, client_challenge, totp_response);
 		pthread_mutex_unlock(&self->lock);
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_ACCESS_DENIED);
 		return 0;
@@ -1038,7 +1028,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	size_t lockout_idx = 0;
 	if (orange_hashmap_find(&self->authentication_state.lockouts, &username_string, &lockout_idx) != 0) {
-		_fake_try_auth(self, username_digest, client_response, client_challenge, totp_response);
+		_fake_try_auth(username_digest, client_response, client_challenge, totp_response);
 		pthread_mutex_unlock(&self->lock);
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_ACCESS_DENIED);
 		return 0;
@@ -1047,8 +1037,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	const uint64_t current_timestamp = (uint64_t)(time(NULL));
 	if (lockout->lockout_until > current_timestamp) {
-		const uint64_t lockout_seconds = lockout->lockout_until - current_timestamp;
-		_fake_try_auth(self, username_digest, client_response, client_challenge, totp_response);
+		_fake_try_auth(username_digest, client_response, client_challenge, totp_response);
 		pthread_mutex_unlock(&self->lock);
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_ACCESS_DENIED);
 		return 0;
@@ -1062,7 +1051,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 
 	size_t challenge_idx = 0;
 	if (_orange_get_challenge(self, challenge_id, &challenge, &challenge_idx) != 0) {
-		_fake_try_auth(self, username_digest, client_response, client_challenge, totp_response);
+		_fake_try_auth(username_digest, client_response, client_challenge, totp_response);
 		pthread_mutex_unlock(&self->lock);
 		orange_blob_add_jsonrpc_error(response_buffer, JSONRPC_ERROR_ACCESS_DENIED);
 		return 0;

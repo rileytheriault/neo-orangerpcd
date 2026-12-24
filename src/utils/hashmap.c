@@ -68,10 +68,6 @@ static uint8_t _get_h2(const uint64_t hash) {
 }
 
 static int _probe(const struct orange_hashmap * self, const void * key, size_t idx, const uint8_t target_h2, size_t * out_idx, uint8_t * out_h2) {
-    if (self == NULL || key == NULL || out_idx == NULL || out_h2 == NULL) {
-        return -1;
-    }
-
     const size_t mask = self->capacity - 1;
 
     bool found_deleted = false;
@@ -106,8 +102,6 @@ static int _probe(const struct orange_hashmap * self, const void * key, size_t i
 
         idx = (idx + 1) & mask;
     }
-
-    return -1;
 }
 
 static int _emplace_internal(struct orange_hashmap * self, const void * key, const void * value) {
@@ -172,30 +166,22 @@ static int _do_rehash(struct orange_hashmap * self, const size_t new_capacity) {
         }
     }
 
-    memset(old_controls, ORANGE_HASHMAP_EMPTY, old_capacity);;
     free(old_controls);
-    old_controls = NULL;
 
     sha256_explicit_bzero(old_slots, old_capacity * item_size);
     free(old_slots);
-    old_slots = NULL;
 
     return 0;
 }
 
 static int _check_rehash(struct orange_hashmap * self) {
-    if (self == NULL) {
-        return -1;
-    }
-
     if (self->size + self->tombstones >= (self->capacity - (self->capacity >> 3))) {
         return _do_rehash(self, self->capacity * ORANGE_HASHMAP_RESIZE_FACTOR);
     }
-
     return 0;
 }
 
-int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t value_size,
+int orange_hashmap_init(struct orange_hashmap * hashmap, const size_t key_size, const size_t value_size,
                         bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *)) {
     if (hashmap == NULL || key_size == 0 || equ == NULL || hash == NULL) {
         return -1;

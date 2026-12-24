@@ -94,7 +94,6 @@ static int l_ubus_call(lua_State * L) {
     }
 
     struct blob_buf b = { 0 };
-    struct blob_attr * msg_data = NULL;
 
     if (blob_buf_init(&b, 0) != 0) {
         ubus_free(context);
@@ -118,7 +117,7 @@ static int l_ubus_call(lua_State * L) {
     }
     orange_blob_free(&blob);
 
-    msg_data = b.head;
+    struct blob_attr * msg_data = b.head;
 
     struct ubus_result_data result = { 0 };
 

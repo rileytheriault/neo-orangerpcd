@@ -113,8 +113,7 @@ struct orange_jsonrpc_response * orange_rpc_worker_process_task(const struct ora
         orange_blob_policy_reset(c_impl->policy, c_impl->policy_size);
         goto finish;
     }
-
-
+    
     const size_t object_len = orange_blob_field_data_length(task->object) - 1;
     const struct orange_string object_name = { .ptr = (char *)(object), .len = object_len };
     size_t plugin_idx = 0;
@@ -227,7 +226,6 @@ static void * _orange_rpc_thread(void * _thread) {
 
     TRACE("RPC worker thread #%zu exiting...\n", thread->tid);
     pthread_exit(NULL);
-    return NULL;
 }
 
 enum orange_plugin_type {
@@ -253,7 +251,7 @@ static int _orange_load_plugins(struct orange_rpc_worker * self, const char * pa
 
     const bool base_path_has_trailing_slash = base_path[base_path_length - 1] == '/';
 
-    struct dirent * ent = NULL;
+    struct dirent * ent;
     while ((ent = readdir(dir))) {
         if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
             continue;
@@ -479,7 +477,8 @@ struct __attribute__((aligned(8))) _orange_blob_offset {
     orange_blob_offset_t offset;
 };
 
-int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t websocket_server, struct orange * ctx, const char * plugin_path) {
+int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t websocket_server, struct orange * ctx,
+                          const char * plugin_path, const size_t num_threads) {
     struct orange_rpc_worker * worker = calloc(1, sizeof(struct orange_rpc_worker));
     if (worker == NULL) {
         ERROR("Failed to allocate memory for RPC worker state!\n");
@@ -670,7 +669,7 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
     }
 #endif
 
-    for (size_t i = 0; i < NUM_ORANGE_RPC_WORKER_THREADS; ++i) {
+    for (size_t i = 0; i < num_threads; ++i) {
         struct orange_rpc_thread * thread = calloc(1, sizeof(struct orange_rpc_thread));
         thread->tid = i;
         thread->worker = worker;
@@ -709,8 +708,8 @@ void orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     pthread_cond_broadcast(&worker->task_ready);
     pthread_mutex_unlock(&worker->lock);
 
-    struct orange_rpc_thread * thread = NULL;
-    struct orange_rpc_thread * tmp_thread = NULL;
+    struct orange_rpc_thread * thread;
+    struct orange_rpc_thread * tmp_thread;
 
     size_t joined_threads = 0;
     list_for_each_entry_safe(thread, tmp_thread, &worker->threads, list) {
@@ -822,12 +821,12 @@ static bool _match_pattern(const char * str, const char * pat) {
 
 void orange_rpc_methods_to_blob(const struct orange_rpc_worker * self, struct orange_session * session,
                                 const char * filter, struct orange_blob * blob) {
-    const bool pattern = filter != NULL && strcmp(filter, "*") != 0;
+    const bool pattern = filter != NULL && !(filter[0] == '*' && filter[1] == '\0');
 
     const struct orange_blob_field * signatures = orange_blob_field_first_child(orange_blob_head(&self->signatures));
 
-    const struct orange_blob_field * object_name = NULL;
-    const struct orange_blob_field * object = NULL;
+    const struct orange_blob_field * object_name;
+    const struct orange_blob_field * object;
     orange_blob_field_for_each_kv(signatures, object_name, object) {
         const char * object_name_str = orange_blob_field_get_string(object_name);
 
@@ -845,8 +844,8 @@ void orange_rpc_methods_to_blob(const struct orange_rpc_worker * self, struct or
         const orange_blob_offset_t obj_table = orange_blob_open_table(blob);
 
         if (orange_blob_field_type(object) == ORANGE_BLOB_FIELD_TABLE) {
-            const struct orange_blob_field * method_name = NULL;
-            const struct orange_blob_field * method_signature = NULL;
+            const struct orange_blob_field * method_name;
+            const struct orange_blob_field * method_signature;
             orange_blob_field_for_each_kv(object, method_name, method_signature) {
                 const char * method_name_str = orange_blob_field_get_string(method_name);
                 if (orange_session_access(session, "rpc", object_name_str, method_name_str, "x", &access) != 0 || !access) {

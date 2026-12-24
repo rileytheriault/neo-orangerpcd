@@ -125,7 +125,7 @@ int orange_ucode_blob_field_to_ucv(uc_vm_t * vm, const struct orange_blob_field 
                 goto error;
             }
 
-            const struct orange_blob_field * item = NULL;
+            const struct orange_blob_field * item;
             orange_blob_field_for_each_child(field, item) {
                 uc_value_t * uc_item = NULL;
                 if (orange_ucode_blob_field_to_ucv(vm, item, &uc_item) != 0) {
@@ -145,8 +145,8 @@ int orange_ucode_blob_field_to_ucv(uc_vm_t * vm, const struct orange_blob_field 
                 goto error;
             }
 
-            const struct orange_blob_field * key = NULL;
-            const struct orange_blob_field * value = NULL;
+            const struct orange_blob_field * key;
+            const struct orange_blob_field * value;
             orange_blob_field_for_each_kv(field, key, value) {
                 if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
                     ERROR("Blob table keys must be strings!\n");

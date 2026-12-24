@@ -301,7 +301,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
                 }
 
                 bool comma = false;
-                const struct orange_blob_field * item = NULL;
+                const struct orange_blob_field * item;
                 orange_blob_field_for_each_child(element, item) {
                     if (buffer->indent >= FORMATTING_SPACE) {
                         if (comma) {
@@ -362,8 +362,8 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
                 }
 
                 bool comma = false;
-                const struct orange_blob_field * key = NULL;
-                const struct orange_blob_field * value = NULL;
+                const struct orange_blob_field * key;
+                const struct orange_blob_field * value;
                 orange_blob_field_for_each_kv(element, key, value) {
                     if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
                         return -1;
@@ -555,7 +555,7 @@ static int _buffer_add_element(struct json_buffer * buffer, const struct orange_
 }
 
 int orange_blob_field_to_json(const struct orange_blob_field * field, char ** out_json, size_t * out_length) {
-    struct json_buffer buffer = { 0 };
+    struct json_buffer buffer;
 
     const size_t blob_size = orange_blob_field_data_length(field);
     buffer.size = blob_size > 256 ? blob_size : 256;
@@ -589,7 +589,7 @@ int orange_blob_field_to_json(const struct orange_blob_field * field, char ** ou
 
 int orange_blob_field_to_formatted_json(const struct orange_blob_field * field, const size_t indent,
                                         char ** out_json, size_t * out_length) {
-    struct json_buffer buffer = { 0 };
+    struct json_buffer buffer;
 
     const size_t blob_size = orange_blob_field_data_length(field);
     buffer.size = blob_size > 256 ? blob_size : 256;

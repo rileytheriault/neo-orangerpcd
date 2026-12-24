@@ -183,7 +183,8 @@ void md5_update(struct md5_context * context, const void * input, const uint32_t
     }
     context->count[1] += ((uint32_t)(length) >> 29);
 
-    uint32_t i, part_length = 64 - index;
+    uint32_t i;
+    const uint32_t part_length = 64 - index;
 
     if (length >= part_length) {
         memcpy(&context->buffer[index], input, part_length);

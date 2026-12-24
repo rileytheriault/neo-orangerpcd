@@ -24,7 +24,7 @@ static void _blob_field_dump(const struct orange_blob_field * node, const uint32
 		[ORANGE_BLOB_FIELD_FLOAT64] = "BLOB_FIELD_FLOAT64"
 	};
 	
-	const struct orange_blob_field * field = NULL;
+	const struct orange_blob_field * field;
 
 	orange_blob_field_for_each_child(node, field) {
 		const uint8_t * data = (const uint8_t *)(field);
@@ -32,7 +32,7 @@ static void _blob_field_dump(const struct orange_blob_field * node, const uint32
 		const uint32_t id = orange_blob_field_type(field);
 		const uint32_t len = orange_blob_field_padded_length(field);
 
-		const uint32_t offset = node != NULL ? ((uint32_t)(data - (const uint8_t *)(node))) : 0;
+		const uint32_t offset = (uint32_t)(data - (const uint8_t *)(node));
 		for (uint32_t i = 0; i < indent; ++i) {
 			printf("\t");
 		}

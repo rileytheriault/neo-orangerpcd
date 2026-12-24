@@ -139,7 +139,7 @@ static int _iwinfo_hw_ht_mode(struct orange_blob * blob, const char * ifname, co
 
     orange_blob_check_put_string(blob, "htmode", htmode_str, error);
 
-    const char * hwmode_str = NULL;
+    const char * hwmode_str;
     if (iwinfo_htmode_is_ht(htmode)) {
         hwmode_str = "n";
     } else if (iwinfo_htmode_is_vht(htmode)) {
@@ -220,7 +220,7 @@ int orange_iwinfo_devices(struct orange_blob * blob) {
 
     const orange_blob_offset_t array = orange_blob_check_open_array(blob, "results", array, error);
 
-    const struct dirent * ent = NULL;
+    const struct dirent * ent;
     while ((ent = readdir(dir)) != NULL) {
         if (ent->d_type != DT_LNK) {
             continue;

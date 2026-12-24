@@ -268,8 +268,8 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 	if(lua_type(self->lua, -1) != LUA_TTABLE) {
 		ERROR("lua state is broken. No table on stack!\n");
 
-		orange_blob_put_string(out, "error"); 
-		orange_blob_offset_t t = orange_blob_open_table(out); 
+		orange_blob_put_string(out, "error");
+		const orange_blob_offset_t t = orange_blob_open_table(out);
 		orange_blob_put_string(out, "str"); 
 		snprintf(errbuf, sizeof(errbuf), "Lua backend state is broken! This should never happen!"); // TODO: get some kind of description from lua?
 		orange_blob_put_string(out, errbuf);
@@ -287,8 +287,8 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 		snprintf(errbuf, sizeof(errbuf), "Can not call %s on %s: field is not a function!", method, self->name);
 		ERROR("%s\n", errbuf);
 
-		orange_blob_put_string(out, "error"); 
-		orange_blob_offset_t t = orange_blob_open_table(out); 
+		orange_blob_put_string(out, "error");
+		const orange_blob_offset_t t = orange_blob_open_table(out);
 		orange_blob_put_string(out, "str"); 
 		orange_blob_put_string(out, errbuf);
 		orange_blob_put_string(out, "code"); 
@@ -308,8 +308,8 @@ int orange_luaobject_call(struct orange_luaobject *self, struct orange_session *
 		snprintf(errbuf, sizeof(errbuf), "error calling %s: %s", method, lua_tostring(self->lua, -1));
 		ERROR("%s\n", errbuf);
 
-		orange_blob_put_string(out, "error"); 
-		orange_blob_offset_t t = orange_blob_open_table(out); 
+		orange_blob_put_string(out, "error");
+		const orange_blob_offset_t t = orange_blob_open_table(out);
 		orange_blob_put_string(out, "str"); 
 		orange_blob_put_string(out, errbuf); 
 		orange_blob_put_string(out, "code"); 

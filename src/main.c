@@ -25,6 +25,7 @@
 
 #define _GNU_SOURCE
 
+#include <errno.h>
 #include <getopt.h>
 #include <time.h>
 #include <stdio.h>
@@ -43,8 +44,6 @@
 #include "utils/platform/dl_stubs.h"
 #endif
 
-static const char default_www_root[] = "/www";
-static const char default_index_file[] = "index.html";
 static const char default_listen_proto[] = "ws";
 static const char default_listen_ip[] = "192.168.1.1";
 static const unsigned int default_listen_port = 80;
@@ -53,6 +52,10 @@ static const char default_acl_dir[] = "/usr/share/orange/acl.d/";
 static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
 
 static const char default_socket_path[] = ORANGE_SOCKET_PATH;
+
+static const size_t default_num_workers = 3;
+static const size_t min_num_workers = 1;
+static const size_t max_num_workers = 50;
 
 static pthread_mutex_t runlock;
 static pthread_cond_t runcond;
@@ -81,6 +84,8 @@ static void print_usage(const char * executable_name) {
 		"             - [proto://]:port\n"
 		"  -s, --socket-path <path>\n"
 		"         Path to server UNIX socket to listen on. Default: %s\n"
+		"  -t, --threads <num workers>\n"
+		"         Number of RPC threads in worker thread pool. Default: %zu, Min: %zu, Max: %zu\n"
 		"  -V, --version\n"
 		"         Get build version.\n"
 		"  -v, --verbose\n"
@@ -103,6 +108,7 @@ static void print_usage(const char * executable_name) {
 		default_plugin_dir,
 		default_listen_proto, default_listen_ip, default_listen_port,
 		default_socket_path,
+		default_num_workers, min_num_workers, max_num_workers,
 		orange_debug_level);
 }
 
@@ -180,6 +186,7 @@ int main(const int argc, char ** argv) {
 		{ .name = "plugin-dir", .has_arg = required_argument, .flag = NULL, .val = 'p' },
 		{ .name = "listen-url", .has_arg = required_argument, .flag = NULL, .val = 'l' },
 		{ .name = "socket-path", .has_arg = required_argument, .flag = NULL, .val = 's' },
+		{ .name = "threads", .has_arg = required_argument, .flag = NULL, .val = 't' },
 		{ .name = "version", .has_arg = no_argument, .flag = NULL, .val = 'V' },
 		{ .name = "verbose", .has_arg = no_argument, .flag = NULL, .val = 'v' },
 		{ .name = "quiet", .has_arg = no_argument, .flag = NULL, .val = 'q' },
@@ -192,14 +199,15 @@ int main(const int argc, char ** argv) {
 	memcpy(lws_config.ip, default_listen_ip, sizeof(default_listen_ip));
 	lws_config.port = default_listen_port;
 
-	struct orange_rpc_config rpc_config = { 0 };
+	struct orange_rpc_config rpc_config;
 	rpc_config.acl_path = default_acl_dir;
 	rpc_config.plugin_path = default_plugin_dir;
+	rpc_config.num_threads = default_num_workers;
 
 	const char * socket_path = default_socket_path;
 
-	int c = 0;
-	while ((c = getopt_long(argc, argv, "a:p:l:s:Vvqh", options, NULL)) != -1) {
+	int c;
+	while ((c = getopt_long(argc, argv, "a:p:l:s:t:Vvqh", options, NULL)) != -1) {
 		switch(c) {
 			case 'a': {
 				rpc_config.acl_path = optarg;
@@ -218,6 +226,17 @@ int main(const int argc, char ** argv) {
 			}
 			case 's': {
 				socket_path = optarg;
+				break;
+			}
+			case 't': {
+				errno = 0;
+				char * end;
+				const long l = strtol(optarg, &end, 10);
+				if (errno == ERANGE || optarg == end || l < (long)(min_num_workers) || l > (long)(max_num_workers)) {
+					print_usage(executable_name);
+					return 1;
+				}
+				rpc_config.num_threads = (size_t)(l);
 				break;
 			}
 			case 'V': {
@@ -301,7 +320,8 @@ int main(const int argc, char ** argv) {
 	if (orange_usock_server_start(ctx, socket_path) != 0) {
 		orange_rpc_delete(&rpc);
 		orange_delete(&ctx);
-
+		orange_server_delete(server);
+		return 1;
 	}
 
 	LOG("neo-orangerpcd JSON-RPC over websocket server started (%d)\n", getpid());

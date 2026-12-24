@@ -19,14 +19,13 @@
 #include "utils/utype/utils.h"
 #include <stdarg.h>
 #include <stdlib.h>
-#include <stdio.h>
 
 #define foreach_arg(_arg, _addr, _len, _first_addr, _first_len) \
 	for (_addr = (_first_addr), _len = (_first_len); \
 		_addr; \
 		_addr = va_arg(_arg, void **), _len = _addr ? va_arg(_arg, size_t) : 0)
 
-void *__calloc_a(size_t len, ...)
+void *__calloc_a(const size_t len, ...)
 {
 	va_list ap, ap1;
 	void *ret;

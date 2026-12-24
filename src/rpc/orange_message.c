@@ -50,14 +50,3 @@ void orange_message_delete(struct orange_message ** self) {
 	free(*self);
 	*self = NULL;
 }
-
-int orange_message_init(struct orange_message * self) {
-	if (orange_blob_init(&self->buf, 0) != 0) {
-		ERROR("Blob init failed!\n");
-		return -1;
-	}
-	INIT_LIST_HEAD(&self->list);
-	return 0;
-
-
-}
