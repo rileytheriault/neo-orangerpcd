@@ -1,5 +1,5 @@
 # ucode Plugin Documentation
-ucode plugins for orangerpcd are loaded from /usr/lib/orange/api. Plugins must have 0700 permissions set or they will not be loaded.
+ucode plugins for orangerpcd are loaded from /usr/share/orange/plugin.d by default. Plugins must have 0700 permissions set or they will not be loaded.
 
 ## Defining RPC methods
 ucode plugins for orangerpcd are expected to return an object to export RPC methods. Functions are passed the arguments object from the JSON-RPC call request if it matches the policy.

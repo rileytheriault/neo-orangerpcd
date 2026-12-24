@@ -12,7 +12,6 @@
 #include "utils/utype/list.h"
 #include "rpc/orange_session.h"
 #include "websocket/orange_server.h"
-#include "blobpack/orange_blob_policy.h"
 
 struct orange_rpc_task {
     struct list_head list;
@@ -64,7 +63,7 @@ struct orange_rpc_thread {
 };
 
 #define TASK_LIST_CAPACITY 256
-#define NUM_ORANGE_RPC_WORKER_THREADS 1
+#define NUM_ORANGE_RPC_WORKER_THREADS 5
 
 #define ORANGE_LUA_LOAD_OBJECTS_ON_DEMAND 0
 

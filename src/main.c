@@ -50,7 +50,7 @@ static const char default_listen_ip[] = "192.168.1.1";
 static const unsigned int default_listen_port = 80;
 
 static const char default_acl_dir[] = "/usr/share/orange/acl.d/";
-static const char default_plugin_dir[] = "/usr/share/orange/api/";
+static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
 
 static const char default_socket_path[] = ORANGE_SOCKET_PATH;
 
@@ -71,9 +71,9 @@ static void print_usage(const char * executable_name) {
 		"Usage: %s [<options>]\n"
 		"Options:\n"
 		"  -a, --acl-dir <path>\n"
-		"         Path to load acls from. Default: %s\n"
+		"         Directory to load acls from. Default: %s\n"
 		"  -p, --plugin-dir <path>\n"
-		"         Path to load plugins from. Default: %s\n"
+		"         Directory to load plugins from. Default: %s\n"
 		"  -l, --listen-url <url>\n"
 		"         Interface and port to listen on formatted as a url. Default: %s://%s:%u\n"
 		"         Accepted formats:\n"

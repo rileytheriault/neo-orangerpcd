@@ -214,7 +214,7 @@ static void _append_type_str(struct orange_blob_policy_error * err, const enum o
 }
 
 static int _put_policy_signature(struct orange_blob_policy_error * err, const struct orange_blob_policy * policy,
-								 const size_t policy_size) {
+								 const size_t policy_size, const bool table) {
 	if (policy == NULL) {
 		return 0;
 	}
@@ -225,24 +225,51 @@ static int _put_policy_signature(struct orange_blob_policy_error * err, const st
 			if (_check_buffer(err, 0x80 + name_len) != 0) {
 				return -1;
 			}
-			_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
-			*(err->offset++) = ' ';
-			memcpy(err->offset, policy[i].name, name_len);
-			err->offset += name_len;
-			if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
-				*(err->offset++) = '?';
+			if (table) {
+				memcpy(err->offset, policy[i].name, name_len);
+				err->offset += name_len;
+				if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
+					const char str[] = "?: ";
+					memcpy(err->offset, str, sizeof(str) - 1);
+					err->offset += sizeof(str) - 1;
+				} else {
+					const char str[] = ": ";
+					memcpy(err->offset, str, sizeof(str) - 1);
+					err->offset += sizeof(str) - 1;
+				}
+				_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
+				const char str[] = ", ";
+				memcpy(err->offset, str, sizeof(str) - 1);
+				err->offset += sizeof(str) - 1;
+			} else {
+				_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
+				*(err->offset++) = ' ';
+				memcpy(err->offset, policy[i].name, name_len);
+				err->offset += name_len;
+				if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
+					const char str[] = "?, ";
+					memcpy(err->offset, str, sizeof(str) - 1);
+					err->offset += sizeof(str) - 1;
+				} else {
+					const char str[] = ", ";
+					memcpy(err->offset, str, sizeof(str) - 1);
+					err->offset += sizeof(str) - 1;
+				}
 			}
-			const char str[] = ", ";
-			memcpy(err->offset, str, sizeof(str) - 1);
-			err->offset += sizeof(str) - 1;
 		} else {
 			if (_check_buffer(err, 0x80) != 0) {
 				return -1;
 			}
 			_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
-			const char str[] = ", ";
-			memcpy(err->offset, str, sizeof(str) - 1);
-			err->offset += sizeof(str) - 1;
+			if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
+				const char str[] = "?, ";
+				memcpy(err->offset, str, sizeof(str) - 1);
+				err->offset += sizeof(str) - 1;
+			} else {
+				const char str[] = ", ";
+				memcpy(err->offset, str, sizeof(str) - 1);
+				err->offset += sizeof(str) - 1;
+			}
 		}
 	}
 	if (i < policy_size) {
@@ -251,18 +278,36 @@ static int _put_policy_signature(struct orange_blob_policy_error * err, const st
 			if (_check_buffer(err, 0x80 + name_len) != 0) {
 				return -1;
 			}
-			_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
-			*(err->offset++) = ' ';
-			memcpy(err->offset, policy[i].name, name_len);
-			err->offset += name_len;
-			if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
-				*(err->offset++) = '?';
+			if (table) {
+				memcpy(err->offset, policy[i].name, name_len);
+				err->offset += name_len;
+				if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
+					const char str[] = "?: ";
+					memcpy(err->offset, str, sizeof(str) - 1);
+					err->offset += sizeof(str) - 1;
+				} else {
+					const char str[] = ": ";
+					memcpy(err->offset, str, sizeof(str) - 1);
+					err->offset += sizeof(str) - 1;
+				}
+				_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
+			} else {
+				_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
+				*(err->offset++) = ' ';
+				memcpy(err->offset, policy[i].name, name_len);
+				err->offset += name_len;
+				if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
+					*(err->offset++) = '?';
+				}
 			}
 		} else {
 			if (_check_buffer(err, 0x80) != 0) {
 				return -1;
 			}
 			_append_type_str(err, policy[i].type, policy[i].flags & ORANGE_BLOB_POLICY_UNSIGNED);
+			if (policy[i].flags & ORANGE_BLOB_POLICY_OPTIONAL) {
+				*(err->offset++) = '?';
+			}
 		}
 	}
 	return 0;
@@ -270,8 +315,9 @@ static int _put_policy_signature(struct orange_blob_policy_error * err, const st
 
 static int _put_blob_array_signature(struct orange_blob_policy_error * err, const struct orange_blob_field * array) {
 	size_t i = 0;
-	const struct orange_blob_field * item;
-	orange_blob_field_for_each_child(array, item) {
+	const struct orange_blob_field * item = orange_blob_field_first_child(array);
+	for (const struct orange_blob_field * next = orange_blob_field_next_child(array, item);
+		next != NULL; item = next, next = orange_blob_field_next_child(array, item)) {
 		if (i >= 20) {
 			const char str[] = " [ ... Arguments after #20 truncated ... ] ";
 			if (_check_buffer(err, sizeof(str)) != 0) {
@@ -283,10 +329,20 @@ static int _put_blob_array_signature(struct orange_blob_policy_error * err, cons
 		if (_check_buffer(err, 0x80) != 0) {
 			return -1;
 		}
-		if (i > 0) {
-			const char str[] = ", ";
-			memcpy(err->offset, str, sizeof(str) - 1);
-			err->offset += sizeof(str) - 1;
+		uint8_t flag = 0x00;
+		if (orange_blob_field_is_integer(item) &&
+			(orange_blob_field_flag(item) || orange_blob_field_get_int(item) >= 0)) {
+			flag = 0x01;
+		}
+		_append_type_str(err, orange_blob_field_type(item), flag);
+		const char str[] = ", ";
+		memcpy(err->offset, str, sizeof(str) - 1);
+		err->offset += sizeof(str) - 1;
+		i++;
+	}
+	if (item != NULL && i < 20) {
+		if (_check_buffer(err, 0x80) != 0) {
+			return -1;
 		}
 		uint8_t flag = 0x00;
 		if (orange_blob_field_is_integer(item) &&
@@ -294,7 +350,6 @@ static int _put_blob_array_signature(struct orange_blob_policy_error * err, cons
 			flag = 0x01;
 		}
 		_append_type_str(err, orange_blob_field_type(item), flag);
-		i++;
 	}
 	return 0;
 }
@@ -332,7 +387,7 @@ static int _invalid_array_args_error(const struct orange_blob_field * array, con
 		memcpy(err.offset, str, sizeof(str) - 1);
 		err.offset += sizeof(str) - 1;
 	}
-	if (_put_policy_signature(&err, policy, policy_size) != 0) {
+	if (_put_policy_signature(&err, policy, policy_size, false) != 0) {
 		goto fallback;
 	}
 	{
@@ -351,7 +406,7 @@ static int _invalid_array_args_error(const struct orange_blob_field * array, con
 		goto fallback;
 	}
 	memcpy(err.offset, str, sizeof(str));
-	orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INVALID_PARAMS, err.buffer);
+	orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_CODE_INVALID_PARAMS, err.buffer);
 	_free_error_buffer(&err);
 	return 0;
 fallback:
@@ -384,26 +439,34 @@ int orange_blob_field_parse_array_values(const struct orange_blob_field * array,
 			return -1;
 		}
 
+		const uint16_t flags = policy[policy_idx].flags;
 		const uint8_t item_type = orange_blob_field_type(item);
 		const uint8_t policy_type = policy[policy_idx].type;
-		if (item_type != policy_type && policy_type != ORANGE_BLOB_FIELD_ANY) {
-			const bool integer_match = (item_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) &&
-			                           (policy_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) &&
-			                           (item_type <= policy_type);
-
+		if (policy_type == ORANGE_BLOB_FIELD_ANY) {
+			// fallthrough
+		} else if (item_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) {
+			const bool integer_match = (policy_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) &&
+									   (item_type <= policy_type) &&
+									   (!(flags & ORANGE_BLOB_POLICY_UNSIGNED) ||
+										   (orange_blob_field_flag(item) || orange_blob_field_get_int(item) >= 0));
+			if (!integer_match) {
+				goto type_mismatch;
+			}
+		} else if (item_type != policy_type) {
 			const bool float_match = (item_type & ORANGE_BLOB_FIELD_TYPE_FLOAT_MASK) &&
 									 (policy_type & ORANGE_BLOB_FIELD_TYPE_FLOAT_MASK) &&
 									 (item_type <= policy_type);
-
-			if (!integer_match && !float_match) {
-				_invalid_array_args_error(array, policy, policy_size, blob,
-					"Type of array item at index #%zu does not match policy!", policy_idx);
-				return -1;
+			if (!float_match) {
+				goto type_mismatch;
 			}
 		}
-
 		policy[policy_idx].value = item;
 		policy_idx++;
+		continue;
+type_mismatch:
+		_invalid_array_args_error(array, policy, policy_size, blob,
+			"Type of array item at index #%zu does not match policy!", policy_idx);
+		return -1;
 	}
 
 	while (policy_idx < policy_size) {
@@ -513,7 +576,7 @@ static int _invalid_table_args_error(const struct orange_blob_field * table, con
 		memcpy(err.offset, str, sizeof(str) - 1);
 		err.offset += sizeof(str) - 1;
 	}
-	if (_put_policy_signature(&err, policy, policy_size) != 0) {
+	if (_put_policy_signature(&err, policy, policy_size, true) != 0) {
 		goto fallback;
 	}
 	{
@@ -580,25 +643,31 @@ int orange_blob_field_parse_table_values(const struct orange_blob_field * table,
 
 			const uint8_t value_type = orange_blob_field_type(value);
 			const uint8_t policy_type = policy[policy_idx].type;
-			if (value_type != policy_type && policy_type != ORANGE_BLOB_FIELD_ANY) {
-				const bool integer_match = (value_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) &&
-										   (policy_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) &&
+			if (policy_type == ORANGE_BLOB_FIELD_ANY) {
+				// fallthrough
+			} else if (value_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) {
+				const bool integer_match = (policy_type & ORANGE_BLOB_FIELD_TYPE_INT_MASK) &&
 										   (value_type <= policy_type) &&
 										   (!(flags & ORANGE_BLOB_POLICY_UNSIGNED) ||
-										   	(orange_blob_field_flag(value) || orange_blob_field_get_int(value) >= 0));
+											   (orange_blob_field_flag(value) || orange_blob_field_get_int(value) >= 0));
+				if (!integer_match) {
+					goto type_mismatch;
+				}
+			} else if (value_type != policy_type) {
 				const bool float_match = (value_type & ORANGE_BLOB_FIELD_TYPE_FLOAT_MASK) &&
 										 (policy_type & ORANGE_BLOB_FIELD_TYPE_FLOAT_MASK) &&
 										 (value_type <= policy_type);
-				if (!integer_match && !float_match) {
-					_invalid_table_args_error(table, policy, policy_size, blob,
-					"Type of parameter '%s' does not match expected type.", k);
-					return -1;
+				if (!float_match) {
+					goto type_mismatch;
 				}
 			}
-
 			policy[policy_idx].value = value;
 			policy[policy_idx].flags |= ORANGE_BLOB_POLICY_FOUND;
 			break;
+type_mismatch:
+			_invalid_table_args_error(table, policy, policy_size, blob,
+					"Type of table item '%s' does not match expected type.", k);
+			return -1;
 		}
 	}
 
@@ -608,7 +677,7 @@ int orange_blob_field_parse_table_values(const struct orange_blob_field * table,
 		}
 
 		if (policy[policy_idx].flags & ORANGE_BLOB_POLICY_REQUIRED) {
-			_invalid_array_args_error(table, policy, policy_size, blob,
+			_invalid_table_args_error(table, policy, policy_size, blob,
 			"Required policy item '%s' not found in table!", policy[policy_idx].name);
 			return -1;
 		}
@@ -618,7 +687,7 @@ int orange_blob_field_parse_table_values(const struct orange_blob_field * table,
 			continue;
 		}
 
-		_invalid_array_args_error(table, policy, policy_size, blob,
+		_invalid_table_args_error(table, policy, policy_size, blob,
 			"Invalid flags for policy item '%s'!\n", policy[policy_idx].name);
 		return -1;
 	}

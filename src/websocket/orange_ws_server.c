@@ -651,6 +651,7 @@ static void _websocket_destroy(const orange_server_t server) {
 
 	if (pthread_join(self->thread, NULL) != 0) {
 		ERROR("Failed to join websocket thread!\n");
+		return;
 	}
 
 	if (self->ctx != NULL) {
@@ -671,7 +672,7 @@ static void _websocket_destroy(const orange_server_t server) {
 
 	free(self);
 
-	INFO("Websocket server successfully cleaned up.\n");
+	INFO("Joined websocket server thread\n");
 }
 
 #include <arpa/inet.h>
@@ -788,7 +789,6 @@ static void * _websocket_server_thread(void * _self) {
 	prctl(PR_SET_NAME, "ws_server");
 
 	pthread_mutex_lock(&self->lock);
-
 	while (!self->shutdown) {
 		if (self->ctx != NULL) {
 			pthread_mutex_unlock(&self->lock);
@@ -832,6 +832,7 @@ static void * _websocket_server_thread(void * _self) {
 
 	pthread_mutex_unlock(&self->lock);
 
+	TRACE("Websocket server thread exiting...\n");
 	pthread_exit(NULL);
 	return NULL;
 }

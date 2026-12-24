@@ -225,6 +225,7 @@ static void * _orange_rpc_thread(void * _thread) {
     pthread_cond_signal(&thread->thread_shutdown);
     pthread_mutex_unlock(&self->lock);
 
+    TRACE("RPC worker thread #%zu exiting...\n", thread->tid);
     pthread_exit(NULL);
     return NULL;
 }
@@ -711,11 +712,13 @@ void orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     struct orange_rpc_thread * thread = NULL;
     struct orange_rpc_thread * tmp_thread = NULL;
 
+    size_t joined_threads = 0;
     list_for_each_entry_safe(thread, tmp_thread, &worker->threads, list) {
         if (pthread_join(thread->pthread, NULL) != 0) {
             ERROR("Failed to join worker thread #%u!\n", thread->tid);
         }
         free(thread);
+        joined_threads++;
     }
 
     pthread_mutex_destroy(&worker->lock);
@@ -759,6 +762,8 @@ void orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     free(worker);
 
     *self = NULL;
+
+    INFO("Joined %zu RPC worker threads.\n", joined_threads);
 }
 
 int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct orange_session * session, struct orange_blob * args_blob,

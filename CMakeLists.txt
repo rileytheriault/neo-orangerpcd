@@ -4,7 +4,7 @@ project(orangerpcd C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(VERSION "alpha-1.78")
+set(VERSION "alpha-1.79")
 
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)
@@ -180,6 +180,9 @@ endif()
 install(TARGETS orangerpcd DESTINATION bin)
 
 add_executable(orange-cli src/cli-main.c)
+set_target_properties(orange-cli PROPERTIES
+        OUTPUT_NAME "orange"
+)
 target_compile_definitions(orange-cli PRIVATE ORANGE_VERSION="${VERSION}")
 target_compile_definitions(orange-cli PRIVATE ORANGE_SOCKET_PATH="/var/run/orangerpcd/orangerpcd.sock")
 target_link_libraries(orange-cli PRIVATE

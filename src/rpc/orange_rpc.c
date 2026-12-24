@@ -385,6 +385,7 @@ static void * _orange_rpc_thread(void * _self) {
 	}
 	pthread_mutex_unlock(&self->lock);
 
+	TRACE("Main RPC thread exiting...\n");
 	pthread_exit(NULL);
 	return NULL;
 }
@@ -446,7 +447,7 @@ void orange_rpc_delete(struct orange_rpc ** _self) {
 
 	pthread_mutex_destroy(&self->lock);
 
-	DEBUG("Joined RPC thread.\n");
+	INFO("Joined RPC thread.\n");
 
 	free(self);
 	*_self = NULL;

@@ -12,6 +12,5 @@ preloaded lua backend scripts and all features present in the previous system
 Directory Structure
 -------------------
 
-- /usr/lib/orange/lib/: shared lua libraries
-- /usr/lib/orange/api/: all code accessible through websocket rpc.
-- /usr/lib/orange/acl/: all plugin specific access control lists
+- /usr/share/orange/acl.d/: Files with the extension '.acl' are loaded from this folder by default.
+- /usr/share/orange/plugin.d/: Lua ('.lua' extension) and ucode ('.uc' extension) plugins are loaded .

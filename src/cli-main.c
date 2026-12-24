@@ -3,6 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
+#include <errno.h>
 #include <getopt.h>
 
 #include "orange_usock_client.h"
@@ -16,12 +17,19 @@ static const char default_socket_path[] = ORANGE_SOCKET_PATH;
 
 int orange_debug_level = 0;
 
+static size_t indent = 2;
+static bool raw_mode = false;
+
 static void print_usage(const char * executable_name) {
     fprintf(stderr,
         "Usage: %s [<options>] <command> [args...]\n"
         "Options:\n"
         "  -s, --socket-path <path>\n"
         "         Path to orangerpcd server UNIX socket. Default: %s\n"
+        "  -i, --indent <chars>\n"
+        "         JSON indent characters. Default: %zu\n"
+        "  -r, --raw\n"
+        "         Output raw json.\n"
         "  -V, --version\n"
         "         Get build version.\n"
         "  -v, --verbose\n"
@@ -33,6 +41,7 @@ static void print_usage(const char * executable_name) {
         "\n"
         "Commands:\n"
         "  - call <object> <method> [<json_args>]\n"
+        "  - list [<filter>]\n"
         "\n"
         "Supported logging verbosity levels:\n"
         "  |     Level     |     Name     |     Description                        |\n"
@@ -44,6 +53,7 @@ static void print_usage(const char * executable_name) {
         "  |       3       |     Trace    |     Trace logging                      |\n"
         "\n", executable_name,
         default_socket_path,
+        indent,
         orange_debug_level);
 }
 
@@ -74,6 +84,17 @@ static int print_response_json(const struct orange_usock_response * res) {
     if (res == NULL) {
         return 1;
     }
+    if (raw_mode) {
+        char * json = NULL;
+        size_t json_len = 0;
+        if (orange_blob_field_to_json(res->message, &json, &json_len) != 0) {
+            ERROR("Failed to convert response to JSON!\n\n");
+            return 1;
+        }
+        fprintf(stdout, "%s\n", json);
+        free(json);
+        return 0;
+    }
     struct orange_blob_policy policy[] = {
         { .name = "result", .type = ORANGE_BLOB_FIELD_TABLE, .flags = ORANGE_BLOB_POLICY_OPTIONAL },
         { .name = "error", .type = ORANGE_BLOB_FIELD_TABLE, .flags = ORANGE_BLOB_POLICY_OPTIONAL }
@@ -91,7 +112,7 @@ static int print_response_json(const struct orange_usock_response * res) {
     }
     char * json = NULL;
     size_t json_len = 0;
-    if (orange_blob_field_to_formatted_json(policy[0].value, 2, &json, &json_len) != 0) {
+    if (orange_blob_field_to_formatted_json(policy[0].value, indent, &json, &json_len) != 0) {
         ERROR("Failed to convert response to JSON!\n\n");
         return 1;
     }
@@ -162,6 +183,8 @@ int main(int argc, char ** argv) {
 
     const struct option options[] = {
         { .name = "socket-path", .has_arg = required_argument, .flag = NULL, .val = 's' },
+        { .name = "indent", .has_arg = required_argument, .flag = NULL, .val = 'i' },
+        { .name = "raw", .has_arg = no_argument, .flag = NULL, .val = 'r' },
         { .name = "version", .has_arg = no_argument, .flag = NULL, .val = 'V' },
         { .name = "verbose", .has_arg = no_argument, .flag = NULL, .val = 'v' },
         { .name = "quiet", .has_arg = no_argument, .flag = NULL, .val = 'q' },
@@ -172,10 +195,26 @@ int main(int argc, char ** argv) {
     const char * socket_path = default_socket_path;
 
     int c = 0;
-    while ((c = getopt_long(argc, argv, "a:p:l:s:Vvqh", options, NULL)) != -1) {
+    while ((c = getopt_long(argc, argv, "s:i:rVvqh", options, NULL)) != -1) {
         switch(c) {
             case 's': {
                 socket_path = optarg;
+                break;
+            }
+            case 'i': {
+                errno = 0;
+                char * end;
+                const long int l = strtol(optarg, &end, 10);
+                if (l < 0 || optarg == end || errno == ERANGE) {
+                    ERROR("Failed to parse indent level!\n");
+                    return 1;
+                }
+                indent = l;
+                break;
+            }
+            case 'r': {
+                raw_mode = true;
+                orange_debug_level = -1;
                 break;
             }
             case 'V': {

@@ -15,7 +15,7 @@
 static const struct orange_blob_policy r_orange_add_totp_policy[] = {
     { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
     { .name = "secret", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
-    { .name = "time_step", .type = ORANGE_BLOB_FIELD_INT32, .flags = ORANGE_BLOB_POLICY_OPTIONAL },
+    { .name = "time_step", .type = ORANGE_BLOB_FIELD_INT32, .flags = ORANGE_BLOB_POLICY_OPTIONAL | ORANGE_BLOB_POLICY_UNSIGNED },
     { .name = "current_totp", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },
     __ORANGE_BLOB_POLICY_END__
 };
