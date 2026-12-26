@@ -241,8 +241,8 @@ int orange_luaobject_load(struct orange_luaobject * self, const char * file, str
 
 		if (signatures != NULL) {
 			orange_blob_put_string(signatures, k);
-			const orange_blob_offset_t m = orange_blob_open_array(signatures);
-			orange_blob_close_array(signatures, m);
+			const orange_blob_offset_t m = orange_blob_open_table(signatures);
+			orange_blob_close_table(signatures, m);
 		}
 	}
 	orange_blob_close_table(&self->signature, root);

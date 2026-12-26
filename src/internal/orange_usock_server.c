@@ -298,7 +298,7 @@ static void * _orange_usock_client_worker_thread(void * _fd) {
         }
         pthread_mutex_unlock(&g_ctx_lock);
 
-        const uint32_t res_len = orange_blob_field_padded_length(orange_blob_head(res_blob));
+        const uint32_t res_len = orange_blob_raw_size(res_blob);
         const uint32_t res_net_len = htonl(res_len);
         if (_socket_write(fd, &res_net_len, sizeof(res_net_len)) < 0 ||
             _socket_write(fd, res_blob->buffer, res_len) < 0) {

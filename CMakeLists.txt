@@ -1,10 +1,13 @@
 cmake_minimum_required(VERSION 3.10)
-project(orangerpcd C)
+project(orangerpcd VERSION 1.82 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(VERSION "1.80")
+set(VERSION "${PROJECT_VERSION}")
+set(SOCKET_PATH "/var/run/orangerpcd/orangerpcd.sock")
+
+option(BUILD_TUI "Build with terminal UI library and 'orangeconf' executable" OFF)
 
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)
@@ -61,10 +64,13 @@ set(ORANGE_SOURCES ${ALL_SOURCES})
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*main\\.c$")
 list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*test\\.c$")
 if (NOT WITH_LUA)
-    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*lua/.*")
+    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*/lua/.*")
 endif()
 if (NOT WITH_UCODE)
-    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*ucode/.*")
+    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*/ucode/.*")
+endif()
+if (NOT BUILD_TUI)
+    list(FILTER ORANGE_SOURCES EXCLUDE REGEX ".*/tui/.*")
 endif()
 
 if (NOT BUILD_STATIC)
@@ -73,7 +79,8 @@ if (NOT BUILD_STATIC)
     set_target_properties(orange PROPERTIES
             OUTPUT_NAME "orange"
             PREFIX "lib"
-            SOVERSION 1
+            VERSION ${PROJECT_VERSION}
+            SOVERSION ${PROJECT_VERSION_MAJOR}
     )
 else()
     add_library(orange STATIC ${ORANGE_SOURCES})
@@ -81,6 +88,8 @@ else()
     set_target_properties(orange PROPERTIES
             OUTPUT_NAME "orange"
             PREFIX "lib"
+            VERSION ${PROJECT_VERSION}
+            SOVERSION ${PROJECT_VERSION_MAJOR}
     )
 endif()
 
@@ -124,7 +133,7 @@ install(TARGETS orange DESTINATION lib)
 add_executable(orangerpcd src/main.c)
 
 target_compile_definitions(orangerpcd PRIVATE ORANGE_VERSION="${VERSION}")
-target_compile_definitions(orangerpcd PRIVATE ORANGE_SOCKET_PATH="/var/run/orangerpcd/orangerpcd.sock")
+target_compile_definitions(orangerpcd PRIVATE ORANGE_SOCKET_PATH="${SOCKET_PATH}")
 
 if (NOT BUILD_STATIC)
     target_link_libraries(orangerpcd PRIVATE
@@ -179,14 +188,27 @@ endif()
 
 install(TARGETS orangerpcd DESTINATION bin)
 
-add_executable(orange-cli src/cli-main.c)
+add_executable(orange-cli src/cli_main.c)
 set_target_properties(orange-cli PROPERTIES
         OUTPUT_NAME "orange"
 )
 target_compile_definitions(orange-cli PRIVATE ORANGE_VERSION="${VERSION}")
-target_compile_definitions(orange-cli PRIVATE ORANGE_SOCKET_PATH="/var/run/orangerpcd/orangerpcd.sock")
+target_compile_definitions(orange-cli PRIVATE ORANGE_SOCKET_PATH="${SOCKET_PATH}")
 target_link_libraries(orange-cli PRIVATE
         orange
 )
 
 install(TARGETS orange-cli DESTINATION bin)
+
+if (BUILD_TUI)
+    add_executable(orange-tui src/tui_main.c)
+    set_target_properties(orange-tui PROPERTIES
+            OUTPUT_NAME "orangeconf"
+    )
+    target_compile_definitions(orange-tui PRIVATE ORANGE_VERSION="${VERSION}")
+    target_link_libraries(orange-tui PRIVATE
+            orange
+    )
+
+    install(TARGETS orange-tui DESTINATION bin)
+endif()

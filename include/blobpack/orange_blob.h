@@ -36,8 +36,12 @@ static struct orange_blob_field * orange_blob_head(const struct orange_blob * bl
     return (struct orange_blob_field *)(blob->buffer);
 }
 
-static size_t orange_blob_size(const struct orange_blob * blob) {
+static uint32_t orange_blob_size(const struct orange_blob * blob) {
     return orange_blob_field_data_length(orange_blob_head(blob));
+}
+
+static uint32_t orange_blob_raw_size(const struct orange_blob * blob) {
+    return orange_blob_field_raw_length(orange_blob_head(blob));
 }
 
 static size_t orange_blob_capacity(const struct orange_blob * blob) {

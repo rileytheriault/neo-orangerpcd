@@ -50,6 +50,7 @@ int orange_session_init(struct orange_session * self, struct orange_user /* null
 	self->timeout = timeout_s;
 
 	pthread_mutex_init(&self->lock, NULL);
+	pthread_cond_init(&self->deref_signal, NULL);
 
 	return 0;
 }
@@ -67,6 +68,8 @@ void orange_session_free(struct orange_session * self) {
 
 	free(self->sid.ptr);
 	self->sid.ptr = NULL;
+
+	pthread_cond_destroy(&self->deref_signal);
 
 	pthread_mutex_unlock(&self->lock);
 	pthread_mutex_destroy(&self->lock);

@@ -103,7 +103,7 @@ static int _socket_write(const int fd, const void * src, const size_t n) {
 }
 
 static struct orange_usock_response * _socket_send_request(struct orange_usock_client * self, struct orange_blob * req_blob) {
-    const uint32_t req_len = orange_blob_field_padded_length(orange_blob_head(req_blob));
+    const uint32_t req_len = orange_blob_raw_size(req_blob);
     const uint32_t req_net_len = htonl(req_len);
     if (_socket_write(self->fd, &req_net_len, sizeof(req_net_len)) < 0 ||
         _socket_write(self->fd, req_blob->buffer, req_len) < 0) {

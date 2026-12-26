@@ -203,4 +203,6 @@
 
 79. Improved CLI. Fixed bugs in blob policy code. (commit db0c3d3)
 
-80. Code quality improvements and bug fixes.
+80. Code quality improvements and bug fixes. (commit 93782bd)
+
+81. Minor bug fixes.
