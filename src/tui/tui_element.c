@@ -879,14 +879,14 @@ void tui_menu_element_highlight_next(struct tui_menu_element * menu) {
         return;
     }
     tui_element_set_highlighted(menu->highlighted, false);
-    if (menu->highlighted->list.next == &menu->setting_box->e.list) {
-        menu->highlighted = list_first_entry(&menu->setting_box->e.list, struct tui_element, list);
+    if (menu->highlighted->list.next == &menu->setting_box->children) {
+        menu->highlighted = list_first_entry(&menu->setting_box->children, struct tui_element, list);
         if (tui_element_is_hidden(menu->highlighted)) {
             struct tui_element * item;
-            list_for_each_entry(item, &menu->setting_box->e.list, list) {
+            list_for_each_entry(item, &menu->setting_box->children, list) {
                 tui_element_set_hidden(item, false);
             }
-            tui_box_element_resize_children(tui_element_to_box_element_const(menu->highlighted->parent));
+            tui_box_element_resize_children(menu->setting_box);
         }
     } else {
         menu->highlighted = list_entry(menu->highlighted->list.next, struct tui_element, list);
@@ -894,7 +894,7 @@ void tui_menu_element_highlight_next(struct tui_menu_element * menu) {
             struct tui_element * item = menu->highlighted;
             struct list_head * cur = &menu->highlighted->list;
             int cur_row = 1;
-            for (; cur != &menu->setting_box->e.list; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
+            for (; cur != &menu->setting_box->children; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
                 const int child_height = item->on_resize(item, cur_row, 1);
                 cur_row += child_height;
                 if (cur_row > item->parent->size.height + 1) {
@@ -903,10 +903,10 @@ void tui_menu_element_highlight_next(struct tui_menu_element * menu) {
                 }
                 tui_element_set_hidden(item, false);
             }
-            for (; cur != &menu->setting_box->e.list; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
+            for (; cur != &menu->setting_box->children; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
                 tui_element_set_hidden(item, true);
             }
-            tui_box_element_resize_children(tui_element_to_box_element_const(menu->highlighted->parent));
+            tui_box_element_resize_children(menu->setting_box);
         }
     }
     tui_element_set_highlighted(menu->highlighted, true);
@@ -920,13 +920,13 @@ void tui_menu_element_highlight_prev(struct tui_menu_element * menu) {
         return;
     }
     tui_element_set_highlighted(menu->highlighted, false);
-    if (menu->highlighted->list.prev == &menu->setting_box->e.list) {
-        menu->highlighted = list_last_entry(&menu->setting_box->e.list, struct tui_element, list);
+    if (menu->highlighted->list.prev == &menu->setting_box->children) {
+        menu->highlighted = list_last_entry(&menu->setting_box->children, struct tui_element, list);
         if (!tui_element_is_visible(menu->highlighted)) {
             struct tui_element * item = menu->highlighted;
             struct list_head * cur = &menu->highlighted->list;
             int cur_row = 1;
-            for (; cur != &menu->setting_box->e.list; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
+            for (; cur != &menu->setting_box->children; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
                 const int child_height = item->on_resize(item, cur_row, 1);
                 cur_row += child_height;
                 if (cur_row > item->parent->size.height + 1) {
@@ -935,16 +935,16 @@ void tui_menu_element_highlight_prev(struct tui_menu_element * menu) {
                 }
                 tui_element_set_hidden(item, false);
             }
-            for (; cur != &menu->setting_box->e.list; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
+            for (; cur != &menu->setting_box->children; cur = cur->prev, item = list_entry(cur, struct tui_element, list)) {
                 tui_element_set_hidden(item, true);
             }
-            tui_box_element_resize_children(tui_element_to_box_element_const(menu->highlighted->parent));
+            tui_box_element_resize_children(menu->setting_box);
         }
     } else {
         menu->highlighted = list_entry(menu->highlighted->list.prev, struct tui_element, list);
         if (tui_element_is_hidden(menu->highlighted)) {
             tui_element_set_hidden(menu->highlighted, false);
-            tui_box_element_resize_children(tui_element_to_box_element_const(menu->highlighted->parent));
+            tui_box_element_resize_children(menu->setting_box);
         }
     }
     tui_element_set_highlighted(menu->highlighted, true);
