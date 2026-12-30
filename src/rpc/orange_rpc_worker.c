@@ -80,7 +80,63 @@ error:
     return -1;
 }
 
-struct orange_jsonrpc_response * orange_rpc_worker_process_task(const struct orange_rpc_worker * self, struct orange_rpc_task * task) {
+struct orange_blob_policy_buf {
+    struct orange_blob_policy * policy;
+    size_t size;
+};
+
+static int orange_blob_policy_buf_init(struct orange_blob_policy_buf * policy_buf, const size_t size) {
+    const size_t bytes = size * sizeof(struct orange_blob_policy);
+    struct orange_blob_policy * buf = calloc(1, bytes);
+    if (buf == NULL) {
+        ERROR("Failed to allocate buffer for blob policies!\n");
+        return -1;
+    }
+    policy_buf->policy = buf;
+    policy_buf->size = size;
+    return 0;
+}
+
+static int orange_blob_policy_buf_check(struct orange_blob_policy_buf * policy_buf, const size_t req_size) {
+    if (policy_buf->size < req_size) {
+        const size_t new_size = req_size * sizeof(struct orange_blob_policy);
+        struct orange_blob_policy * buf = realloc(policy_buf->policy, new_size);
+        if (buf == NULL) {
+            ERROR("Failed to reallocate buffer for blob policies!\n");
+            return -1;
+        }
+        policy_buf->policy = buf;
+        policy_buf->size = req_size;
+    }
+    return 0;
+}
+
+static void orange_blob_policy_buf_free(struct orange_blob_policy_buf * policy_buf) {
+    if (policy_buf == NULL) {
+        return;
+    }
+    free(policy_buf->policy);
+    policy_buf->policy = NULL;
+    policy_buf->size = 0;
+}
+
+static int orange_blob_policy_buf_copy(struct orange_blob_policy_buf * policy_buf,
+                                       const struct orange_blob_policy * policy,
+                                       const size_t policy_size) {
+    if (orange_blob_policy_buf_check(policy_buf, policy_size) != 0) {
+        return -1;
+    }
+    memcpy(policy_buf->policy, policy, policy_size * sizeof(struct orange_blob_policy));
+    return 0;
+}
+
+static void orange_blob_policy_buf_clear(const struct orange_blob_policy_buf * policy_buf, const size_t policy_size) {
+    memset(policy_buf->policy, 0x00, policy_size * sizeof(struct orange_blob_policy));
+}
+
+static struct orange_jsonrpc_response * _orange_rpc_worker_process_task(const struct orange_rpc_worker * self,
+                                                                        struct orange_rpc_task * task,
+                                                                        struct orange_blob_policy_buf * policy_buf) {
     const char * object = orange_blob_field_get_string(task->object);
     const char * method = orange_blob_field_get_string(task->method);
 
@@ -101,16 +157,20 @@ struct orange_jsonrpc_response * orange_rpc_worker_process_task(const struct ora
     if (orange_hashmap_find(&self->c_impl_map, &c_impl_id, &c_impl_idx) == 0) {
         const struct orange_rpc_method * id = orange_hashmap_get_index_key(&self->c_impl_map, c_impl_idx, struct orange_rpc_method);
         const struct orange_rpc_impl * c_impl = orange_hashmap_get_index_value(&self->c_impl_map, c_impl_idx, struct orange_rpc_impl);
-        if (orange_blob_field_parse_table_values(task->args, c_impl->policy, c_impl->policy_size, &res->buf) != 0) {
+        if (orange_blob_policy_buf_copy(policy_buf, c_impl->policy, c_impl->policy_size) != 0) {
+            orange_blob_add_jsonrpc_error(&res->buf, JSONRPC_ERROR_INTERNAL_ERROR);
             goto finish;
         }
-        if (c_impl->call(id, self->ctx, task->session, c_impl->policy, &res->buf) < 0) {
+        if (orange_blob_field_parse_table_values(task->args, policy_buf->policy, c_impl->policy_size, &res->buf) != 0) {
+            goto finish;
+        }
+        if (c_impl->call(id, self->ctx, task->session, policy_buf->policy, &res->buf) < 0) {
             if (_orange_rpc_rebuild_response(task, &res) != 0) {
-                orange_blob_policy_reset(c_impl->policy, c_impl->policy_size);
+                orange_blob_policy_buf_clear(policy_buf, c_impl->policy_size);
                 return NULL;
             }
         }
-        orange_blob_policy_reset(c_impl->policy, c_impl->policy_size);
+        orange_blob_policy_buf_clear(policy_buf, c_impl->policy_size);
         goto finish;
     }
     
@@ -175,15 +235,20 @@ finish:
     return task->response;
 }
 
+// ReSharper disable once CppParameterMayBeConstPtrOrRef
 static void * _orange_rpc_thread(void * _thread) {
-    struct orange_rpc_thread * thread = (struct orange_rpc_thread *)(_thread);
+    const struct orange_rpc_thread * thread = (const struct orange_rpc_thread *)(_thread);
 
-    char thread_name[32];
+    char thread_name[32] = { 0 };
     snprintf(thread_name, sizeof(thread_name), "rpc_worker_%u", thread->tid);
     prctl(PR_SET_NAME, thread_name);
 
-    struct orange_rpc_worker * self = thread->worker;
+    struct orange_blob_policy_buf policy_buf;
+    if (orange_blob_policy_buf_init(&policy_buf, 10) != 0) {
+        pthread_exit(NULL);
+    }
 
+    struct orange_rpc_worker * self = thread->worker;
     pthread_mutex_lock(&self->lock);
     while (!self->shutdown) {
         while (!list_empty(&self->task_queue)) {
@@ -192,7 +257,7 @@ static void * _orange_rpc_thread(void * _thread) {
             self->pending_tasks--;
             pthread_mutex_unlock(&self->lock);
 
-            const struct orange_jsonrpc_response * response = orange_rpc_worker_process_task(self, task);
+            const struct orange_jsonrpc_response * response = _orange_rpc_worker_process_task(self, task, &policy_buf);
             if (response != NULL) {
                 if (orange_jsonrpc_response_complete(task->response) != 0) {
                     ERROR("Failed to complete JSON-RPC response!\n");
@@ -221,8 +286,9 @@ static void * _orange_rpc_thread(void * _thread) {
 
         pthread_cond_wait(&self->task_ready, &self->lock);
     }
-    pthread_cond_signal(&thread->thread_shutdown);
     pthread_mutex_unlock(&self->lock);
+
+    orange_blob_policy_buf_free(&policy_buf);
 
     TRACE("RPC worker thread #%zu exiting...\n", thread->tid);
     pthread_exit(NULL);
@@ -673,17 +739,10 @@ int orange_rpc_worker_new(struct orange_rpc_worker ** out, const orange_server_t
         struct orange_rpc_thread * thread = calloc(1, sizeof(struct orange_rpc_thread));
         thread->tid = i;
         thread->worker = worker;
-
-        if (pthread_cond_init(&thread->thread_shutdown, NULL) != 0) {
-            ERROR("Failed to initialize pthread cond!\n");
-            goto error;
-        }
-
         if (pthread_create(&thread->pthread, NULL, _orange_rpc_thread, thread) != 0) {
             ERROR("Failed to create worker thread #%zu!\n", i);
             goto error;
         }
-
         list_add_tail(&thread->list, &worker->threads);
     }
 
@@ -763,6 +822,16 @@ void orange_rpc_worker_delete(struct orange_rpc_worker ** self) {
     *self = NULL;
 
     INFO("Joined %zu RPC worker threads.\n", joined_threads);
+}
+
+struct orange_jsonrpc_response * orange_rpc_worker_process_task(const struct orange_rpc_worker * self, struct orange_rpc_task * task) {
+    struct orange_blob_policy_buf policy_buf;
+    if (orange_blob_policy_buf_init(&policy_buf, 10) != 0) {
+        return NULL;
+    }
+    struct orange_jsonrpc_response * ret = _orange_rpc_worker_process_task(self, task, &policy_buf);
+    orange_blob_policy_buf_free(&policy_buf);
+    return ret;
 }
 
 int orange_rpc_worker_create_task(struct orange_rpc_worker * worker, struct orange_session * session, struct orange_blob * args_blob,

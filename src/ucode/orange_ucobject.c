@@ -91,8 +91,8 @@ int orange_ucobject_init(struct orange_ucobject * self, char * name) {
         return -1;
     }
 
-    if (orange_hashmap_init(&self->functions, sizeof(struct orange_blob_position), sizeof(struct orange_ucfunction),
-        _cmp_method_name, _hash_method_name) != 0) {
+    if (orange_hashmap_init(&self->functions, sizeof(struct orange_blob_position),
+        sizeof(struct orange_ucfunction),_cmp_method_name, _hash_method_name) != 0) {
         return -1;
     }
 
@@ -295,7 +295,8 @@ int orange_ucobject_call(struct orange_ucobject * self, struct orange_session * 
         goto fail;
     }
 
-    const struct orange_ucfunction * function = orange_hashmap_get_index_value(&self->functions, function_idx, struct orange_ucfunction);
+    const struct orange_ucfunction * function =
+        orange_hashmap_get_index_value(&self->functions, function_idx, struct orange_ucfunction);
 
     uc_value_t * args = NULL;
     if (orange_ucode_blob_field_to_ucv(vm, arg_table, &args) != 0) {

@@ -207,4 +207,6 @@
 
 81. Minor bug fixes. (commit 4486f9f)
 
-82. Added a terminal UI rendering framework for 'orangeconf' utility.
+82. Added a terminal UI rendering framework for 'orangeconf' utility. (commit 6c039ea)
+
+83. Fixed thread safety issue with blob policies in RPC worker threads.

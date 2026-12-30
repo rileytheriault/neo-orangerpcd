@@ -56,10 +56,9 @@ struct orange_rpc_worker {
 
 struct orange_rpc_thread {
     struct list_head list;
-    uint32_t tid;
     struct orange_rpc_worker * worker;
+    uint32_t tid;
     pthread_t pthread;
-    pthread_cond_t thread_shutdown;
 };
 
 #define TASK_LIST_CAPACITY 256
