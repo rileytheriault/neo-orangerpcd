@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_group.h"
+#include "rpc/orange_group.h"
 
 #include <errno.h>
 #include <string.h>

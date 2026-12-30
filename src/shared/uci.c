@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "uci.h"
+#include "shared/uci.h"
 
 #include <uci.h>
 #include <stdlib.h>
@@ -58,7 +58,8 @@ error:
     return -1;
 }
 
-static int _orange_uci_config_to_blob(const struct uci_package * package, const char * config, struct orange_blob * blob, struct orange_session * session) {
+static int _orange_uci_config_to_blob(const struct uci_package * package, const char * config, struct orange_blob * blob,
+                                      struct orange_session /* nullable */  * session) {
     const orange_blob_offset_t package_table = orange_blob_open_table(blob);
     if (package_table == ORANGE_BLOB_INVALID_OFFSET) {
         goto error;
@@ -69,9 +70,11 @@ static int _orange_uci_config_to_blob(const struct uci_package * package, const 
     size_t index = 0;
     struct uci_element * element;
     uci_foreach_element(&package->sections, element) {
-        bool access = false;
-        if (orange_session_access(session, "uci", config, element->name, "r", &access) != 0 || !access) {
-            continue;
+        if (session != NULL) {
+            bool access = false;
+            if (orange_session_access(session, "uci", config, element->name, "r", &access) != 0 || !access) {
+                continue;
+            }
         }
 
         if (_orange_uci_section_to_blob(uci_to_section(element), index, blob) != 0) {
@@ -82,22 +85,21 @@ static int _orange_uci_config_to_blob(const struct uci_package * package, const 
     }
 
     orange_blob_close_table(blob, section_table);
-
     orange_blob_close_table(blob, package_table);
-
     return 0;
-
 error:
     return -1;
 }
 
-int orange_uci_load_config(const char * config, struct orange_blob * blob, struct orange_session * session) {
+int orange_uci_load_config(const char * config, struct orange_blob * blob, struct orange_session /* nullable */ * session) {
     pthread_mutex_lock(&g_uci_lock);
 
-    bool access = false;
-    if (orange_session_access(session, "uci", config, "*", "r", &access) != 0 || !access) {
-        pthread_mutex_unlock(&g_uci_lock);
-        return 1;
+    if (session != NULL) {
+        bool access = false;
+        if (orange_session_access(session, "uci", config, "*", "r", &access) != 0 || !access) {
+            pthread_mutex_unlock(&g_uci_lock);
+            return 1;
+        }
     }
 
     struct uci_context * context = uci_alloc_context();
@@ -161,9 +163,11 @@ int orange_uci_configs(struct orange_blob * blob, struct orange_session * sessio
     for (char ** ptr = configs; *ptr != NULL; ++ptr) {
         const char * config = *ptr;
 
-        bool access = false;
-        if (orange_session_access(session, "uci", config, "*", "r", &access) != 0 || !access) {
-            continue;
+        if (session != NULL) {
+            bool access = false;
+            if (orange_session_access(session, "uci", config, "*", "r", &access) != 0 || !access) {
+                continue;
+            }
         }
 
         if (orange_blob_put_string(blob, config) == NULL) {
@@ -271,14 +275,17 @@ static int _orange_uci_modify_options(struct uci_package * package, struct uci_s
 }
 
 int orange_uci_modify_sections(const char * config_name, const struct orange_blob_field * modified_config, const bool exist_ok,
-    const bool create_if_not_exist, struct orange_session * session) {
+    const bool create_if_not_exist, struct orange_session /* nullable */ * session) {
     pthread_mutex_lock(&g_uci_lock);
 
-    bool access = false;
-    if (orange_session_access(session, "uci", config_name,
-        "*", "w", &access) != 0 || !access) {
-        pthread_mutex_unlock(&g_uci_lock);
-        return 1;
+    bool access;
+    if (session != NULL) {
+        access = false;
+        if (orange_session_access(session, "uci", config_name,
+            "*", "w", &access) != 0 || !access) {
+            pthread_mutex_unlock(&g_uci_lock);
+            return 1;
+        }
     }
 
     struct uci_context * context = uci_alloc_context();
@@ -313,10 +320,12 @@ int orange_uci_modify_sections(const char * config_name, const struct orange_blo
             continue;
         }
 
-        access = false;
-        if (orange_session_access(session, "uci", config_name,
-            modified_section_name, "w", &access) != 0 || !access) {
-            continue;
+        if (session != NULL) {
+            access = false;
+            if (orange_session_access(session, "uci", config_name,
+                modified_section_name, "w", &access) != 0 || !access) {
+                continue;
+            }
         }
 
         // ReSharper disable once CppInitializedValueIsAlwaysRewritten
@@ -430,14 +439,18 @@ static int _orange_uci_delete_options(struct uci_package * package, struct uci_s
     return ret;
 }
 
-int orange_uci_delete_sections(const char * config_name, const struct orange_blob_field * deleted_config, struct orange_session * session) {
+int orange_uci_delete_sections(const char * config_name, const struct orange_blob_field * deleted_config,
+                               struct orange_session /* nullable */ * session) {
     pthread_mutex_lock(&g_uci_lock);
 
-    bool access = false;
-    if (orange_session_access(session, "uci", config_name,
-        "*", "w", &access) != 0 || !access) {
-        pthread_mutex_unlock(&g_uci_lock);
-        return 1;
+    bool access;
+    if (session != NULL) {
+        access = false;
+        if (orange_session_access(session, "uci", config_name,
+            "*", "w", &access) != 0 || !access) {
+            pthread_mutex_unlock(&g_uci_lock);
+            return 1;
+        }
     }
 
     struct uci_context * context = uci_alloc_context();
@@ -469,10 +482,12 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
             continue;
         }
 
-        access = false;
-        if (orange_session_access(session, "uci", config_name,
-            section_name, "w", &access) || !access) {
-            continue;
+        if (session != NULL) {
+            access = false;
+            if (orange_session_access(session, "uci", config_name,
+                section_name, "w", &access) || !access) {
+                continue;
+            }
         }
 
         // ReSharper disable once CppInitializedValueIsAlwaysRewritten
@@ -537,14 +552,16 @@ int orange_uci_delete_sections(const char * config_name, const struct orange_blo
     return ret;
 }
 
-int orange_uci_commit(const char * config_name, const bool overwrite, struct orange_session * session) {
+int orange_uci_commit(const char * config_name, const bool overwrite, struct orange_session /* nullable */ * session) {
     pthread_mutex_lock(&g_uci_lock);
 
-    bool access = false;
-    if (orange_session_access(session, "uci", config_name,
-        "*", "w", &access) != 0 || !access) {
-        pthread_mutex_unlock(&g_uci_lock);
-        return 1;
+    if (session != NULL) {
+        bool access = false;
+        if (orange_session_access(session, "uci", config_name,
+            "*", "w", &access) != 0 || !access) {
+            pthread_mutex_unlock(&g_uci_lock);
+            return 1;
+        }
     }
 
     struct uci_context * context = uci_alloc_context();

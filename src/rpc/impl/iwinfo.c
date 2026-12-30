@@ -11,7 +11,7 @@
 #include <iwinfo.h>
 #include <pthread.h>
 
-#include "shared/iwinfo.h"
+#include "../../../include/shared/iwinfo.h"
 #include "orange_rpc_impl.h"
 #include "crypto/sha256.h"
 

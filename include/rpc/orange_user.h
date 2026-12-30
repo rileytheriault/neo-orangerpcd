@@ -60,6 +60,8 @@ int orange_user_add_groups(struct orange_user * self, const struct orange_hashma
 int orange_user_add_acl(struct orange_user * self, const char * acl, const char * acl_directory);
 int orange_user_add_totp(struct orange_user * self, const char * totp_secret, uint32_t time_step);
 
+int orange_user_set_allow_login(struct orange_user * self, bool allow_login);
+
 #define orange_user_for_each_acl(user, var) avl_for_each_element(&(user)->acl_lists, var, avl)
 
 #endif

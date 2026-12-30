@@ -29,9 +29,9 @@
 
 #include "blobpack/orange_blob.h"
 
-#include "orange_acl.h"
-#include "orange_session.h"
-#include "orange_group.h"
+#include "rpc/orange_acl.h"
+#include "rpc/orange_session.h"
+#include "rpc/orange_group.h"
 
 #include "utils/string.h"
 #include "internal.h"

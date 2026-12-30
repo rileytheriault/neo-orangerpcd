@@ -18,7 +18,7 @@
 #include <syslog.h>
 #include <pthread.h>
 
-extern int orange_debug_level;
+extern int g_orange_debug_level;
 
 extern pthread_mutex_t g_console_mutex;
 

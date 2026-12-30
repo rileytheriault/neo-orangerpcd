@@ -7,7 +7,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(VERSION "${PROJECT_VERSION}")
 set(SOCKET_PATH "/var/run/orangerpcd/orangerpcd.sock")
 
-option(BUILD_TUI "Build with terminal UI library and 'orangeconf' executable" OFF)
+option(BUILD_TUI "Build with terminal UI library and 'orangeconf' executable" ON)
 
 option(WITH_LUA "Include lua plugin support" ON)
 option(WITH_UCODE "Include ucode plugin support" ON)

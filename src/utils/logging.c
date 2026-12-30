@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "internal.h"
+#include "logging.h"
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include <time.h>
@@ -12,6 +12,8 @@
 #include <inttypes.h>
 
 #include <pthread.h>
+
+int g_orange_debug_level = 0;
 
 pthread_mutex_t g_console_mutex = PTHREAD_MUTEX_INITIALIZER;
 

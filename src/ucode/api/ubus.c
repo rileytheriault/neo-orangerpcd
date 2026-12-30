@@ -8,7 +8,7 @@
 #ifdef ORANGE_WITH_UBUS
 
 
-#include "shared/ubus.h"
+#include "../../../include/shared/ubus.h"
 
 #include <libubus.h>
 #include <libubox/blobmsg_json.h>

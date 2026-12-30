@@ -22,7 +22,7 @@
 	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "orange_user.h"
+#include "rpc/orange_user.h"
 
 #include <pwd.h>
 #include <errno.h>
@@ -32,13 +32,14 @@
 #include <pthread.h>
 #include <unistd.h>
 
-#include "orange_acl.h"
-#include "orange_group.h"
+#include "rpc/orange_acl.h"
+#include "rpc/orange_group.h"
 
 #include "utils/encoding/base32.h"
 #include "utils/string.h"
 #include "internal.h"
 #include "crypto/sha256.h"
+#include "../../include/shared/uci.h"
 
 static int _get_groups(struct orange_user * self) {
 	const long sysconf_size = sysconf(_SC_GETPW_R_SIZE_MAX);
@@ -269,4 +270,29 @@ int orange_user_add_totp(struct orange_user * self, const char * totp_secret, co
 	}
 	pthread_mutex_unlock(&self->lock);
 	return 0;
+}
+
+int orange_user_set_allow_login(struct orange_user * self, const bool allow_login) {
+	struct orange_blob blob = { 0 };
+	if (orange_blob_init(&blob, 0) != 0) {
+		return -1;
+	}
+	pthread_mutex_lock(&self->lock);
+	const orange_blob_offset_t config_table = orange_blob_open_table(&blob);
+	orange_blob_put_string(&blob, self->username.ptr);
+	const orange_blob_offset_t section_table = orange_blob_open_table(&blob);
+	orange_blob_put_string(&blob, "allow_login");
+	orange_blob_put_string(&blob, allow_login ? "1" : "0");
+	orange_blob_close_table(&blob, section_table);
+	orange_blob_close_table(&blob, config_table);
+	const int ret = orange_uci_modify_sections(ORANGE_CONFIG_NAME,
+		orange_blob_offset_to_field(&blob, config_table),
+		true, true, NULL);
+	orange_blob_free(&blob);
+	if (ret == 0) {
+		orange_uci_commit(ORANGE_CONFIG_NAME, false, NULL);
+		self->allow_login = true;
+	}
+	pthread_mutex_unlock(&self->lock);
+	return ret;
 }

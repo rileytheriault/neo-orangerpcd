@@ -6,7 +6,7 @@
 #include "orange.h"
 
 #include "orange_rpc_impl.h"
-#include "shared/uci.h"
+#include "../../../include/shared/uci.h"
 #include "utils/encoding/base32.h"
 #include "utils/build.h"
 #include "crypto/sha256.h"

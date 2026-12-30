@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_rpc_worker.h"
+#include "rpc/orange_rpc_worker.h"
 
 #include <errno.h>
 // ReSharper disable once CppUnusedIncludeDirective
@@ -202,7 +202,7 @@ static void * _orange_rpc_thread(void * _thread) {
                     continue;
                 }
 
-                if (orange_debug_level >= ORANGE_DBG_TRACE) {
+                if (g_orange_debug_level >= ORANGE_DBG_TRACE) {
                     char * json = NULL;
                     size_t json_length = 0;
                     if (orange_blob_field_to_formatted_json(orange_blob_field_first_child(

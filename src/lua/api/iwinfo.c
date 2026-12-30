@@ -12,7 +12,7 @@
 #include <iwinfo.h>
 #include <lauxlib.h>
 
-#include "shared/iwinfo.h"
+#include "../../../include/shared/iwinfo.h"
 
 #include "lua/orange_lua.h"
 #include "internal.h"

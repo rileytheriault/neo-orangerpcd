@@ -2,7 +2,7 @@
 // Created by riley on 10/25/26.
 //
 
-#include "json_rpc.h"
+#include "rpc/json_rpc.h"
 
 #include "stdarg.h"
 

@@ -4,7 +4,7 @@
 //
 
 #include "uci.h"
-#include "shared/uci.h"
+#include "../../../include/shared/uci.h"
 
 #include <ucode/lib.h>
 

@@ -23,7 +23,7 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#include "orange.h"
+#include "rpc/orange.h"
 
 #include <glob.h>
 // ReSharper disable once CppUnusedIncludeDirective
@@ -37,14 +37,16 @@
 
 #include "config.h"
 
-#include "json_rpc.h"
-#include "orange_user.h"
-#include "orange_group.h"
-#include "orange_rpc_worker.h"
+#include "rpc/json_rpc.h"
+#include "rpc/orange_user.h"
+#include "rpc/orange_group.h"
+#include "rpc/orange_rpc_worker.h"
 
 #include "utils/string.h"
 #include "utils/random.h"
+#include "shared/unix.h"
 #include "internal.h"
+
 #include "crypto/md5.h"
 #include "crypto/totp.h"
 #include "crypto/crypto.h"
@@ -83,11 +85,13 @@ static int _orange_load_user(struct orange * self, const struct uci_section * se
 
 	if (user->allow_login) {
 		size_t lockout_idx = 0;
-		if (orange_hashmap_emplace(&self->authentication_state.lockouts, &username_string, NULL, &lockout_idx) != 0) {
+		if (orange_hashmap_emplace(&self->authentication_state.lockouts,
+			&username_string, NULL, &lockout_idx) != 0) {
 			ERROR("Failed to add lockout to hashmap!\n");
 			goto fail_user;
 		}
-		struct orange_lockout * lockout = orange_hashmap_get_index_value(&self->authentication_state.lockouts, lockout_idx, struct orange_lockout);
+		struct orange_lockout * lockout = orange_hashmap_get_index_value(&self->authentication_state.lockouts,
+			lockout_idx, struct orange_lockout);
 		lockout->failed_attempts = 0;
 		lockout->lockout_count = 0;
 		lockout->lockout_until = 0;
@@ -205,159 +209,14 @@ static void _prune_sessions(struct orange * self) {
 		}
 	}
 }
-
-static int _get_password_hash(const char * username, const char * shadow_file_path, char ** out_hash, enum orange_shadow_hash_type /* nullable */ * out_type) {
-	struct stat st = { 0 };
-	if (stat(shadow_file_path, &st) != 0) {
-		ERROR("Failed to get permissions for shadow file: %s!\n", shadow_file_path);
-		return -1;
-	}
-
-	if ((st.st_mode & 0777) != 0600) {
-		ERROR("Shadow file %s must have 0600 permissions! Not loading!\n", shadow_file_path);
-		return 0;
-	}
-
-	FILE * shadow_file = fopen(shadow_file_path, "r");
-	if (shadow_file == NULL) {
-		ERROR("Failed to load shadow file from %s\n", shadow_file_path);
-		return -1;
-	}
-
-	char line[2048];
+static int _orange_get_salt(const struct orange * self, const char * username, char * salt,
+							const uint32_t salt_buf_size, orange_unix_hash_type_t * hash_type) {
 	char * hash = NULL;
-
-	sha256_explicit_bzero(line, sizeof(line));
-
-	while (fgets(line, sizeof(line), shadow_file) != NULL) {
-		line[strcspn(line, "\r\n")] = '\0';
-
-		char * line_copy = strdup(line);
-		if (line_copy == NULL) {
-			ERROR("Failed to strdup line!\n");
-			break;
-		}
-
-		char * save_ptr = NULL;
-		const char * current_user = strtok_r(line_copy, ":", &save_ptr);
-
-		if (current_user != NULL && strcmp(current_user, username) == 0) {
-			const char * hash_token = strtok_r(NULL, ":", &save_ptr);
-			if (hash_token != NULL && hash == NULL) {
-				hash = strdup(hash_token);
-			}
-		}
-
-		sha256_explicit_bzero(line_copy, strlen(line_copy));
-		free(line_copy);
-	}
-
-	fclose(shadow_file);
-	sha256_explicit_bzero(line, sizeof(line));
-
-	if (hash == NULL) {
-		ERROR("Failed to fetch password hash for user %s from %s!\n", username, shadow_file_path);
-		return -1;
-	}
-
-	int ret = -1;
-	const size_t hash_len = strlen(hash);
-	if (hash_len < 3) {
-		sha256_explicit_bzero(hash, strlen(hash));
-		free(hash);
-		hash = line;
-		ret = 1;
-	}
-
-	if (crypto_memcmp(hash, "$1$", 3) == 0) {
-		if (out_type != NULL) {
-			*out_type = ORANGE_SHADOW_HASH_TYPE_MD5CRYPT;
-		}
-		ret = 0;
-	}
-
-	if (crypto_memcmp(hash, "$5$", 3) == 0) {
-		if (out_type != NULL) {
-			*out_type = ORANGE_SHADOW_HASH_TYPE_SHA256CRYPT;
-		}
-		ret = 0;
-	}
-
-	if (crypto_memcmp(hash, "$6$", 3) == 0) {
-		if (out_type != NULL) {
-			*out_type = ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT;
-		}
-		ret = 0;
-	}
-
-	if (ret == 0) {
-		*out_hash = hash;
-	}
-
-	if (ret < 0) {
-		sha256_explicit_bzero(hash, strlen(hash));
-		free(hash);
-	}
-
-	return ret;
-}
-
-static int _get_hash_salt(const char * hash, char * salt_buffer, const size_t salt_buffer_size) {
-	if (hash == NULL || salt_buffer == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
-	if (strncmp(hash, "$1$", 3) != 0 && strncmp(hash, "$5$", 3) != 0 && strncmp(hash, "$6$", 3) != 0) {
-		ERROR("Password hash not in Unix md5crypt, sha256crypt or sha512crypt format (missing $1$, $5$ or $6$)!\n");
-		return -1;
-	}
-
-	const char * last_dollar = strrchr(hash, '$');
-	if (last_dollar == NULL) {
-		ERROR("Last dollar sign not found in hash!\n");
-		return -1;
-	}
-
-	const char * second_last_dollar = NULL;
-	for (const char * p = last_dollar - 1; p >= hash; --p) {
-		if (*p == '$') {
-			second_last_dollar = p;
-			break;
-		}
-	}
-
-	if (second_last_dollar == NULL) {
-		ERROR("Second last dollar sign not found in hash!\n");
-		return -1;
-	}
-
-	const char * salt_start = second_last_dollar + 1;
-	const size_t salt_length = (size_t)(last_dollar - salt_start);
-
-	if (salt_length >= salt_buffer_size) {
-		ERROR("Salt length of %zu characters larger than output buffer size of %zu characters!\n", salt_length, salt_buffer_size);
-		return -1;
-	}
-
-	memcpy(salt_buffer, salt_start, salt_length);
-	salt_buffer[salt_length] = '\0';
-
-	return 0;
-}
-
-static int _orange_get_salt(const struct orange * self, const char * username, char * salt, const uint32_t salt_buf_size, enum orange_shadow_hash_type * hash_type) {
-	if (self == NULL || username == NULL || salt == NULL || salt_buf_size == 0) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
-	char * hash = NULL;
-	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, hash_type) != 0) {
+	if (orange_unix_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, hash_type) != 0) {
 		ERROR("Failed to get password hash for user: %s\n", username);
 		return -1;
 	}
-	const int result = _get_hash_salt(hash, salt, salt_buf_size);
+	const int result = orange_unix_get_hash_salt(hash, salt, salt_buf_size);
 
 	sha256_explicit_bzero(hash, strlen(hash));
 	free(hash);
@@ -369,7 +228,8 @@ static uint64_t _orange_connection_hash(const char * username, const uint64_t pe
 	return noncryptographic_hash(username, strlen(username)) ^ peer_id;
 }
 
-static int _orange_create_challenge(struct orange * self, const char * username, const uint64_t peer_id, struct orange_challenge ** new_challenge) {
+static int _orange_create_challenge(struct orange * self, const char * username,
+									const uint64_t peer_id, struct orange_challenge ** new_challenge) {
 	struct orange_hashmap * challenges = &self->authentication_state.challenges;
 
 	if (challenges->size >= ORANGE_MAX_PENDING_CHALLENGES) {
@@ -388,8 +248,10 @@ static int _orange_create_challenge(struct orange * self, const char * username,
 		pthread_mutex_unlock(&self->lock);
 		return -1;
 	}
-	struct orange_challenge * challenge = orange_hashmap_get_index_value(challenges, challenge_idx, struct orange_challenge);
-	if (generate_random_hex(challenge->server_challenge, 32, sizeof(challenge->server_challenge)) != 0) {
+	struct orange_challenge * challenge = orange_hashmap_get_index_value(challenges,
+		challenge_idx, struct orange_challenge);
+	if (generate_random_hex(challenge->server_challenge, ORANGE_SERVER_CHALLENGE_LENGTH / 2,
+		sizeof(challenge->server_challenge)) != 0) {
 		ERROR("Failed to generate server challenge!\n");
 
 		orange_hashmap_remove_index(challenges, challenge_idx);
@@ -405,7 +267,8 @@ static int _orange_create_challenge(struct orange * self, const char * username,
 	return 0;
 }
 
-static int _orange_get_challenge(struct orange * self, const uint64_t challenge_id, struct orange_challenge ** challenge_out, size_t * idx_out) {
+static int _orange_get_challenge(struct orange * self, const uint64_t challenge_id,
+								 struct orange_challenge ** challenge_out, size_t * idx_out) {
 	struct orange_hashmap * challenges = &self->authentication_state.challenges;
 
 	size_t challenge_idx = 0;
@@ -433,22 +296,15 @@ static int _orange_get_challenge(struct orange * self, const uint64_t challenge_
 }
 
 static int _try_auth_hmac_sha256(const char * username, const char * client_response, const char * client_challenge,
-	const char * server_challenge, bool * auth_success, char * server_response, const size_t server_response_buf_size) {
-
-	if (username == NULL || client_response == NULL || client_challenge == NULL || server_challenge == NULL
-		|| auth_success == NULL || server_response == NULL) {
-
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
+								 const char * server_challenge, bool * auth_success, char * server_response,
+								 const size_t server_response_buf_size) {
 	if (server_response_buf_size < SHA256_HASH_SIZE * 2 + 1) {
 		ERROR("Server response buffer too small!\n");
 		return -1;
 	}
 
 	char * hash = NULL;
-	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, NULL) != 0) {
+	if (orange_unix_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, NULL) != 0) {
 		ERROR("Failed to fetch password hash for user %s from %s!\n", username, ORANGE_SHADOW_FILE);
 		return -1;
 	}
@@ -490,14 +346,9 @@ static int _try_auth_hmac_sha256(const char * username, const char * client_resp
 
 #if ORANGE_ALLOW_MD5_AUTHENTICATION
 static int _try_auth_md5(const char * username, const char * client_response, const char * client_challenge,
-	const char * server_challenge, bool * auth_success) {
-	if (username == NULL || client_response == NULL || client_challenge == NULL || server_challenge == NULL || auth_success == NULL) {
-		ERROR("Param is null!\n");
-		return -1;
-	}
-
+						 const char * server_challenge, bool * auth_success) {
 	char * hash = NULL;
-	if (_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, NULL) != 0) {
+	if (orange_unix_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, NULL) != 0) {
 		ERROR("Failed to fetch password hash for user %s from %s!\n", username, ORANGE_SHADOW_FILE);
 		return -1;
 	}
@@ -620,7 +471,7 @@ static int _fake_try_auth(const uint8_t * username_digest, const char * client_r
 	}
 
 	char * hash = NULL;
-	if (_get_password_hash("nobody", ORANGE_SHADOW_FILE, &hash, NULL) == 0) {
+	if (orange_unix_get_password_hash("nobody", ORANGE_SHADOW_FILE, &hash, NULL) == 0) {
 		sha256_explicit_bzero(hash, strlen(hash));
 		free(hash);
 	}
@@ -694,14 +545,14 @@ static int _fake_try_auth(const uint8_t * username_digest, const char * client_r
 	return 0;
 }
 
-static bool _cmp_string(const void * left, const void * right) {
+static bool cmp_string(const void * left, const void * right) {
 	const struct orange_string * left_str = (const struct orange_string *)(left);
 	const struct orange_string * right_str = (const struct orange_string *)(right);
 
 	return strcmp(left_str->ptr, right_str->ptr) == 0;
 }
 
-static uint64_t _hash_string(const void * key) {
+static uint64_t hash_string(const void * key) {
 	const struct orange_string * key_str = (struct orange_string *)(key);
 	return noncryptographic_hash(key_str->ptr, key_str->len);
 }
@@ -751,22 +602,26 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 
 	self->num_threads = config->num_threads;
 
-	if (orange_hashmap_init(&self->users, sizeof(struct orange_string), sizeof(struct orange_user), _cmp_string, _hash_string) != 0) {
+	if (orange_hashmap_init(&self->users, sizeof(struct orange_string),
+		sizeof(struct orange_user), cmp_string, hash_string) != 0) {
 		ERROR("Failed to create new user map!\n");
 		goto fail_acl_path;
 	}
 
-	if (orange_hashmap_init(&self->groups, sizeof(struct orange_group_id), sizeof(struct orange_group), _cmp_group_id, _hash_group_id) != 0) {
+	if (orange_hashmap_init(&self->groups, sizeof(struct orange_group_id),
+		sizeof(struct orange_group), _cmp_group_id, _hash_group_id) != 0) {
 		ERROR("Failed to create new group map!\n");
 		goto fail_users_map;
 	}
 
-	if (orange_hashmap_init(&self->sessions, sizeof(struct orange_string), sizeof(struct orange_session), _cmp_string, _hash_string) != 0) {
+	if (orange_hashmap_init(&self->sessions, sizeof(struct orange_string),
+		sizeof(struct orange_session), cmp_string, hash_string) != 0) {
 		ERROR("Failed to create new session map!\n");
 		goto fail_group_map;
 	}
 
-	if (generate_random_bytes(self->authentication_state.server_seed, sizeof(self->authentication_state.server_seed)) != 0) {
+	if (generate_random_bytes(self->authentication_state.server_seed,
+		sizeof(self->authentication_state.server_seed)) != 0) {
 		ERROR("Failed to generate server seed!\n");
 		goto fail_session_map;
 	}
@@ -778,7 +633,7 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 	}
 
 	if (orange_hashmap_init(&self->authentication_state.lockouts, sizeof(struct orange_string),
-		sizeof(struct orange_lockout), _cmp_string, _hash_string) != 0) {
+		sizeof(struct orange_lockout), cmp_string, hash_string) != 0) {
 		ERROR("Failed to create new lockout hashmap!\n");
 		goto fail_challenge_map;
 	}
@@ -896,7 +751,7 @@ struct orange_group * orange_get_group(struct orange * self, const gid_t gid) {
 
 int orange_challenge(struct orange * self, const char * username, const uint64_t peer_id, struct orange_blob * blob) {
 	char salt[32] = { 0 };
-	enum orange_shadow_hash_type hash_type = 0;
+	orange_unix_hash_type_t hash_type = 0;
 
 	const size_t username_len = strlen(username);
 
@@ -920,17 +775,17 @@ int orange_challenge(struct orange * self, const char * username, const uint64_t
 		size_t salt_len;
 		switch (digest[0] % 3) {
 			case 0: {
-				hash_type_str = "md5crypt";
+				hash_type_str = orange_unix_hash_type_to_string(ORANGE_UNIX_HASH_TYPE_MD5CRYPT);
 				salt_len = 8;
 				break;
 			}
 			case 1: {
-				hash_type_str = "sha512crypt";
+				hash_type_str = orange_unix_hash_type_to_string(ORANGE_UNIX_HASH_TYPE_SHA512CRYPT);
 				salt_len = 16;
 				break;
 			}
 			default: {
-				hash_type_str = "sha256crypt";
+				hash_type_str = orange_unix_hash_type_to_string(ORANGE_UNIX_HASH_TYPE_SHA256CRYPT);
 				salt_len = 16;
 				break;
 			}
@@ -986,16 +841,7 @@ int orange_challenge(struct orange * self, const char * username, const uint64_t
 	orange_blob_put_string(blob, salt);
 	sha256_explicit_bzero(salt, sizeof(salt));
 	orange_blob_put_string(blob, "hash_type");
-
-	if (hash_type == ORANGE_SHADOW_HASH_TYPE_MD5CRYPT) {
-		orange_blob_put_string(blob, "md5crypt");
-	} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA256CRYPT) {
-		orange_blob_put_string(blob, "sha256crypt");
-	} else if (hash_type == ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT) {
-		orange_blob_put_string(blob, "sha512crypt");
-	} else {
-		orange_blob_put_string(blob, "unknown");
-	}
+	orange_blob_put_string(blob, orange_unix_hash_type_to_string(hash_type));
 
 	orange_blob_close_table(blob, challenge_result_table);
 

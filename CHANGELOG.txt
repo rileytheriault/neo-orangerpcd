@@ -205,4 +205,6 @@
 
 80. Code quality improvements and bug fixes. (commit 93782bd)
 
-81. Minor bug fixes.
+81. Minor bug fixes. (commit 4486f9f)
+
+82. Added a terminal UI rendering framework for 'orangeconf' utility.

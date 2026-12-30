@@ -10,7 +10,7 @@
 #include <dirent.h>
 #include <iwinfo.h>
 
-#include "shared/iwinfo.h"
+#include "../../../include/shared/iwinfo.h"
 
 #include <ucode/lib.h>
 

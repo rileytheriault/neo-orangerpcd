@@ -34,7 +34,7 @@
 #if defined(ORANGE_LOGGING_ENABLED) && ORANGE_LOGGING_ENABLED
 #define TRACE(...) \
 	do { \
-		if (orange_debug_level >= ORANGE_DBG_TRACE) { \
+		if (g_orange_debug_level >= ORANGE_DBG_TRACE) { \
 			orange_log_verbose(stdout, __FILE_NAME__, __FUNCTION__, __LINE__, "TRACE", __VA_ARGS__); \
 			orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
@@ -42,7 +42,7 @@
 
 #define DEBUG(...) \
 	do { \
-		if (orange_debug_level >= ORANGE_DBG_DEBUG) { \
+		if (g_orange_debug_level >= ORANGE_DBG_DEBUG) { \
 			orange_log_verbose(stdout, __FILE_NAME__, __FUNCTION__, __LINE__, "DEBUG", __VA_ARGS__); \
 			orange_syslog_verbose(LOG_DEBUG, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
@@ -50,7 +50,7 @@
 
 #define INFO(...) \
 	do { \
-		if (orange_debug_level >= ORANGE_DBG_INFO) { \
+		if (g_orange_debug_level >= ORANGE_DBG_INFO) { \
 			orange_log_verbose(stdout, __FILE_NAME__, __FUNCTION__, __LINE__, "INFO", __VA_ARGS__); \
 			orange_syslog_verbose(LOG_INFO, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
@@ -58,7 +58,7 @@
 
 #define ERROR(...) \
 	do { \
-		if (orange_debug_level >= ORANGE_DBG_IMPORTANT) { \
+		if (g_orange_debug_level >= ORANGE_DBG_IMPORTANT) { \
 			orange_log_verbose(stderr, __FILE_NAME__, __FUNCTION__, __LINE__, "ERROR", __VA_ARGS__); \
 			orange_syslog_verbose(LOG_ERR, __FILE_NAME__, __FUNCTION__, __LINE__, __VA_ARGS__); \
 		} \
@@ -66,7 +66,7 @@
 
 #define LOG(...) \
 	do { \
-		if (orange_debug_level >= ORANGE_DBG_IMPORTANT) { \
+		if (g_orange_debug_level >= ORANGE_DBG_IMPORTANT) { \
 			orange_log(stdout, __FUNCTION__, "LOG", __VA_ARGS__); \
 			syslog(LOG_NOTICE, __FUNCTION__, __VA_ARGS__); \
 		} \

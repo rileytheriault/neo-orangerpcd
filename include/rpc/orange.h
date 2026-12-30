@@ -29,14 +29,13 @@
 #include <grp.h>
 #include <pthread.h>
 
+#include "config.h"
 #include "orange_rpc_worker.h"
 #include "blobpack/orange_blob.h"
 #include "websocket/orange_server.h"
 
-#define ORANGE_SERVER_CHALLENGE_LENGTH 64
-
 struct orange_challenge {
-	char server_challenge[72];
+	char server_challenge[ORANGE_SERVER_CHALLENGE_LENGTH + sizeof(uint64_t)];
 	uint64_t timestamp;
 };
 
@@ -70,12 +69,6 @@ struct orange_rpc_config {
 	const char * plugin_path;
 	const char * acl_path;
 	size_t num_threads;
-};
-
-enum orange_shadow_hash_type {
-	ORANGE_SHADOW_HASH_TYPE_MD5CRYPT = 0,
-	ORANGE_SHADOW_HASH_TYPE_SHA256CRYPT = 1,
-	ORANGE_SHADOW_HASH_TYPE_SHA512CRYPT = 2
 };
 
 struct orange * orange_new(const struct orange_rpc_config * config);

@@ -7,15 +7,13 @@
 #include <getopt.h>
 
 #include "orange_usock_client.h"
-#include "orange_usock_client_logging.h"
+#include "client_logging.h"
 #include "blobpack/orange_blob.h"
 #include "blobpack/orange_blob_policy.h"
 #include "blobpack/orange_blob_json_dec.h"
 #include "blobpack/orange_blob_json_enc.h"
 
 static const char default_socket_path[] = ORANGE_SOCKET_PATH;
-
-int orange_debug_level = 0;
 
 static size_t indent = 2;
 static bool raw_mode = false;
@@ -54,7 +52,7 @@ static void print_usage(const char * executable_name) {
         "\n", executable_name,
         default_socket_path,
         indent,
-        orange_debug_level);
+        g_orange_debug_level);
 }
 
 struct orange_cli_method {
@@ -214,7 +212,7 @@ int main(int argc, char ** argv) {
             }
             case 'r': {
                 raw_mode = true;
-                orange_debug_level = -1;
+                g_orange_debug_level = -1;
                 break;
             }
             case 'V': {
@@ -223,11 +221,11 @@ int main(int argc, char ** argv) {
                 return 0;
             }
             case 'v': {
-                orange_debug_level++;
+                g_orange_debug_level++;
                 break;
             }
             case 'q': {
-                orange_debug_level = -1;
+                g_orange_debug_level = -1;
                 break;
             }
             case 'h': {

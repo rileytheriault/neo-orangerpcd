@@ -6,6 +6,13 @@
 #ifndef ORANGERPCD_CONFIG_H
 #define ORANGERPCD_CONFIG_H
 
+static const char default_listen_proto[] = "ws";
+static const char default_listen_ip[] = "192.168.1.1";
+static const unsigned int default_listen_port = 80;
+
+static const char default_acl_dir[] = "/usr/share/orange/acl.d/";
+static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
+
 /* ===================
  * UCI
  * =================== */
@@ -70,6 +77,7 @@
 
 #define ORANGE_MAX_LIST_FILTER_LENGTH 128
 
+#define ORANGE_SERVER_CHALLENGE_LENGTH 64
 #define ORANGE_SESSION_ID_LENGTH 64
 
 /* ===================

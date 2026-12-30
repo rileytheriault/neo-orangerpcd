@@ -12,7 +12,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-#include "orange_usock_client_logging.h"
+#include "client_logging.h"
 
 int orange_usock_client_connect(struct orange_usock_client * self, const char * socket_path) {
     char errbuf[256];

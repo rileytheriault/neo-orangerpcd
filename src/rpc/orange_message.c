@@ -23,7 +23,7 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#include "orange_message.h"
+#include "rpc/orange_message.h"
 
 #include "internal.h"
 

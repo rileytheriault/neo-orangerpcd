@@ -7,7 +7,7 @@
 
 #ifdef ORANGE_WITH_UBUS
 
-#include "shared/ubus.h"
+#include "../../../include/shared/ubus.h"
 
 #include <lauxlib.h>
 

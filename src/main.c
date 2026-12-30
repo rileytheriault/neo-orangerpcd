@@ -44,13 +44,6 @@
 #include "utils/platform/dl_stubs.h"
 #endif
 
-static const char default_listen_proto[] = "ws";
-static const char default_listen_ip[] = "192.168.1.1";
-static const unsigned int default_listen_port = 80;
-
-static const char default_acl_dir[] = "/usr/share/orange/acl.d/";
-static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
-
 static const char default_socket_path[] = ORANGE_SOCKET_PATH;
 
 static const size_t default_num_workers = 3;
@@ -59,8 +52,6 @@ static const size_t max_num_workers = 50;
 
 static pthread_mutex_t runlock;
 static pthread_cond_t runcond;
-
-int orange_debug_level = 0;
 
 static void handle_sigint(int sig) {
 	DEBUG("Interrupted!\n");
@@ -109,7 +100,7 @@ static void print_usage(const char * executable_name) {
 		default_listen_proto, default_listen_ip, default_listen_port,
 		default_socket_path,
 		default_num_workers, min_num_workers, max_num_workers,
-		orange_debug_level);
+		g_orange_debug_level);
 }
 
 static bool check_proto(const char * proto) {
@@ -245,11 +236,11 @@ int main(const int argc, char ** argv) {
 				return 0;
 			}
 			case 'v': {
-				orange_debug_level++;
+				g_orange_debug_level++;
 				break;
 			}
 			case 'q': {
-				orange_debug_level = -1;
+				g_orange_debug_level = -1;
 				break;
 			}
 			case 'h': {

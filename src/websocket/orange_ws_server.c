@@ -735,9 +735,9 @@ static int _find_interface_from_ip(const char * ip, char * ifname_buf, const siz
 static int _websocket_listen(const orange_server_t server, const struct orange_server_config * config) {
 	struct orange_srv_ws * self = container_of(server, struct orange_srv_ws, api);
 
-	if (orange_debug_level == ORANGE_DBG_QUIET) {
+	if (g_orange_debug_level == ORANGE_DBG_QUIET) {
 		lws_set_log_level(0, NULL);
-	} else if (orange_debug_level == ORANGE_DBG_IMPORTANT) {
+	} else if (g_orange_debug_level == ORANGE_DBG_IMPORTANT) {
 		lws_set_log_level(LLL_ERR, NULL);
 	}
 

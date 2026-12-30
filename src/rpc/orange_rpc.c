@@ -23,7 +23,7 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#include "orange_rpc.h"
+#include "rpc/orange_rpc.h"
 
 #include <unistd.h>
 #include <pthread.h>
@@ -31,8 +31,8 @@
 
 #include "config.h"
 
-#include "orange.h"
-#include "json_rpc.h"
+#include "rpc/orange.h"
+#include "rpc/json_rpc.h"
 
 #include "internal.h"
 #include "crypto/md5.h"
@@ -212,7 +212,7 @@ static int _rpcmsg_parse_logout(const struct orange_blob_field * params, const c
 
 static int _orange_rpc_process_request(const struct orange_rpc * self, struct orange_message * incoming_message,
 	struct orange_jsonrpc_response ** outgoing_response, struct orange_srv_ws_client * client) {
-	if (orange_debug_level >= ORANGE_DBG_TRACE) {
+	if (g_orange_debug_level >= ORANGE_DBG_TRACE) {
 		char * json = NULL;
 		size_t json_length = 0;
 		if (orange_blob_field_to_formatted_json(
@@ -343,7 +343,7 @@ static int _orange_rpc_serve_client_callback(void * _self, struct orange_srv_ws_
 			return -1;
 		}
 
-		if (orange_debug_level >= ORANGE_DBG_TRACE) {
+		if (g_orange_debug_level >= ORANGE_DBG_TRACE) {
 			char * json = NULL;
 			size_t json_length = 0;
 			if (orange_blob_field_to_json(
