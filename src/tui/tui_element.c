@@ -587,6 +587,7 @@ int tui_option_bar_resize(struct tui_element * elem, const int parent_row, const
     struct tui_option_bar * opt_bar = tui_element_to_option_bar(elem);
     const int max_width = (int)((float)(elem->parent->size.width) * opt_bar->max_width_percent);
     opt_bar->max_width = max_width;
+    opt_bar->parent_col = parent_col;
     tui_element_set_rel_pos(elem, parent_row, parent_col);
     tui_option_bar_resize_children(opt_bar);
     return 1;
@@ -602,16 +603,18 @@ void tui_option_bar_resize_children(struct tui_option_bar * elem) {
     }
     int width = 0;
     list_for_each_entry(opt, &elem->children, e.list) {
+        if (tui_element_is_hidden(&elem->e)) {
+            continue;
+        }
         opt->e.on_resize(&opt->e, max_inner_width, 0);
-        width += opt->e.size.width + 1;
-        if (width > elem->max_width) {
-            width = elem->max_width;
+        if (width + opt->e.size.width + 1 > elem->max_width) {
             break;
         }
+        width += opt->e.size.width + 1;
     }
     tui_element_set_size(&elem->e, 1, width);
     const int pad = (elem->e.parent->size.width - width) / 2;
-    elem->e.origin.col += pad;
+    elem->e.origin.col = elem->e.parent->origin.col + elem->parent_col + pad;
     int cur_col = 0;
     list_for_each_entry(opt, &elem->children, e.list) {
         if (tui_element_is_hidden(&opt->e)) {
@@ -628,32 +631,41 @@ void tui_option_bar_resize_children(struct tui_option_bar * elem) {
 }
 
 void tui_option_bar_highlight_next(struct tui_option_bar * elem) {
-    if (elem->highlighted == NULL) {
+    if (elem == NULL || elem->highlighted == NULL) {
+        return;
+    }
+    if (list_empty(&elem->children)) {
         return;
     }
     tui_element_set_highlighted(&elem->highlighted->e, false);
     if (elem->highlighted->e.list.next == &elem->children) {
         elem->highlighted = list_first_entry(&elem->children, struct tui_option_bar_option, e.list);
+        if (tui_element_is_hidden(&elem->highlighted->e)) {
+            struct tui_option_bar_option * item;
+            list_for_each_entry(item, &elem->children, e.list) {
+                tui_element_set_hidden(&item->e, false);
+            }
+            tui_option_bar_resize_children(elem);
+        }
     } else {
         elem->highlighted = list_entry(elem->highlighted->e.list.next, struct tui_option_bar_option, e.list);
-    }
-    if (!tui_element_is_visible(&elem->highlighted->e)) {
-        struct tui_option_bar_option * item = elem->highlighted;
-        struct list_head * cur = &elem->highlighted->e.list;
-        int cur_col = 0;
-        for (; cur != &elem->highlighted->e.list; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
-            item->e.on_resize(&item->e, 0, cur_col);
-            cur_col += item->e.size.width;
-            if (cur_col > elem->e.size.width) {
-                tui_element_set_hidden(&item->e, true);
-                break;
+        if (!tui_element_is_visible(&elem->highlighted->e)) {
+            struct tui_option_bar_option * item = elem->highlighted;
+            struct list_head * cur = &item->e.list;
+            int cur_col = 0;
+            for (; cur != &elem->children; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
+                cur_col += item->e.size.width + 1;
+                if (cur_col > elem->max_width) {
+                    tui_element_set_hidden(&item->e, true);
+                    break;
+                }
+                tui_element_set_hidden(&item->e, false);
             }
-            tui_element_set_hidden(&item->e, false);
+            for (; cur != &elem->children; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
+                tui_element_set_hidden(&item->e, true);
+            }
+            tui_option_bar_resize_children(elem);
         }
-        for (; cur != &elem->highlighted->e.list; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
-            tui_element_set_hidden(&item->e, true);
-        }
-        tui_option_bar_resize_children(elem);
     }
     tui_element_set_highlighted(&elem->highlighted->e, true);
 }
@@ -662,29 +674,35 @@ void tui_option_bar_highlight_prev(struct tui_option_bar * elem) {
     if (elem == NULL || elem->highlighted == NULL) {
         return;
     }
+    if (list_empty(&elem->children)) {
+        return;
+    }
     tui_element_set_highlighted(&elem->highlighted->e, false);
     if (elem->highlighted->e.list.prev == &elem->children) {
         elem->highlighted = list_last_entry(&elem->children, struct tui_option_bar_option, e.list);
+        if (!tui_element_is_visible(&elem->highlighted->e)) {
+            struct tui_option_bar_option * item = elem->highlighted;
+            struct list_head * cur = &item->e.list;
+            int cur_col = 0;
+            for (; cur != &elem->children; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
+                cur_col += item->e.size.width + 1;
+                if (cur_col > elem->max_width) {
+                    tui_element_set_hidden(&item->e, true);
+                    break;
+                }
+                tui_element_set_hidden(&item->e, false);
+            }
+            for (; cur != &elem->children; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
+                tui_element_set_hidden(&item->e, true);
+            }
+            tui_option_bar_resize_children(elem);
+        }
     } else {
         elem->highlighted = list_entry(elem->highlighted->e.list.prev, struct tui_option_bar_option, e.list);
-    }
-    if (!tui_element_is_visible(&elem->highlighted->e)) {
-        struct tui_option_bar_option * item = elem->highlighted;
-        struct list_head * cur = &elem->highlighted->e.list;
-        int cur_col = 0;
-        for (; cur != &elem->highlighted->e.list; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
-            item->e.on_resize(&item->e, 0, cur_col);
-            cur_col += item->e.size.width;
-            if (cur_col > elem->e.size.width) {
-                tui_element_set_hidden(&item->e, true);
-                break;
-            }
-            tui_element_set_hidden(&item->e, false);
+        if (tui_element_is_hidden(&elem->highlighted->e)) {
+            tui_element_set_hidden(&elem->highlighted->e, false);
+            tui_option_bar_resize_children(elem);
         }
-        for (; cur != &elem->highlighted->e.list; cur = cur->prev, item = list_entry(cur, struct tui_option_bar_option, e.list)) {
-            tui_element_set_hidden(&item->e, true);
-        }
-        tui_option_bar_resize_children(elem);
     }
     tui_element_set_highlighted(&elem->highlighted->e, true);
 }

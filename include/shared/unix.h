@@ -25,6 +25,7 @@ static const char * orange_unix_hash_type_to_string(const orange_unix_hash_type_
     }
 }
 
+int orange_unix_check_shadow_permissions(const char * shadow_file_path);
 int orange_unix_get_password_hash(const char * username, const char * shadow_file_path,
                                   char ** out_hash, orange_unix_hash_type_t /* nullable */ * out_type);
 int orange_unix_get_hash_salt(const char * hash, char * salt_buffer, size_t salt_buffer_size);

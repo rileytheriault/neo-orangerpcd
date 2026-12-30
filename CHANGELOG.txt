@@ -211,4 +211,6 @@
 
 83. Fixed thread safety issue with blob policies in RPC worker threads. (commit ce40037)
 
-84. Fixed typo in TUI menu navigation code.
+84. Fixed typo in TUI menu navigation code. (commit 9d28c6e)
+
+85. Fixed option bar scrolling.

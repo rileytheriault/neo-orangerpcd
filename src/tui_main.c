@@ -11,7 +11,7 @@
 #include "rpc/orange.h"
 #include "rpc/orange_user.h"
 #include "rpc/orange_group.h"
-#include "../include/tui/tui_element.h"
+#include "tui/tui_element.h"
 #include "tui/tui_renderer.h"
 
 static struct orange * ctx;
@@ -56,7 +56,7 @@ static struct tui_menu_element * new_menu(const char * config_box_title, const b
     tui_box_element_add_child(menu_box, &top_padding->e);
 
     struct tui_box_element * config_box = tui_box_element_new(config_box_title,
-        0.65, 0.65, 231, 238);
+        0.65, 0.55, 231, 238);
     tui_box_element_add_child(menu_box, &config_box->e);
     tui_menu_element_set_setting_box(menu, config_box);
 
@@ -91,7 +91,10 @@ static void set_allow_login_cb(void * callback_ptr, const void * new_val) {
 }
 
 static void build_user_menu(struct orange_user * user) {
-    struct tui_menu_element * menu = new_menu(user->username.ptr, false);
+    char menu_name[256];
+    snprintf(menu_name, sizeof(menu_name), "User: %s", user->username.ptr);
+
+    struct tui_menu_element * menu = new_menu(menu_name, false);
     struct tui_box_element * config_box = menu->setting_box;
 
     struct tui_toggle_setting * allow_login = tui_toggle_setting_new("Allow Login",

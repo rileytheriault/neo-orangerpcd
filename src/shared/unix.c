@@ -13,9 +13,8 @@
 #include "crypto/crypto.h"
 #include "crypto/sha256.h"
 
-int orange_unix_get_password_hash(const char * username, const char * shadow_file_path,
-                                  char ** out_hash, orange_unix_hash_type_t /* nullable */ * out_type) {
-    struct stat st = { 0 };
+int orange_unix_check_shadow_permissions(const char * shadow_file_path) {
+	struct stat st = { 0 };
 	if (stat(shadow_file_path, &st) != 0) {
 		ERROR("Failed to get permissions for shadow file: %s!\n",
 			shadow_file_path);
@@ -23,9 +22,18 @@ int orange_unix_get_password_hash(const char * username, const char * shadow_fil
 	}
 
 	if ((st.st_mode & 0777) != 0600) {
-		ERROR("Shadow file %s must have 0600 permissions! Not loading!\n",
+		ERROR("Shadow file %s must have 0600 permissions!\n",
 			shadow_file_path);
-		return 0;
+		return -1;
+	}
+
+	return 0;
+}
+
+int orange_unix_get_password_hash(const char * username, const char * shadow_file_path,
+                                  char ** out_hash, orange_unix_hash_type_t /* nullable */ * out_type) {
+	if (orange_unix_check_shadow_permissions(shadow_file_path) != 0) {
+		return -1;
 	}
 
 	FILE * shadow_file = fopen(shadow_file_path, "r");
@@ -36,17 +44,18 @@ int orange_unix_get_password_hash(const char * username, const char * shadow_fil
 	}
 
 	char line[2048];
-	char * hash = NULL;
-
 	sha256_explicit_bzero(line, sizeof(line));
-
+	char * hash = NULL;
 	while (fgets(line, sizeof(line), shadow_file) != NULL) {
 		line[strcspn(line, "\r\n")] = '\0';
 
 		char * line_copy = strdup(line);
 		if (line_copy == NULL) {
+			fclose(shadow_file);
+			free(hash);
+			sha256_explicit_bzero(line, sizeof(line));
 			ERROR("Failed to strdup line!\n");
-			break;
+			return -1;
 		}
 
 		char * save_ptr = NULL;
@@ -56,6 +65,12 @@ int orange_unix_get_password_hash(const char * username, const char * shadow_fil
 			const char * hash_token = strtok_r(NULL, ":", &save_ptr);
 			if (hash_token != NULL && hash == NULL) {
 				hash = strdup(hash_token);
+				if (hash == NULL) {
+					fclose(shadow_file);
+					sha256_explicit_bzero(line, sizeof(line));
+					ERROR("Failed to strdup hash!\n");
+					return -1;
+				}
 			}
 		}
 
@@ -75,7 +90,7 @@ int orange_unix_get_password_hash(const char * username, const char * shadow_fil
 	int ret = -1;
 	const size_t hash_len = strlen(hash);
 	if (hash_len < 3) {
-		sha256_explicit_bzero(hash, strlen(hash));
+		sha256_explicit_bzero(hash, hash_len);
 		free(hash);
 		hash = line;
 		ret = 1;

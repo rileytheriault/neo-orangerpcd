@@ -420,6 +420,7 @@ struct tui_option_bar {
     struct list_head children;
     float max_width_percent;
     int max_width;
+    int parent_col;
     struct tui_option_bar_option * highlighted;
 };
 
