@@ -35,11 +35,11 @@
 #include "rpc/orange_acl.h"
 #include "rpc/orange_group.h"
 
-#include "utils/encoding/base32.h"
-#include "utils/string.h"
 #include "internal.h"
+#include "../../include/system/uci.h"
+#include "lib/string.h"
+#include "lib/encoding/base32.h"
 #include "crypto/sha256.h"
-#include "../../include/shared/uci.h"
 
 static int _get_groups(struct orange_user * self) {
 	const long sysconf_size = sysconf(_SC_GETPW_R_SIZE_MAX);

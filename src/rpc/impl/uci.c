@@ -4,7 +4,7 @@
 //
 
 #include "uci.h"
-#include "../../../include/shared/uci.h"
+#include "system/uci.h"
 
 #include "orange_rpc_impl.h"
 

@@ -5,11 +5,11 @@
 
 #include "orange_rpc_impl.h"
 
+#include "uci.h"
+#include "ping.h"
 #include "iwinfo.h"
 #include "orange.h"
-#include "ping.h"
 #include "system.h"
-#include "uci.h"
 
 int orange_rpc_impl_publish_apis(struct orange_hashmap * method_map, struct orange_blob * signatures) {
     int ret = 0;

@@ -23,7 +23,7 @@
 
 #include <stdint.h>
 
-#include "utils/utype/list.h"
+#include "lib/list.h"
 #include "blobpack/orange_blob.h"
 
 struct orange_message {

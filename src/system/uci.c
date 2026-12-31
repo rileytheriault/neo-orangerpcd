@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "shared/uci.h"
+#include "system/uci.h"
 
 #include <uci.h>
 #include <stdlib.h>

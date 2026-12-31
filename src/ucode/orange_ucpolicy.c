@@ -3,18 +3,15 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_ucpolicy.h"
+#include "ucode/orange_ucpolicy.h"
 
 #include <ucode/lib.h>
 
+#include "internal.h"
 #include "rpc/json_rpc.h"
 #include "rpc/orange_session.h"
-
-#include "internal.h"
-
-#include "ucode/orange_ucexception.h"
-
 #include "blobpack/orange_blob.h"
+#include "ucode/orange_ucexception.h"
 
 static void _exception_append_type_str(struct orange_ucexception * exception, const uc_type_t type) {
     switch (type) {

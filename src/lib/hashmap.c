@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "utils/hashmap.h"
+#include "lib/hashmap.h"
 
 #include <stdlib.h>
 #include <string.h>

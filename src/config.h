@@ -56,6 +56,8 @@ static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
 /* ===================
  * RPC
  * =================== */
+#define ORANGE_SESSION_TIMEOUT (60 * 5)
+
 #define ORANGE_MIN_USERNAME_LENGTH 1
 #define ORANGE_MAX_USERNAME_LENGTH 32
 

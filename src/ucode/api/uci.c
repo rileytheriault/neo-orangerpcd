@@ -4,13 +4,13 @@
 //
 
 #include "uci.h"
-#include "../../../include/shared/uci.h"
 
 #include <ucode/lib.h>
 
-#include "ucode/orange_ucpolicy.h"
-#include "ucode/orange_ucode.h"
 #include "internal.h"
+#include "system/uci.h"
+#include "ucode/orange_ucode.h"
+#include "ucode/orange_ucpolicy.h"
 
 static uc_value_t * u_uci_configs(uc_vm_t * vm, const size_t nargs) {
     if (orange_ucpolicy_check_args("UCI.configs", vm, nargs, NULL, 0) != 0) {

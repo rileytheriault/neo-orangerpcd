@@ -6,7 +6,7 @@
 #ifndef ORANGERPCD_ORANGE_USOCK_CLIENT_H
 #define ORANGERPCD_ORANGE_USOCK_CLIENT_H
 
-#include "utils/utype/list.h"
+#include "lib/list.h"
 #include "blobpack/orange_blob.h"
 
 struct orange_usock_client {

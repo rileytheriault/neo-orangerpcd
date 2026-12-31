@@ -42,17 +42,14 @@
 #include "rpc/orange_group.h"
 #include "rpc/orange_rpc_worker.h"
 
-#include "utils/string.h"
-#include "utils/random.h"
-#include "shared/unix.h"
 #include "internal.h"
-
+#include "../../include/system/unix.h"
+#include "lib/string.h"
+#include "lib/random.h"
 #include "crypto/md5.h"
 #include "crypto/totp.h"
 #include "crypto/crypto.h"
 #include "crypto/hmac_sha256.h"
-
-#define ORANGE_SESSION_DEFAULT_TIMEOUT (60 * 5)
 
 static int _orange_load_user(struct orange * self, const struct uci_section * section) {
 	const char * username = section->e.name;
@@ -972,7 +969,7 @@ int orange_login(struct orange * self, const char * username, const char * clien
 		}
 		struct orange_session * session = orange_hashmap_get_index_value(&self->sessions, session_idx, struct orange_session);
 
-		if (orange_session_init(session, user, NULL, self, ORANGE_SESSION_DEFAULT_TIMEOUT, &sid) != 0) {
+		if (orange_session_init(session, user, NULL, self, ORANGE_SESSION_TIMEOUT, &sid) != 0) {
 			ERROR("Failed to create new session for user %s\n", username);
 			sha256_explicit_bzero(server_response, sizeof(server_response));
 			pthread_mutex_unlock(&self->lock);

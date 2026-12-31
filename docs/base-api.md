@@ -548,6 +548,7 @@ Request arguments format:
   "exist_ok": <boolean, default: false>
   "values": {
     "<section name>": {
+      ".type": 
       "<option name>": <string> | <array of strings>,
       ...
     },

@@ -11,7 +11,7 @@
 #ifdef ORANGE_WITH_IWINFO
 #ifdef ORANGE_WITH_IWINFO_RPC_IMPL
 
-#include "utils/hashmap.h"
+#include "lib/hashmap.h"
 #include "blobpack/orange_blob.h"
 
 int orange_rpc_impl_publish_iwinfo_api(struct orange_hashmap * method_map, struct orange_blob * signatures);

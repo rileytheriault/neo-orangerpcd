@@ -16,7 +16,7 @@
 #include <linux/limits.h>
 
 #include "internal.h"
-#include "utils/utype/avl-cmp.h"
+#include "lib/avl-cmp.h"
 
 struct orange_acl_scope {
 	struct avl_node avl;

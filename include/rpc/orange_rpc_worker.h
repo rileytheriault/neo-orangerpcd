@@ -8,8 +8,8 @@
 
 #include <pthread.h>
 
-#include "utils/hashmap.h"
-#include "utils/utype/list.h"
+#include "lib/list.h"
+#include "lib/hashmap.h"
 #include "rpc/orange_session.h"
 #include "websocket/orange_server.h"
 

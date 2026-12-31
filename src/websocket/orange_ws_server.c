@@ -23,7 +23,7 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#include "orange_ws_server.h"
+#include "websocket/orange_ws_server.h"
 
 #include <libwebsockets.h>
 
@@ -43,8 +43,7 @@
 #include "blobpack/orange_blob_json_enc.h"
 #include "blobpack/orange_blob_json_dec.h"
 
-#include "utils/utype/list.h"
-#include "utils/utype/utils.h"
+#include "lib/list.h"
 
 struct orange_srv_ws {
 	pthread_cond_t rx_signal;
@@ -254,7 +253,6 @@ static int _orange_socket_callback(struct lws * wsi, const enum lws_callback_rea
 			pthread_mutex_lock(&self->qlock);
 
 			uint64_t peer_id;
-
 			do {
 				peer_id = _generate_peer_id();
 			} while (peer_id == 0);

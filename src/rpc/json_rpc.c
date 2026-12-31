@@ -4,7 +4,8 @@
 
 #include "rpc/json_rpc.h"
 
-#include "stdarg.h"
+#include <stdlib.h>
+#include <stdarg.h>
 
 #include "internal.h"
 

@@ -7,7 +7,7 @@
 #define ORANGERPCD_ORANGE_RPC_IMPL_H
 
 #include "internal.h"
-#include "utils/hashmap.h"
+#include "lib/hashmap.h"
 
 #include "rpc/orange.h"
 #include "rpc/orange_session.h"

@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "shared/ubus.h"
+#include "system/ubus.h"
 
 #include <libubox/blobmsg.h>
 

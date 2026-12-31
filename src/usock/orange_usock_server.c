@@ -20,8 +20,9 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-#include "rpc/orange.h"
 #include "internal.h"
+#include "rpc/orange.h"
+#include "rpc/json_rpc.h"
 #include "blobpack/orange_blob.h"
 #include "blobpack/orange_blob_policy.h"
 

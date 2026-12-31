@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_ucexception.h"
+#include "ucode/orange_ucexception.h"
 
 #include "config.h"
 #include "ucode/orange_ucobject.h"

@@ -43,8 +43,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "utils/utype/avl.h"
-#include "utils/utype/list.h"
+#include "lib/avl.h"
+#include "lib/list.h"
 
 /**
  * internal type save inline function to calculate the maximum of

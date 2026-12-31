@@ -514,13 +514,11 @@ void tui_renderer_default_key_callback(const key_event_t * ev, struct tui_render
         }
         case KEY_LEFT: {
             r->redraw = true;
-            r->resize = true;
             tui_option_bar_highlight_prev(menu->option_bar);
             break;
         }
         case KEY_RIGHT: {
             r->redraw = true;
-            r->resize = true;
             tui_option_bar_highlight_next(menu->option_bar);
             break;
         }

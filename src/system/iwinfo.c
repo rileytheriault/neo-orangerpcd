@@ -4,7 +4,7 @@
 // Code based off code by Jo-Philipp Wich for rpcd
 //
 
-#include "shared/iwinfo.h"
+#include "system/iwinfo.h"
 
 #include <iwinfo.h>
 #include <dirent.h>

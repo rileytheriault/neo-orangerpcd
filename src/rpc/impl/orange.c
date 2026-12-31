@@ -5,12 +5,12 @@
 
 #include "orange.h"
 
-#include "orange_rpc_impl.h"
-#include "../../../include/shared/uci.h"
-#include "utils/encoding/base32.h"
-#include "utils/build.h"
-#include "crypto/sha256.h"
+#include "lib/build.h"
+#include "system/uci.h"
 #include "crypto/totp.h"
+#include "crypto/sha256.h"
+#include "orange_rpc_impl.h"
+#include "lib/encoding/base32.h"
 
 static const struct orange_blob_policy r_orange_add_totp_policy[] = {
     { .name = "username", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },

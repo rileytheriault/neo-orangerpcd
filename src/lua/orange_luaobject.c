@@ -23,13 +23,18 @@
 * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **/
 
-#include "orange_luaobject.h"
+#include "lua/orange_luaobject.h"
 
 #include <lualib.h>
 #include <lauxlib.h>
 
 #include <dirent.h>
 #include <pthread.h>
+
+#include <stdlib.h>
+
+#include "internal.h"
+#include "lua/orange_lua.h"
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include "api/core.h"
@@ -41,9 +46,6 @@
 #include "api/ubus.h"
 #include "api/uci.h"
 #include "api/iwinfo.h"
-
-#include "internal.h"
-#include "orange_lua.h"
 #include "api/system.h"
 
 #define JUCI_LUA_LIB_PATH "/usr/lib/orange/lib/"

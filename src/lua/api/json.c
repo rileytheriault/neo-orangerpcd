@@ -8,8 +8,8 @@
 #include <lauxlib.h>
 #include <stdlib.h>
 
-#include "lua/orange_lua.h"
 #include "internal.h"
+#include "lua/orange_lua.h"
 #include "blobpack/orange_blob_json.h"
 
 static int l_json_parse(lua_State * L) {

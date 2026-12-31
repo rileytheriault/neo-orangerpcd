@@ -7,18 +7,13 @@
 
 #ifdef ORANGE_WITH_UBUS
 
-#include "../../../include/shared/ubus.h"
-
 #include <lauxlib.h>
-
 #include <libubus.h>
-#include <libubox/blobmsg_json.h>
-
-#include "blobpack/orange_blob.h"
-#include "blobpack/orange_blob_json.h"
 
 #include "internal.h"
+#include "system/ubus.h"
 #include "lua/orange_lua.h"
+#include "blobpack/orange_blob.h"
 
 struct ubus_result_data {
     struct orange_blob blob;

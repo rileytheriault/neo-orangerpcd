@@ -11,9 +11,9 @@
 #include <iwinfo.h>
 #include <pthread.h>
 
-#include "../../../include/shared/iwinfo.h"
-#include "orange_rpc_impl.h"
 #include "crypto/sha256.h"
+#include "system/iwinfo.h"
+#include "orange_rpc_impl.h"
 
 static const struct orange_blob_policy r_iwinfo_ifname_policy[] = {
     { .name = "ifname", .type = ORANGE_BLOB_FIELD_STRING, .flags = ORANGE_BLOB_POLICY_REQUIRED },

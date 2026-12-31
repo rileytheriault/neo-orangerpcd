@@ -34,17 +34,19 @@
 #include <sys/stat.h>
 #include <arpa/inet.h>
 
-#include "internal/orange_usock_server.h"
+#include "internal.h"
 #include "rpc/orange.h"
 #include "rpc/orange_rpc.h"
-#include "internal.h"
+#include "usock/orange_usock_server.h"
 #include "websocket/orange_ws_server.h"
 
 #ifdef ORANGE_BUILD_STATIC
 #include "utils/platform/dl_stubs.h"
 #endif
 
+#ifdef ORANGE_WITH_USOCK
 static const char default_socket_path[] = ORANGE_SOCKET_PATH;
+#endif
 
 static const size_t default_num_workers = 3;
 static const size_t min_num_workers = 1;
@@ -73,8 +75,10 @@ static void print_usage(const char * executable_name) {
 		"         Accepted formats:\n"
 		"             - [proto://]ip[:port]\n"
 		"             - [proto://]:port\n"
+#ifdef ORANGE_WITH_USOCK
 		"  -s, --socket-path <path>\n"
 		"         Path to server UNIX socket to listen on. Default: %s\n"
+#endif
 		"  -t, --threads <num workers>\n"
 		"         Number of RPC threads in worker thread pool. Default: %zu, Min: %zu, Max: %zu\n"
 		"  -V, --version\n"
@@ -98,7 +102,9 @@ static void print_usage(const char * executable_name) {
 		default_acl_dir,
 		default_plugin_dir,
 		default_listen_proto, default_listen_ip, default_listen_port,
+#ifdef ORANGE_WITH_USOCK
 		default_socket_path,
+#endif
 		default_num_workers, min_num_workers, max_num_workers,
 		g_orange_debug_level);
 }
@@ -195,7 +201,9 @@ int main(const int argc, char ** argv) {
 	rpc_config.plugin_path = default_plugin_dir;
 	rpc_config.num_threads = default_num_workers;
 
+#ifdef ORANGE_WITH_USOCK
 	const char * socket_path = default_socket_path;
+#endif
 
 	int c;
 	while ((c = getopt_long(argc, argv, "a:p:l:s:t:Vvqh", options, NULL)) != -1) {
@@ -215,10 +223,12 @@ int main(const int argc, char ** argv) {
 				}
 				break;
 			}
+#ifdef ORANGE_WITH_USOCK
 			case 's': {
 				socket_path = optarg;
 				break;
 			}
+#endif
 			case 't': {
 				errno = 0;
 				char * end;
@@ -308,12 +318,14 @@ int main(const int argc, char ** argv) {
 		return 1;
 	}
 
+#ifdef ORANGE_WITH_USOCK
 	if (orange_usock_server_start(ctx, socket_path) != 0) {
 		orange_rpc_delete(&rpc);
 		orange_delete(&ctx);
 		orange_server_delete(server);
 		return 1;
 	}
+#endif
 
 	LOG("neo-orangerpcd JSON-RPC over websocket server started (%d)\n", getpid());
 
@@ -321,7 +333,9 @@ int main(const int argc, char ** argv) {
 	pthread_cond_wait(&runcond, &runlock);
 	pthread_mutex_unlock(&runlock);
 
+#ifdef ORANGE_WITH_USOCK
 	orange_usock_server_stop();
+#endif
 	orange_rpc_delete(&rpc);
 	orange_delete(&ctx);
 	orange_server_delete(server);

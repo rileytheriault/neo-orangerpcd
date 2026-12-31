@@ -32,7 +32,7 @@
 #include "orange.h"
 #include "orange_user.h"
 
-#include "utils/string.h"
+#include "lib/string.h"
 #include "blobpack/orange_blob.h"
 
 struct orange_session {

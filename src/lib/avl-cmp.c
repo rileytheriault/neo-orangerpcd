@@ -13,9 +13,9 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
+#include "lib/avl-cmp.h"
 #include <string.h>
 #include <inttypes.h>
-#include "utils/utype/avl-cmp.h"
 
 int
 avl_strcmp(const void *k1, const void *k2, void *ptr)

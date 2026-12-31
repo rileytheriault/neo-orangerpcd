@@ -56,14 +56,14 @@ static struct tui_menu_element * new_menu(const char * config_box_title, const b
     tui_box_element_add_child(menu_box, &top_padding->e);
 
     struct tui_box_element * config_box = tui_box_element_new(config_box_title,
-        0.65, 0.55, 231, 238);
+        0.65f, 0.55f, 231, 238);
     tui_box_element_add_child(menu_box, &config_box->e);
     tui_menu_element_set_setting_box(menu, config_box);
 
     struct tui_pad_element * bottom_padding = tui_pad_element_new(0.10f);
     tui_box_element_add_child(menu_box, &bottom_padding->e);
 
-    struct tui_option_bar * option_bar = tui_option_bar_new(0.90);
+    struct tui_option_bar * option_bar = tui_option_bar_new(0.90f);
     tui_box_element_add_child(menu_box, &option_bar->e);
     tui_menu_element_set_option_bar(menu, option_bar);
 

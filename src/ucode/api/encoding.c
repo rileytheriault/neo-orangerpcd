@@ -4,10 +4,11 @@
 //
 
 #include "encoding.h"
-#include "utils/encoding/base64.h"
-#include "ucode/orange_ucpolicy.h"
-#include "utils/encoding/base32.h"
+
 #include "internal.h"
+#include "lib/encoding/base64.h"
+#include "lib/encoding/base32.h"
+#include "ucode/orange_ucpolicy.h"
 
 static uc_value_t * u_base32_encode(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {

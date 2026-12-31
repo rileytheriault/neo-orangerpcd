@@ -3,15 +3,17 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "orange_ucobject.h"
+#include "ucode/orange_ucobject.h"
 
 #include <errno.h>
 #include <ucode/lib.h>
 #include <ucode/compiler.h>
 
-#include "orange_ucode.h"
+#include "internal.h"
+#include "ucode/orange_ucode.h"
+#include "ucode/orange_ucexception.h"
+#include "blobpack/orange_blob_json_enc.h"
 #include "api/exec.h"
-#include "orange_ucexception.h"
 #ifdef ORANGE_WITH_IWINFO
 #include "api/iwinfo.h"
 #endif
@@ -25,10 +27,8 @@
 #include "api/hash.h"
 #include "api/system.h"
 #include "api/uci.h"
-#include "blobpack/orange_blob_json_enc.h"
 #include "rpc/json_rpc.h"
 #include "rpc/orange_session.h"
-#include "internal.h"
 
 static uc_parse_config_t uc_config = {
     .strict_declarations = false,

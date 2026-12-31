@@ -7,18 +7,14 @@
 
 #ifdef ORANGE_WITH_UBUS
 
-
-#include "../../../include/shared/ubus.h"
-
 #include <libubus.h>
-#include <libubox/blobmsg_json.h>
-
-#include "blobpack/orange_blob.h"
-#include "blobpack/orange_blob_json.h"
-#include "ucode/orange_ucode.h"
 
 #include "internal.h"
+#include "system/ubus.h"
+#include "ucode/orange_ucode.h"
+#include "blobpack/orange_blob.h"
 #include "ucode/orange_ucpolicy.h"
+#include "blobpack/orange_blob_json.h"
 
 struct ubus_result_data {
     struct orange_blob blob;
@@ -152,8 +148,8 @@ static uc_value_t * u_ubus_call(uc_vm_t * vm, const size_t nargs) {
     uc_value_t * res = NULL;
     if (orange_ucode_blob_field_to_ucv(vm, orange_blob_field_first_child(orange_blob_head(&result.blob)), &res) != 0) {
         orange_blob_free(&result.blob);
-        ERROR("Failed to convert JSON blob to ucode value!\n");
-        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert JSON blob to ucode value!");
+        ERROR("Failed to convert response blob to ucode value!\n");
+        uc_vm_raise_exception(vm, EXCEPTION_RUNTIME, "Failed to convert response blob to ucode value!");
         return NULL;
     }
     orange_blob_free(&result.blob);

@@ -30,6 +30,7 @@
 #include <pthread.h>
 
 #include "config.h"
+#include "lib/hashmap.h"
 #include "orange_rpc_worker.h"
 #include "blobpack/orange_blob.h"
 #include "websocket/orange_server.h"

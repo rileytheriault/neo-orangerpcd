@@ -3,9 +3,8 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "utils/utype/list_merge_sort.h"
-
-#include "utils/utype/list_utils.h"
+#include "lib/list_merge_sort.h"
+#include "lib/list_utils.h"
 
 static void list_front_back_split(const struct list_head * head,
                                   struct list_head * front,

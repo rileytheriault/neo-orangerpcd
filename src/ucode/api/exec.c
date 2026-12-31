@@ -4,17 +4,15 @@
 //
 
 #include "exec.h"
-#include "../../../include/shared/exec.h"
 
 #include <ucode/lib.h>
 
-#include "blobpack/orange_blob.h"
-
+#include "internal.h"
+#include "system/exec.h"
+#include "crypto/sha256.h"
 #include "ucode/orange_ucode.h"
 #include "ucode/orange_ucpolicy.h"
-
-#include "internal.h"
-#include "crypto/sha256.h"
+#include "blobpack/orange_blob.h"
 
 static uc_value_t * u_exec_run(uc_vm_t * vm, const size_t nargs) {
     struct orange_ucpolicy policy[] = {

@@ -7,8 +7,8 @@
 #define ORANGERPCD_TUI_ELEMENT_H
 
 #include "tui.h"
-#include "utils/utype/list.h"
-#include "utils/utype/list_merge_sort.h"
+#include "lib/list.h"
+#include "lib/list_merge_sort.h"
 
 typedef enum {
     ELEMENT_TYPE_MENU = 0,

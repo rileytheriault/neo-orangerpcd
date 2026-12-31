@@ -33,8 +33,8 @@
 #include "rpc/orange_session.h"
 #include "rpc/orange_group.h"
 
-#include "utils/string.h"
 #include "internal.h"
+#include "lib/string.h"
 
 int orange_session_init(struct orange_session * self, struct orange_user /* nullable */ * user,
 						struct orange_group * /* nullable */ group, struct orange * ctx,

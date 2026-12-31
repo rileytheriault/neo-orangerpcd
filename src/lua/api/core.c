@@ -15,7 +15,7 @@
 #include <signal.h>
 #include <bits/signum.h>
 
-#include "utils/base64.h"
+#include "lib/encoding/base64.h"
 #include "internal.h"
 
 static int l_core_fork_shell(lua_State *L){

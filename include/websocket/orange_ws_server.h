@@ -28,8 +28,9 @@
 
 #include <pthread.h>
 
+#include "lib/list.h"
+#include "lib/hashmap.h"
 #include "orange_server.h"
-#include "utils/hashmap.h"
 
 struct orange_srv_ws_client {
     uint64_t peer_id;

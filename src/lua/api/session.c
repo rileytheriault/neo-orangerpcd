@@ -10,8 +10,8 @@
 #include <lua.h>
 #include <lauxlib.h>
 
-#include "utils/string.h"
 #include "internal.h"
+#include "lib/string.h"
 
 static struct orange_session * l_get_session_ptr(lua_State * L){
     lua_getglobal(L, "SESSION");

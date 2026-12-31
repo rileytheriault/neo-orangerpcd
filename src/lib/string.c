@@ -3,7 +3,7 @@
 // Email: rileyjtheriault@gmail.com
 //
 
-#include "utils/string.h"
+#include "lib/string.h"
 
 #include <stdlib.h>
 #include <string.h>

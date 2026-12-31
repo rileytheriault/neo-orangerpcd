@@ -153,7 +153,6 @@ static struct orange_usock_response * _socket_send_request(struct orange_usock_c
 struct orange_usock_response * orange_usock_client_call(struct orange_usock_client * self, const char * object,
                                                         const char * method, const struct orange_blob_field /* nullable */ * args) {
     const uint32_t args_len = args != NULL ? orange_blob_field_padded_length(args) : 0;
-
     struct orange_blob req_blob = { 0 };
     if (orange_blob_init(&req_blob, args_len + 0x80) != 0) {
         ERROR("Failed to initialize request buffer!\n");
@@ -172,7 +171,6 @@ struct orange_usock_response * orange_usock_client_call(struct orange_usock_clie
     }
     orange_blob_close_array(&req_blob, params_array);
     orange_blob_close_array(&req_blob, req_array);
-
     return _socket_send_request(self, &req_blob);
 }
 
@@ -190,6 +188,5 @@ struct orange_usock_response * orange_usock_client_list(struct orange_usock_clie
     }
     orange_blob_close_array(&req_blob, params_array);
     orange_blob_close_array(&req_blob, req_array);
-
     return _socket_send_request(self, &req_blob);
 }

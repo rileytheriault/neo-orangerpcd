@@ -30,9 +30,10 @@
 #include <pthread.h>
 
 #include "orange_acl.h"
-#include "utils/string.h"
-#include "utils/hashmap.h"
-#include "utils/utype/avl.h"
+
+#include "lib/avl.h"
+#include "lib/string.h"
+#include "lib/hashmap.h"
 
 struct orange_user {
 	struct orange_string username;

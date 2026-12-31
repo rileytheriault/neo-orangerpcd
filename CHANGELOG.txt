@@ -1,216 +1,218 @@
-1. Modified _try_auth from orange.c and login and challenge methods from orange_rpc_process_requests in orange_rpc.c to make them work with the front-end from SmartOS.
+1.01 - Modified _try_auth from orange.c and login and challenge methods from orange_rpc_process_requests in orange_rpc.c to make them work with the front-end from SmartOS.
     - Added md5.c and md5.h. Code based off RFC 1321 specification
     - Added _get_password_hash, _get_md5crypt_salt and orange_get_salt to orange.c
     - Added rpcmsg_parse_challenge to orange_rpc.c
     - Modified _try_auth and orange_login in orange.c to support md5/md5crypt challenge-response sequence from JUCI front-end from SmartOS
     - Modified orange_rpc_process requests in orange_rpc.c to support client_challenge
 
-2. Implemented proper backend authentication state for challenge-response sequence (was a TODO from original author from 10 years ago)
+1.02 - Implemented proper backend authentication state for challenge-response sequence (was a TODO from original author from 10 years ago)
     - Added orange_challenge and orange_authentication_state structs to orange.h
     - Added _generate_challenge_id, _generate_server_challenge, _orange_free_challenge, _orange_new_challenge, _clear_pending_challenges, _reallocate_pending_challenges, orange_create_challenge, _orange_get_challenge and _orange_delete_challenge to orange.c
     - Modified orange_new, orange_delete and orange_login in orange.c
 
-3. Added per account login lockouts to authentication state
+1.03 - Added per account login lockouts to authentication state
     - Added orange_lockout struct to orange.h
     - Added _orange_allocate_lockouts and _orange_get_lockout to orange.c
     - Modified orange_authentication_state struct in orange.h
     - Modified _orange_load_users, orange_new, orange_delete and orange_login in orange.c
 
-4. Improved logging
+1.04 - Improved logging
     - Added _orange_log function and LOG macro to internal.h
     - Modified TRACE, DEBUG, INFO and ERROR macros in internal.h
     - Modified logging in orange.c, orange_rpc.c, and orange_ws_server.c
 
-5. Patched vulnerability #6 by tracking tx_queue size and disconnecting the client if it grows to over 50 frames
+1.05 - Patched CVE-2026-132186 by tracking tx_queue size and disconnecting the client if it grows to over 50 frames
     - Added tx_queue_size member to orange_srv_ws_client struct
     - Modified _websocket_send in orange_ws_server.c to increment tx_queue_size and disconnect client if it grows to over 50 frames. This triggers an LWS_CALLBACK_CLOSED callback in _orange_socket_callback which calls orange_srv_ws_client_delete which frees the client's tx_queue
     - Modified LWS_CALLBACK_SERVER_WRITEABLE callback case from _orange_socket_callback to decrement tx_queue_size after outgoing frame is freed
 
-6. Fixed broken rpcmsg_parse_* methods to properly handle malformed requests
+1.06 - Fixed broken rpcmsg_parse_* methods to properly handle malformed requests
     * Previously, orangerpcd would crash if the id field was omited from a JSON-RPC request. This is due to improper handling of malformed requests in rpcmsg_parse_call from orange_rpc.c, which triggers an assert() in blob_field_get_int when policy[0].value is NULL.
     - Changed names of rpcmsg_parse_* methods to add leading underscores to be consistent with the names of other helper methods from other files
     - Modified _rpcmsg_parse_* methods to add proper null checking. This fixes the crash then the request ID field is missing in an incoming message
     - Fixed memory leak in orange_rpc_process_requests on malformed call early return
 
-7. Handled edge case of malformed md5crypt password hashes in /etc/shadow
+1.07 - Handled edge case of malformed md5crypt password hashes in /etc/shadow
     - Added md5crypt hash checks to _get_password_hash and _get_md5crypt_salt in orange.c
     - Added md5crypt salt checks to _get_md5crypt_salt in orange.c
 
-8. Made logging more verbose
+1.08 - Made logging more verbose
     * This change added the filename and line number to TRACE, DEBUG, INFO and ERROR logs.
     - Added _orange_log_verbose and _orange_syslog_verbose to internal.h
     - Modified TRACE, DEBUG, INFO and ERROR macros in internal.h
 
-9. Added proper null checks and error handling across project
+1.09 - Added proper null checks and error handling across project
     - Modified orange_message.c and orange_message.h to add proper null checks and error handling
     - Modified orange_user.c and orange_user.h to add proper null checks and error handling
     - Modified orange_session.c and orange_session.h to add proper null checks and error handling
     - Modified orange.c to add proper null checks and error handling
 
-10. Added proper JSON-RPC error message responses which comply with the JSON-RPC 2.0 specification
+1.10 - Added proper JSON-RPC error message responses which comply with the JSON-RPC 2.0 specification
     - Fixed orange_call in orange.c not unlocking pthread mutex if backend lua script fails to load
 
-11. Fixed excessive CPU utilization issue by moving changes from commit 9cbe87c to latest commit (421af5b). Changes from this point onward are properly tracked with git.
+1.11 - Fixed excessive CPU utilization issue by moving changes from commit 9cbe87c to latest commit (421af5b). Changes from this point onward are properly tracked with git.
 
-12. Added JSON-RPC response handler. Fixed issue with libblobpack that made JSON-RPC error codes positive. (commit 96ed920)
+1.12 - Added JSON-RPC response handler. Fixed issue with libblobpack that made JSON-RPC error codes positive. (commit 96ed920)
     - Added code from libblobpack to project
     - Added json_rpc.c and json_rpc.h
     - Modified orange_rpc.c
 
-13. Added proper error responses for invalid JSON to comply with JSON-RPC 2.0 specification. (commit c3f3891)
+1.13 - Added proper error responses for invalid JSON to comply with JSON-RPC 2.0 specification. (commit c3f3891)
 
-14. Added strict validation of ID request parameter type. (commit 73f1c43)
+1.14 - Added strict validation of ID request parameter type. (commit 73f1c43)
 
-15. Improved websocket server and lua RPC calls. Websocket clients now have their own rx queues. Added lua RPC call worker thread, significantly improving performance. (commit 181dee7)
+1.15 - Improved websocket server and lua RPC calls. Websocket clients now have their own rx queues. Added lua RPC call worker thread, significantly improving performance. (commit 181dee7)
 
-16. Added multithreading and added name and email to modified/new files. (commit bddf383)
+1.16 - Added multithreading and added name and email to modified/new files. (commit bddf383)
 
-17. Reduced CPU usage when no clients are connected. (commit b494422)
+1.17 - Reduced CPU usage when no clients are connected. (commit b494422)
 
-18. Attempted to add batched responses, but this breaks the front-end. The front-end will need to be fixed for this performance improvement to be possible. Use previous stable commit (git checkout b494422).
+1.18 - Attempted to add batched responses, but this breaks the front-end. The front-end will need to be fixed for this performance improvement to be possible. Use previous stable commit (git checkout b494422).
 
-19. Added hashmap for O(1) lua plugin, lockout, and pending challenge lookups. This commit is stable and fully compatable with the front-end from SmartOS. (commit 88d8771)
+1.19 - Added hashmap for O(1) lua plugin, lockout, and pending challenge lookups. This commit is stable and fully compatable with the front-end from SmartOS. (commit 88d8771)
     * Previously, orange_call would fetch the orange_luaobject from the avl tree, then discard the result and load and unload the object for every call.
 
-20. Fixed memory leak in _orange_get_lockout, Moved code that fetches the user's lockout tracker above code that searches for the user in the avl tree in orange_login. (commit 2ea6efc)
+1.20 - Fixed memory leak in _orange_get_lockout, Moved code that fetches the user's lockout tracker above code that searches for the user in the avl tree in orange_login. (commit 2ea6efc)
 
-21. Organized project. Split lua interface code into seperate files. (commit 4716df8)
+1.21 - Organized project. Split lua interface code into seperate files. (commit 4716df8)
 
-22. Improved lua interface, tested by modifying the load method from /juci/smartrg.devices. This significantly improved performance, and also the fixed back-end being unable to keep up with the requests the front-end makes on the dashboard page. Also made important fixes to websocket server. (commit e26dffc)
+1.22 - Improved lua interface, tested by modifying the load method from /juci/smartrg.devices. This significantly improved performance, and also the fixed back-end being unable to keep up with the requests the front-end makes on the dashboard page. Also made important fixes to websocket server. (commit e26dffc)
 
-23. Slight improvements to lua functionality interface. (commit e75816f)
+1.23 - Slight improvements to lua functionality interface. (commit e75816f)
 
-24. Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 298bc54)
+1.24 - Major improvement of websocket server <-> rpc server communication. The server can now easily handle 4 concurrent clients on the Web UI dashboard page. (commit 298bc54)
 
-25. Fixed websocket server not properly handling partially buffered writes. Added UCI functionality to lua interface. Rewrote lua table <-> blob conversion code. (commit d74b709)
+1.25 - Fixed websocket server not properly handling partially buffered writes. Added UCI functionality to lua interface. Rewrote lua table <-> blob conversion code. (commit d74b709)
     * Fixed the websocket server not properly handling partially buffered writes, which led to crashes via memory corruption when the server quickly wrote a large amount of data to the LWS send buffers.
     * Fixed bug where l_file_read from lua/api/file.c read 2 characters past the end of the directory string instead of reading the last character.
     * Rewrote lua table <-> blob conversion code
     * Improved server CPU efficency
     * Also added UCI functionality to the lua interface
 
-26. Removed unnecessary formatting of peer id to string for challenge and login requests (commit a4a4800)
+1.26 - Removed unnecessary formatting of peer id to string for challenge and login requests (commit a4a4800)
 
-27. Moved acl loading to startup. Significantly improved lua ubus and uci functionality. Added on demand lua object loading. (commit 652f1af)
+1.27 - Moved acl loading to startup. Significantly improved lua ubus and uci functionality. Added on demand lua object loading. (commit 652f1af)
     * On-demand lua object loading is now supported.
     * Note that with on-demand loading, lua plugins do not have persistent states. Therefore, it should only be enabled if persistent lua states aren't needed.
     * Renamed blobpack structs and functions to avoid naming conflicts with libubox blob structs and functions.
     * Removed unnecessary memory allocation for every parsed JSON string when converting to blob.
     * See lua/DOCS.txt for more details about the new lua interface functionality.
 
-28. Updated login challenge-response to support HMAC-SHA-256 mutual authentication (commit fdadb7d)
+1.28 - Updated login challenge-response to support HMAC-SHA-256 mutual authentication (commit fdadb7d)
 
-29. Added support for sha512crypt hashes in /etc/shadow. Added exec functionality to lua interface. Made session IDs 32 bytes instead of 16. (commit 3ef3109)
+1.29 - Added support for sha512crypt hashes in /etc/shadow. Added exec functionality to lua interface. Made session IDs 32 bytes instead of 16. (commit 3ef3109)
 
-30. Cleaned up plugin loading code. Replaced pthread_cond_timedwait with pthread_cond_wait in two places to save CPU cycles. (commit a569f6c)
+1.30 - Cleaned up plugin loading code. Replaced pthread_cond_timedwait with pthread_cond_wait in two places to save CPU cycles. (commit a569f6c)
 
-31. Fixed improper check of fread() return value when generating session ID. (commit d36fa56)
+1.31 - Fixed improper check of fread() return value when generating session ID. (commit d36fa56)
 
-32. Fixed direct memory leak of 1877 bytes and indirect leak of 23448 bytes caused by missing frees during shutdown. (commit d30149e)
+1.32 - Fixed direct memory leak of 1877 bytes and indirect leak of 23448 bytes caused by missing frees during shutdown. (commit d30149e)
 
-33. Fixed missing explicit bzero of digest buffer containing server response during HMAC-SHA-256 authentication. Added proper explicit bzeroing of message buffers for incoming and outgoing challenge and login messages. Fixed old commit hashes in change log that weren't updated properly. (commit 104cbaf)
+1.33 - Fixed missing explicit bzero of digest buffer containing server response during HMAC-SHA-256 authentication. Added proper explicit bzeroing of message buffers for incoming and outgoing challenge and login messages. Fixed old commit hashes in change log that weren't updated properly. (commit 104cbaf)
 
-34. Added logging of client ip address for challenge and login requests. (commit e401bff)
+1.34 - Added logging of client ip address for challenge and login requests. (commit e401bff)
 
-35. Added HMAC-SHA-1 TOTP two-factor authentication. (commit 69b77d5)
+1.35 - Added HMAC-SHA-1 TOTP two-factor authentication. (commit 69b77d5)
     * Also fixed missing explicit bzeroing of temporary JSON buffer for sensitive messages.
 
-36. Added hashing functions to lua api. Fixed argument checking in lua api. (commit 18a506b)
+1.36 - Added hashing functions to lua api. Fixed argument checking in lua api. (commit 18a506b)
 
-37. Fixed use after free in websocket server that occured when client hashmap rehashed. Added support for sha256crypt hashes in /etc/shadow. Added protection against user enumeration, including timing attacks. (commit 98d24c0)
+1.37 - Fixed use after free in websocket server that occured when client hashmap rehashed. Added support for sha256crypt hashes in /etc/shadow. Added protection against user enumeration, including timing attacks. (commit 98d24c0)
 
-38. Significantly improved DoS protection. Removed dependancy on lighttpd. Changed authentication code to use constant-time crypto_memcmp() instead of strncmp(). Refactored includes. Moved libutype code into project. (commit acab60f)
+1.38 - Significantly improved DoS protection. Removed dependancy on lighttpd. Changed authentication code to use constant-time crypto_memcmp() instead of strncmp(). Refactored includes. Moved libutype code into project. (commit acab60f)
 
-39. Fixed use of websocket client pthread mutex after free when client disconnected while RPC thread was processing request. (commit a867301)
+1.39 - Fixed use of websocket client pthread mutex after free when client disconnected while RPC thread was processing request. (commit a867301)
 
-40. Added fast blob to JSON encoding. (commit bef7094)
+1.40 - Added fast blob to JSON encoding. (commit bef7094)
 
-41. Added fast JSON to blob decoding. Improved blob to JSON encoder. (commit f95edf0)
+1.41 - Added fast JSON to blob decoding. Improved blob to JSON encoder. (commit f95edf0)
 
-42. Entirely rewrote blobpack code. (commit 566293e)
+1.42 - Entirely rewrote blobpack code. (commit 566293e)
 
-43. Improved base 10 ASCII to integer decoding in JSON decoder. (commit 03ebcd0)
+1.43 - Improved base 10 ASCII to integer decoding in JSON decoder. (commit 03ebcd0)
 
-44. Fixed double free issue when sending data over websocket fails. Cleaned up logging macros. (commit 15f25e8)
+1.44 - Fixed double free issue when sending data over websocket fails. Cleaned up logging macros. (commit 15f25e8)
 
-45. Cleaned up project. (commit 9c0d645)
+1.45 - Cleaned up project. (commit 9c0d645)
 
-46. Added iwinfo functionality to Lua API. Fixed thread safety of logging functions. (commit 1487248)
+1.46 - Added iwinfo functionality to Lua API. Fixed thread safety of logging functions. (commit 1487248)
 
-47. Added support for C implementations of RPC methods. Added iwinfo C api. (commit 13d8d1f)
+1.47 - Added support for C implementations of RPC methods. Added iwinfo C api. (commit 13d8d1f)
 
-48. Improved base 10 ASCII integer encoding. Added system api to RPC and Lua apis. (commit d7fff7f)
+1.48 - Improved base 10 ASCII integer encoding. Added system api to RPC and Lua apis. (commit d7fff7f)
 
-49. Added UCI api to base api. Improved UCI lua api. Improved acl parsing. (commit 8adb80d)
+1.49 - Added UCI api to base api. Improved UCI lua api. Improved acl parsing. (commit 8adb80d)
 
-50. Small binary size optimization. (commit 47503f9)
+1.50 - Small binary size optimization. (commit 47503f9)
 
-51. Cleaned up duplicate iwinfo code. Improved lua to blob conversion. Fixed thread shutdowns. (commit 9f4e484)
+1.51 - Cleaned up duplicate iwinfo code. Improved lua to blob conversion. Fixed thread shutdowns. (commit 9f4e484)
 
-52. Added JSON encoding functionality to lua api. Fixed blob integer -> lua integer conversion. (commit debe692)
+1.52 - Added JSON encoding functionality to lua api. Fixed blob integer -> lua integer conversion. (commit debe692)
 
-53. Added authentication docs. (commit 57f69ba)
+1.53 - Added authentication docs. (commit 57f69ba)
 
-54. Update README. (commit 2946ff0)
+1.54 - Update README. (commit 2946ff0)
 
-55. Added ucode plugin support. (commit 93c24f2)
+1.55 - Added ucode plugin support. (commit 93c24f2)
 
-56. Added exec api to ucode and added proper ucode error handling. (commit 40eb97a)
+1.56 - Added exec api to ucode and added proper ucode error handling. (commit 40eb97a)
 
-57. Fixed bugs in ucode implementation. (commit d518054)
+1.57 - Fixed bugs in ucode implementation. (commit d518054)
 
-58. Added iwinfo api to ucode api and added ucode argument policies for both requests to methods from ucode plugins and plugin requests to ucode C API functions. (commit c6b11cd)
+1.58 - Added iwinfo api to ucode api and added ucode argument policies for both requests to methods from ucode plugins and plugin requests to ucode C API functions. (commit c6b11cd)
 
-59. Fixed bugs in session pruning and improved session thread safety. (commit 611c8d2)
+1.59 - Fixed bugs in session pruning and improved session thread safety. (commit 611c8d2)
 
-60. Improved ucode error formatting and added JSON functionality to ucode C API. (commit ab9c965)
+1.60 - Improved ucode error formatting and added JSON functionality to ucode C API. (commit ab9c965)
 
-61. Added session API to ucode C API. (commit e6269a3)
+1.61 - Added session API to ucode C API. (commit e6269a3)
 
-62. Added ubus API to ucode C API. (commit 404c736)
+1.62 - Added ubus API to ucode C API. (commit 404c736)
 
-63. Added system API to ucode C API. (commit fcb46e06)
+1.63 - Added system API to ucode C API. (commit fcb46e06)
 
-64. Require plugins to have 0700 permissions and require the /etc/orange/config and /etc/shadow files to have 0600 permissions. (commit 9861c2c)
+1.64 - Require plugins to have 0700 permissions and require the /etc/orange/config and /etc/shadow files to have 0600 permissions. (commit 9861c2c)
 
-65. Updated documentation. (commit d91728d)
+1.65 - Updated documentation. (commit d91728d)
 
-66. Added result filtering to list method. (commit 0603111)
+1.66 - Added result filtering to list method. (commit 0603111)
 
-67. Fixed a couple bug in ucode policy code. (commit 6b4090a)
+1.67 - Fixed a couple bug in ucode policy code. (commit 6b4090a)
 
-68. Cleaned up some code. Added add and remove totp functionality to base API. (commit f6dd561)
+1.68 - Cleaned up some code. Added add and remove totp functionality to base API. (commit f6dd561)
 
-69. Added CRNG and hashing to ucode C API. Improved ubus functionality. Require acls to have 0600 permissions. (commit 5cedde9)
+1.69 - Added CRNG and hashing to ucode C API. Improved ubus functionality. Require acls to have 0600 permissions. (commit 5cedde9)
 
-70. Added help text (orangerpcd --help) and build info endpoint (/orange build_info). (commit 23eb32b)
+1.70 - Added help text (orangerpcd --help) and build info endpoint (/orange build_info). (commit 23eb32b)
 
-71. Added descriptive JSON parsing error messages. (commit ed8336f)
+1.71 - Added descriptive JSON parsing error messages. (commit ed8336f)
 
-72. Improved base64 encoding & decoding. Added base64 functionality to ucode C API. (commit 0c022d7)
+1.72 - Improved base64 encoding & decoding. Added base64 functionality to ucode C API. (commit 0c022d7)
 
-73. Improved base32 functionality for TOTP authentication. (commit 08914b0)
+1.73 - Improved base32 functionality for TOTP authentication. (commit 08914b0)
 
-74. Small bug fixes. (commit 6d2de5d)
+1.74 - Small bug fixes. (commit 6d2de5d)
 
-75. Added UNIX socket support and added support for UNIX groups. Also fixed bug in JSON integer decoder. (commit 60c0db2)
+1.75 - Added UNIX socket support and added support for UNIX groups. Also fixed bug in JSON integer decoder. (commit 60c0db2)
 
-76. Organized project and fixed a couple small bugs. (commit e545255)
+1.76 - Organized project and fixed a couple small bugs. (commit e545255)
 
-77. Improved blob policies and JSON encoding. Significantly reduced memory usage. (commit 710d080)
+1.77 - Improved blob policies and JSON encoding. Significantly reduced memory usage. (commit 710d080)
 
-78. Added proper ref tracking for sessions. (commit c95f6a3)
+1.78 - Added proper ref tracking for sessions. (commit c95f6a3)
 
-79. Improved CLI. Fixed bugs in blob policy code. (commit db0c3d3)
+1.79 - Improved CLI. Fixed bugs in blob policy code. (commit db0c3d3)
 
-80. Code quality improvements and bug fixes. (commit 93782bd)
+1.80 - Code quality improvements and bug fixes. (commit 93782bd)
 
-81. Minor bug fixes. (commit 4486f9f)
+1.81 - Minor bug fixes. (commit 4486f9f)
 
-82. Added a terminal UI rendering framework for 'orangeconf' utility. (commit 6c039ea)
+1.82 - Added a terminal UI rendering framework for 'orangeconf' utility. (commit 6c039ea)
 
-83. Fixed thread safety issue with blob policies in RPC worker threads. (commit ce40037)
+1.83 - Fixed thread safety issue with blob policies in RPC worker threads. (commit ce40037)
 
-84. Fixed typo in TUI menu navigation code. (commit 9d28c6e)
+1.84 - Fixed typo in TUI menu navigation code. (commit 9d28c6e)
 
-85. Fixed option bar scrolling.
+1.85 - Fixed option bar scrolling. (commit 020beb2)
+
+2.0.0 - Updated build system to separate the shared library to reduce memory usage of executables that link orangerpcd functionality.
