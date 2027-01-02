@@ -43,6 +43,7 @@ static void print_usage(const char * executable_name) {
         "  - call <object> <method> [<json_args>]\n"
         "  - list [<filter>]\n"
         "  - useradd <username>\n"
+        "  - userdel <username>\n"
         "\n"
         "Supported logging verbosity levels:\n"
         "  |     Level     |     Name     |     Description                        |\n"

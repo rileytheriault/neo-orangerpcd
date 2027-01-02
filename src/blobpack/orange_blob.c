@@ -14,7 +14,7 @@ int orange_blob_init(struct orange_blob * blob, const size_t size) {
     if (blob->buffer == NULL) {
         return -1;
     }
-    orange_blob_field_init(orange_blob_head(blob), ORANGE_BLOB_FIELD_HEAD, 0, 0);
+    orange_blob_field_init(orange_blob_head(blob), ORANGE_BLOB_FIELD_HEAD, 0, 1);
     return 0;
 }
 
@@ -29,7 +29,7 @@ void orange_blob_free(struct orange_blob * blob) {
 void orange_blob_reset(const struct orange_blob * blob) {
     memset(blob->buffer, 0x00, blob->buf_size);
     __asm__ __volatile__ ("" : : "r"(blob->buffer) : "memory");
-    orange_blob_field_init(orange_blob_head(blob), ORANGE_BLOB_FIELD_HEAD, 0, 0);
+    orange_blob_field_init(orange_blob_head(blob), ORANGE_BLOB_FIELD_HEAD, 0, 1);
 }
 
 int orange_blob_resize(struct orange_blob * blob, const size_t new_size) {
@@ -78,7 +78,7 @@ static struct orange_blob_field * orange_blob_new_field(struct orange_blob * blo
     struct orange_blob_field * field = (struct orange_blob_field *)((uint8_t *)(blob->buffer) + current_length);
     orange_blob_field_init(field, type, length, flag);
 
-    head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_data_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
+    head->meta = (head->meta & ~ORANGE_BLOB_FIELD_LENGTH_MASK) | (new_data_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
 
     return field;
 }
@@ -118,7 +118,7 @@ struct orange_blob_field * orange_blob_put_field(struct orange_blob * blob, cons
     new_field->meta = field->meta;
     memcpy(new_field->data, field->data, orange_blob_field_data_length(field));
 
-    head->meta = (head->meta & ORANGE_BLOB_FIELD_TYPE_MASK) | (new_data_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
+    head->meta = (head->meta & ~ORANGE_BLOB_FIELD_LENGTH_MASK) | (new_data_length & ORANGE_BLOB_FIELD_LENGTH_MASK);
 
     return new_field;
 }

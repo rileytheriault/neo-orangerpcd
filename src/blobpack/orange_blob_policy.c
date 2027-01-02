@@ -76,7 +76,7 @@ static int _vput_buffer(struct orange_blob_policy_error * err, const char * fmt,
     return 0;
 }
 
-static void _append_type_str(struct orange_blob_policy_error * err, const enum orange_blob_field_type_e type, const uint16_t flag) {
+static void _append_type_str(struct orange_blob_policy_error * err, const orange_blob_field_type_t type, const uint16_t flag) {
 	switch (type) {
 		case ORANGE_BLOB_FIELD_STRING: {
 			const char str[] = "string";
@@ -593,6 +593,7 @@ int orange_blob_field_parse_table_values(const struct orange_blob_field * table,
 		if (key_type != ORANGE_BLOB_FIELD_STRING) {
 			_invalid_table_args_error(table, policy, policy_size, blob,
 			"Table keys are expected to be strings!");
+			return -1;
 		}
 		const char * k = orange_blob_field_get_string(key);
 

@@ -656,7 +656,6 @@ int orange_unix_add_account(const char * username, const char * passwd_path,
 		new_uid = ORANGE_MIN_UID;
 	}
 	list_for_each_entry_safe(id_entry, tmp_id_entry, &taken_ids, list) {
-		DEBUG("%ju\n", id_entry->id);
 		if (new_uid == -1) {
 			if ((intmax_t)(id_entry->id) - cur_uid > 1) {
 				new_uid = cur_uid + 1;

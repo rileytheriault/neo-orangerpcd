@@ -217,4 +217,6 @@
 
 2.0.0 - Updated build system to separate the shared library to reduce memory usage of executables that link orangerpcd functionality. (commit 70151be)
 
-2.0.1 - Added useradd and userdel commands to 'orange' CLI utility.
+2.0.1 - Added useradd and userdel commands to 'orange' CLI utility. (commit c640906)
+
+2.0.2 - Added validation for blobs received by the UNIX socket server. Also saved 4 bytes of memory per boolean by using flag bit.

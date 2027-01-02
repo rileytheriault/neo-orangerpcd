@@ -26,7 +26,7 @@ struct orange_blob_policy {
 
 #define __ORANGE_BLOB_POLICY_END__ { .name = NULL, .value = NULL, .type = 0x00, .flags = ORANGE_BLOB_POLICY_END_FLAG }
 
-static const char * orange_blob_field_type_to_str(const enum orange_blob_field_type_e type, const uint16_t flags) {
+static const char * orange_blob_field_type_to_str(const orange_blob_field_type_t type, const uint16_t flags) {
     switch (type) {
         case ORANGE_BLOB_FIELD_STRING: return "string";
         case ORANGE_BLOB_FIELD_BOOL: return "bool";

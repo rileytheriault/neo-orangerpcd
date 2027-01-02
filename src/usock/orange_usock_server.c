@@ -112,11 +112,151 @@ error:
     return -1;
 }
 
+static int _validate_blob_field(const struct orange_blob_field * field, const uint8_t * blob_end, const int depth) {
+    if (depth >= ORANGE_USOCK_MAX_BLOB_DEPTH) {
+        DEBUG("Depth limit exceeded!\n");
+        return -1;
+    }
+    if ((const uint8_t *)(field) + sizeof(struct orange_blob_field) > blob_end) {
+        DEBUG("Header is out of bounds!\n");
+        return -1;
+    }
+    const size_t data_len = orange_blob_field_data_length(field);
+    if ((const uint8_t *)(field) + sizeof(struct orange_blob_field) + data_len > blob_end) {
+        DEBUG("Field data is out of bounds!\n");
+        return -1;
+    }
+    switch (orange_blob_field_type(field)) {
+        case ORANGE_BLOB_FIELD_STRING: {
+            if (*(orange_blob_field_get_string(field) + data_len - 1) != '\0') {
+                DEBUG("String isn't properly null terminated!\n");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_BOOL: {
+            if (data_len != 0) {
+                DEBUG("Invalid bool length!\n");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_NULL: {
+            if (data_len != 0) {
+                DEBUG("Invalid null length!\n");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_HEAD: {
+            if (depth != 0) {
+                DEBUG("Unexpected head element!\n");
+                return -1;
+            }
+            // fallthrough
+        }
+        case ORANGE_BLOB_FIELD_ARRAY: {
+            if (!orange_blob_field_flag(field)) {
+                DEBUG("Array is not closed!\n");
+                return -1;
+            }
+            const struct orange_blob_field * item;
+            orange_blob_field_for_each_child(field, item) {
+                if (_validate_blob_field(item, blob_end, depth + 1) != 0) {
+                    return -1;
+                }
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_TABLE: {
+            if (!orange_blob_field_flag(field)) {
+                DEBUG("Table is not closed!\n");
+                return -1;
+            }
+            const struct orange_blob_field * key;
+            const struct orange_blob_field * value;
+            orange_blob_field_for_each_kv(field, key, value) {
+                if (orange_blob_field_type(key) != ORANGE_BLOB_FIELD_STRING) {
+                    DEBUG("Table keys must be strings!\n");
+                    return -1;
+                }
+                if (_validate_blob_field(key, blob_end, depth + 1) != 0) {
+                    return -1;
+                }
+                if (_validate_blob_field(value, blob_end, depth + 1) != 0) {
+                    return -1;
+                }
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT8: {
+            if (data_len != sizeof(int8_t)) {
+                DEBUG("Invalid int8 length");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT16: {
+            if (data_len != sizeof(int16_t)) {
+                DEBUG("Invalid int16 length");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT32: {
+            if (data_len != sizeof(int32_t)) {
+                DEBUG("Invalid int32 length");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_INT64: {
+            if (data_len != sizeof(int64_t)) {
+                DEBUG("Invalid int64 length");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_FLOAT32: {
+            if (data_len != sizeof(float)) {
+                DEBUG("Invalid float length");
+                return -1;
+            }
+            break;
+        }
+        case ORANGE_BLOB_FIELD_FLOAT64: {
+            if (data_len != sizeof(double)) {
+                DEBUG("Invalid double length");
+                return -1;
+            }
+            break;
+        }
+        default: {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+static int _validate_blob(const struct orange_blob * blob, const size_t len) {
+    if (orange_blob_raw_size(blob) != len) {
+        return -1;
+    }
+    const struct orange_blob_field * head = orange_blob_head(blob);
+    if (orange_blob_field_type(head) != ORANGE_BLOB_FIELD_HEAD) {
+        return -1;
+    }
+    if (_validate_blob_field(head, (const uint8_t *)(blob->buffer) + len, 0) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 static int _parse_request(const struct orange_blob * req_blob, const char ** rpc_method,
                           const struct orange_blob_field ** params, struct orange_blob * res_blob) {
     struct orange_blob_policy policy[] = {
         { .name = "method", .type = ORANGE_BLOB_FIELD_STRING, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED },
-        { .name = "params", .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED } // params
+        { .name = "params", .type = ORANGE_BLOB_FIELD_ARRAY, .value = NULL, .flags = ORANGE_BLOB_POLICY_REQUIRED }
     };
 
     const struct orange_blob_field * field = orange_blob_field_first_child(orange_blob_head(req_blob));
@@ -265,8 +405,9 @@ static void * _orange_usock_client_worker_thread(void * _fd) {
         }
 
         const uint32_t req_len = ntohl(net_len);
-        if (req_len == 0 || req_len > ORANGE_BLOB_MAX_SIZE) {
-            ERROR("Invalid request blob size!\n");
+        if (req_len < sizeof(struct orange_blob_field) || req_len > ORANGE_BLOB_MAX_SIZE) {
+            ERROR("Received invalid socket request from internal client! (username: %s) (uid: %i) (gid: %i) (pid: %i)\n",
+                username, cred.uid, cred.gid, cred.pid);
             pthread_mutex_unlock(&g_ctx_lock);
             goto exit;
         }
@@ -282,6 +423,13 @@ static void * _orange_usock_client_worker_thread(void * _fd) {
         if (_socket_read(fd, req_blob.buffer, req_len) != req_len) {
             orange_blob_free(&req_blob);
             ERROR("Socket read error\n");
+            goto exit;
+        }
+
+        if (_validate_blob(&req_blob, req_len) != 0) {
+            orange_blob_free(&req_blob);
+            ERROR("Received invalid socket request from internal client! (username: %s) (uid: %i) (gid: %i) (pid: %i)\n",
+                username, cred.uid, cred.gid, cred.pid);
             goto exit;
         }
 

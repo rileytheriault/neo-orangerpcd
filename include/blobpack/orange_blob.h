@@ -78,7 +78,7 @@ static struct orange_blob_field * orange_blob_put_string_section(struct orange_b
 }
 
 static struct orange_blob_field * orange_blob_put_bool(struct orange_blob * blob, const bool val) {
-    return orange_blob_put(blob, &val, ORANGE_BLOB_FIELD_BOOL, sizeof(bool), 0);
+    return orange_blob_put(blob, NULL, ORANGE_BLOB_FIELD_BOOL, 0, !!val);
 }
 
 static struct orange_blob_field * orange_blob_put_null(struct orange_blob * blob) {

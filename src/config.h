@@ -104,4 +104,10 @@ static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
  * =================== */
 #define ORANGE_JSON_DECODE_DEPTH_LIMIT 10
 
+/* ===================
+ * UNIX Socket Server
+ * =================== */
+
+#define ORANGE_USOCK_MAX_BLOB_DEPTH 50
+
 #endif //ORANGERPCD_CONFIG_H
