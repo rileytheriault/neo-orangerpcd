@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <getopt.h>
+#include <unistd.h>
 
 #include "orange_usock_client.h"
 #include "client_logging.h"
@@ -12,6 +13,7 @@
 #include "blobpack/orange_blob_policy.h"
 #include "blobpack/orange_blob_json_dec.h"
 #include "blobpack/orange_blob_json_enc.h"
+#include "system/unix.h"
 
 static const char default_socket_path[] = ORANGE_SOCKET_PATH;
 
@@ -40,6 +42,7 @@ static void print_usage(const char * executable_name) {
         "Commands:\n"
         "  - call <object> <method> [<json_args>]\n"
         "  - list [<filter>]\n"
+        "  - useradd <username>\n"
         "\n"
         "Supported logging verbosity levels:\n"
         "  |     Level     |     Name     |     Description                        |\n"
@@ -58,6 +61,7 @@ static void print_usage(const char * executable_name) {
 struct orange_cli_method {
     const char * name;
     int (*callback)(struct orange_usock_client * client, const char * executable_name, int argc, char ** argv);
+    bool connect;
 };
 
 static int print_error(const struct orange_blob_field * error) {
@@ -119,7 +123,8 @@ static int print_response_json(const struct orange_usock_response * res) {
     return 0;
 }
 
-static int orange_call(struct orange_usock_client * client, const char * executable_name, const int argc, char ** argv) {
+static int orange_call(struct orange_usock_client * client, const char * executable_name,
+                       const int argc, char ** argv) {
     if (argc < 2 || argc > 3) {
         ERROR("Expected 2 - 3 arguments to 'call' method, got %i.\n\n", argc);
         print_usage(executable_name);
@@ -158,7 +163,8 @@ static int orange_call(struct orange_usock_client * client, const char * executa
     return print_response_json(res);
 }
 
-static int orange_list(struct orange_usock_client * client, const char * executable_name, const int argc, char ** argv) {
+static int orange_list(struct orange_usock_client * client, const char * executable_name,
+                       const int argc, char ** argv) {
     if (argc > 1) {
         ERROR("Expected 0 - 1 arguments to 'list' method, got %i.\n\n", argc);
         print_usage(executable_name);
@@ -171,9 +177,51 @@ static int orange_list(struct orange_usock_client * client, const char * executa
     return print_response_json(res);
 }
 
+static int orange_useradd(struct orange_usock_client * client, const char * executable_name,
+                          const int argc, char ** argv) {
+    if (argc != 1) {
+        ERROR("Expected 1 argument to 'useradd' method, got %i.\n\n", argc);
+        print_usage(executable_name);
+        return 1;
+    }
+    if (geteuid() != 0) {
+        ERROR("The '%s useradd' command must be ran as root to modify system accounts!\n\n", executable_name);
+        return 1;
+    }
+    const char * username = argv[0];
+    if (orange_unix_add_account(username, ORANGE_USER_DB_FILE,
+        ORANGE_GROUP_DB_FILE, ORANGE_SHADOW_FILE) != 0) {
+        return 1;
+    }
+    fprintf(stdout, "Successfully added user '%s'. Set password using 'passwd %s'.\n\n", username, username);
+    return 0;
+}
+
+static int orange_userdel(struct orange_usock_client * client, const char * executable_name,
+                          const int argc, char ** argv) {
+    if (argc != 1) {
+        ERROR("Expected 1 argument to 'userdel' method, got %i.\n\n", argc);
+        print_usage(executable_name);
+        return 1;
+    }
+    if (geteuid() != 0) {
+        ERROR("The '%s userdel' command must be ran as root to modify system accounts!\n\n", executable_name);
+        return 1;
+    }
+    const char * username = argv[0];
+    if (orange_unix_delete_account(username, ORANGE_USER_DB_FILE,
+        ORANGE_GROUP_DB_FILE, ORANGE_SHADOW_FILE) != 0) {
+        return 1;
+        }
+    fprintf(stdout, "Successfully removed user '%s'.\n\n", username);
+    return 0;
+}
+
 static const struct orange_cli_method cli_methods[] = {
-    { .name = "call", .callback = orange_call },
-    { .name = "list", .callback = orange_list }
+    { .name = "call", .callback = orange_call, .connect = true },
+    { .name = "list", .callback = orange_list, .connect = true },
+    { .name = "useradd", .callback = orange_useradd, .connect = false },
+    { .name = "userdel", .callback = orange_userdel, .connect = false }
 };
 
 int main(int argc, char ** argv) {
@@ -248,9 +296,6 @@ int main(int argc, char ** argv) {
     }
 
     struct orange_usock_client client = { 0 };
-    if (orange_usock_client_connect(&client, socket_path) != 0) {
-        return 1;
-    }
 
     const char * cli_method = argv[0];
     argc--;
@@ -261,8 +306,15 @@ int main(int argc, char ** argv) {
         if (strcmp(cli_method, cli_methods[i].name) != 0) {
             continue;
         }
-
+        if (cli_methods[i].connect) {
+            if (orange_usock_client_connect(&client, socket_path) != 0) {
+                return 1;
+            }
+        }
         ret = cli_methods[i].callback(&client, executable_name, argc, argv);
+        if (cli_methods[i].connect) {
+            orange_usock_client_disconnect(&client);
+        }
         break;
     }
 
@@ -271,6 +323,5 @@ int main(int argc, char ** argv) {
         ret = 1;
     }
 
-    orange_usock_client_disconnect(&client);
     return ret;
 }

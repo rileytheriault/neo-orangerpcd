@@ -215,4 +215,6 @@
 
 1.85 - Fixed option bar scrolling. (commit 020beb2)
 
-2.0.0 - Updated build system to separate the shared library to reduce memory usage of executables that link orangerpcd functionality.
+2.0.0 - Updated build system to separate the shared library to reduce memory usage of executables that link orangerpcd functionality. (commit 70151be)
+
+2.0.1 - Added useradd and userdel commands to 'orange' CLI utility.

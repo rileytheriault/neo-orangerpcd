@@ -6,9 +6,9 @@
 #ifndef ORANGERPCD_HASHMAP_H
 #define ORANGERPCD_HASHMAP_H
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 struct orange_hashmap {
     uint8_t * controls;
@@ -32,6 +32,8 @@ struct orange_hashmap {
 #define ORANGE_HASHMAP_DELETED 0xff
 
 uint64_t noncryptographic_hash(const void * ptr, size_t size);
+bool orange_hashmap_cmp_str(const void * left, const void * right);
+uint64_t orange_hashmap_hash_str(const void * key);
 
 int orange_hashmap_init(struct orange_hashmap * hashmap, size_t key_size, size_t value_size, bool (*equ)(const void *, const void *), uint64_t (*hash)(const void *));
 void orange_hashmap_free(struct orange_hashmap * hashmap);

@@ -230,9 +230,7 @@ int orange_acl_load_file(struct orange_acl * self, const char * acl_path) {
 
 	while (fgets(line, sizeof(line), acl_file) != NULL) {
 		line[strcspn(line, "\r\n")] = '\0';
-
 		line_number++;
-
 		line_copy = strdup(line);
 		if (line_copy == NULL) {
 			ERROR("Failed to strdup line!\n");

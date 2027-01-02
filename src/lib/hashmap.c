@@ -10,6 +10,7 @@
 #include <stdbool.h>
 
 #include "internal.h"
+#include "lib/string.h"
 #include "crypto/sha256.h"
 
 uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
@@ -61,6 +62,17 @@ uint64_t noncryptographic_hash(const void * ptr, const size_t size) {
     hash ^= (hash << 33) | (hash >> 31);
 
     return hash;
+}
+
+bool orange_hashmap_cmp_str(const void * left, const void * right) {
+    const struct orange_string * left_str = (const struct orange_string *)(left);
+    const struct orange_string * right_str = (const struct orange_string *)(right);
+    return left_str->len == right_str->len && strcmp(left_str->ptr, right_str->ptr) == 0;
+}
+
+uint64_t orange_hashmap_hash_str(const void * key) {
+    const struct orange_string * key_str = (struct orange_string *)(key);
+    return noncryptographic_hash(key_str->ptr, key_str->len);
 }
 
 static uint8_t _get_h2(const uint64_t hash) {

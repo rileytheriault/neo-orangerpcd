@@ -5,14 +5,6 @@ neo-orangerpcd is a ucode and lua scriptable and multithreaded JSON-RPC over web
 neo-orangerpcd is a rewrite of mkschreder/orangerpcd.
 
 
-Building
---------
-```shell
-mkdir build && cd build
-cmake -DCMAKE_TOOLCHAIN_FILE=<toolchain file> -DCMAKE_BUILD_TYPE=Release .. 
-make
-```
-
 Core RPC API
 ------------
 
@@ -84,7 +76,7 @@ ucode Scripting (Recommended)
 
 ### See [docs/ucode-scripting.md](docs/ucode-scripting.md)
 
-Lua Scripting
+Lua Scripting (No longer built by default)
 --------------
 
 ### See [docs/lua-c-api.md](docs/lua-c-api.md)

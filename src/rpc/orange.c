@@ -210,7 +210,6 @@ static int _orange_get_salt(const struct orange * self, const char * username, c
 							const uint32_t salt_buf_size, orange_unix_hash_type_t * hash_type) {
 	char * hash = NULL;
 	if (orange_unix_get_password_hash(username, ORANGE_SHADOW_FILE, &hash, hash_type) != 0) {
-		ERROR("Failed to get password hash for user: %s\n", username);
 		return -1;
 	}
 	const int result = orange_unix_get_hash_salt(hash, salt, salt_buf_size);
@@ -542,18 +541,6 @@ static int _fake_try_auth(const uint8_t * username_digest, const char * client_r
 	return 0;
 }
 
-static bool cmp_string(const void * left, const void * right) {
-	const struct orange_string * left_str = (const struct orange_string *)(left);
-	const struct orange_string * right_str = (const struct orange_string *)(right);
-
-	return strcmp(left_str->ptr, right_str->ptr) == 0;
-}
-
-static uint64_t hash_string(const void * key) {
-	const struct orange_string * key_str = (struct orange_string *)(key);
-	return noncryptographic_hash(key_str->ptr, key_str->len);
-}
-
 static bool _cmp_challenge_id(const void * left, const void * right) {
 	return (*(uint64_t *)(left)) == (*(uint64_t *)(right));
 }
@@ -600,7 +587,7 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 	self->num_threads = config->num_threads;
 
 	if (orange_hashmap_init(&self->users, sizeof(struct orange_string),
-		sizeof(struct orange_user), cmp_string, hash_string) != 0) {
+		sizeof(struct orange_user), orange_hashmap_cmp_str, orange_hashmap_hash_str) != 0) {
 		ERROR("Failed to create new user map!\n");
 		goto fail_acl_path;
 	}
@@ -612,7 +599,7 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 	}
 
 	if (orange_hashmap_init(&self->sessions, sizeof(struct orange_string),
-		sizeof(struct orange_session), cmp_string, hash_string) != 0) {
+		sizeof(struct orange_session), orange_hashmap_cmp_str, orange_hashmap_hash_str) != 0) {
 		ERROR("Failed to create new session map!\n");
 		goto fail_group_map;
 	}
@@ -630,7 +617,7 @@ struct orange * orange_new(const struct orange_rpc_config * config) {
 	}
 
 	if (orange_hashmap_init(&self->authentication_state.lockouts, sizeof(struct orange_string),
-		sizeof(struct orange_lockout), cmp_string, hash_string) != 0) {
+		sizeof(struct orange_lockout), orange_hashmap_cmp_str, orange_hashmap_hash_str) != 0) {
 		ERROR("Failed to create new lockout hashmap!\n");
 		goto fail_challenge_map;
 	}
@@ -818,7 +805,7 @@ int orange_challenge(struct orange * self, const char * username, const uint64_t
 	if (_orange_get_salt(self, username, salt, sizeof(salt), &hash_type) != 0) {
 		pthread_mutex_unlock(&self->lock);
 		ERROR("No salt in shadow file for account '%s'!", username);
-		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_INTERNAL_ERROR);
+		orange_blob_add_jsonrpc_error(blob, JSONRPC_ERROR_ACCESS_DENIED);
 		return -1;
 	}
 

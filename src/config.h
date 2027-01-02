@@ -62,6 +62,12 @@ static const char default_plugin_dir[] = "/usr/share/orange/plugin.d/";
 #define ORANGE_MAX_USERNAME_LENGTH 32
 
 #define ORANGE_SHADOW_FILE "/etc/shadow"
+#define ORANGE_USER_DB_FILE "/etc/passwd"
+#define ORANGE_GROUP_DB_FILE "/etc/group"
+#define ORANGE_ACCOUNT_LOCK_FILE "/var/lock/account.lock"
+
+#define ORANGE_MIN_UID 1000
+#define ORANGE_MAX_UID 60000
 
 /*
  *	WARNING: The MD5 message-digest algorithm is not cryptographically secure!

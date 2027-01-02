@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(orangerpcd VERSION 2.0.0 LANGUAGES C)
+project(orangerpcd VERSION 2.0.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -7,7 +7,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(VERSION "${PROJECT_VERSION}")
 set(SOCKET_PATH "/var/run/orangerpcd/orangerpcd.sock")
 
-option(WITH_LUA "Build Lua plugin support" ON)
+option(WITH_LUA "Build Lua plugin support" OFF)
 option(WITH_UCODE "Build ucode plugin support" ON)
 option(WITH_USOCK "Build UNIX socket server" ON)
 option(WITH_TUI "Build terminal UI library and 'orangeconf' executable" ON)
